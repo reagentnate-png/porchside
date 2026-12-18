@@ -224,3 +224,19 @@ body.authmode .app { visibility: hidden; }
 .acct { display: flex; flex-direction: column; gap: 3px; font-size: .84rem; color: var(--ink); } .acct b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .acct .small { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 .trialb { align-self: flex-start; margin: 6px 0 2px; font: 600 .74rem var(--body); background: var(--honey-soft); color: #7A5410; padding: 4px 9px; border-radius: 999px; } .trialb.soon { background: var(--terra-soft); color: var(--terra); } .trialb.paid { background: var(--sage-soft); color: var(--good); }
 .acct .linkb { align-self: flex-start; margin-top: 4px; color: var(--muted); }
+
+/* Admin portal and the Porchside / Admin switch */
+.modesw { display: flex; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
+.modesw a { flex: 1; text-align: center; text-decoration: none; font: 600 .78rem/1 var(--body); color: var(--muted); padding: 7px 6px; border-radius: 999px; white-space: nowrap; }
+.modesw a.on { background: var(--pine); color: #fff; }
+.kicker { display: block; font: italic 500 1rem var(--disp); color: var(--terra); margin-bottom: 4px; }
+.admin .head { align-items: flex-start; }
+.adm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0 6px; }
+.adm-tiles button.tile { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--rule); }
+.adm-tiles .tile.sel { border-color: var(--pine); box-shadow: inset 0 0 0 1px var(--pine); }
+.adm-tbl td { vertical-align: middle; } .adm-tbl select { min-width: 110px; } .adm-act { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.ast { display: inline-block; font: 600 .74rem/1 var(--body); padding: 5px 9px; border-radius: 999px; white-space: nowrap; background: var(--paper-2); color: var(--muted); }
+.ast.a-trial { background: var(--honey-soft); color: #7A5410; } .ast.a-soon { background: var(--terra-soft); color: var(--terra); } .ast.a-expired { background: var(--crit); color: #fff; }
+.ast.a-paid { background: var(--sage-soft); color: var(--good); } .ast.a-founder { background: var(--pine); color: #fff; }
+.callout.bad::before { background: var(--crit); }
+@media (max-width: 900px) { .adm-tiles { grid-template-columns: 1fr 1fr; } }

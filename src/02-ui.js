@@ -20,7 +20,7 @@ const sico = k => `<span class="ni n-${k}"><svg viewBox="0 0 24 24">${STEP_ICO[k
 let route = 'today', routeArg = '';
 const views = {};
 function go(r, arg) { location.hash = '#/' + r + (arg ? '/' + encodeURIComponent(arg) : ''); }
-function readHash() { const p = location.hash.replace(/^#\/?/, '').split('/'); route = NAV.some(n => n[0] === p[0]) ? p[0] : 'today'; routeArg = p[1] ? decodeURIComponent(p[1]) : ''; }
+function readHash() { const p = location.hash.replace(/^#\/?/, '').split('/'); route = NAV.some(n => n[0] === p[0]) || (p[0] === 'admin' && typeof isAdmin === 'function' && isAdmin()) ? p[0] : 'today'; routeArg = p[1] ? decodeURIComponent(p[1]) : ''; }
 function navCounts() {
   return { today: todayItems().total, expireds: S.expireds.filter(e => e.status === 'new').length, soi: activeSOI().filter(c => overdueDays(c) > 0).length };
 }

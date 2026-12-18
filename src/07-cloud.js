@@ -11,6 +11,7 @@ const APP_URL = SITE_URL + 'app/';
 const TRIAL_DAYS = 14;
 const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
 
+const meName = () => me && ((me.user_metadata && (me.user_metadata.name || me.user_metadata.displayName)) || me.name || (profile && profile.name)) || '';
 let sb = null, me = null, profile = null, cloudT = null, cloudBusy = false, cloudDirty = false, cloudLastSync = null;
 const cloudOn = () => !!(CLOUD.authUrl && CLOUD.dataApiUrl);
 
@@ -55,7 +56,8 @@ async function loadProfile() {
   if (!data) {
     /* First sign-in: the database fills in the 14-day trial itself; the app can only send id, name, email */
     const meta = me.user_metadata || {};
-    const ins = await sb.from('profiles').insert({ id: me.id, email: me.email, name: meta.name || null, plan_interest: meta.plan_interest || null }).select('*').maybeSingle();
+    let pi = null; try { pi = sessionStorage.getItem('ps-plan') || null; } catch (x) {}
+    const ins = await sb.from('profiles').insert({ id: me.id, email: me.email, name: meName() || null, plan_interest: pi }).select('*').maybeSingle();
     if (ins.error) throw ins.error;
     data = ins.data;
   }
@@ -86,10 +88,12 @@ function showSignUp(msg) {
     if (!/\S+@\S+\.\S+/.test(f.email)) { err.textContent = 'Enter a valid email address.'; return; }
     if ((f.password || '').length < 8) { err.textContent = 'Use a password with at least 8 characters.'; return; }
     const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Creating your account…';
-    const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { emailRedirectTo: APP_URL, data: { name: f.name.trim(), plan_interest: plan || null } } });
+    try { sessionStorage.setItem('ps-plan', plan || ''); } catch (x) {}
+    const email = f.email.trim();
+    const { data, error } = await sb.auth.signUp({ email, password: f.password, options: { emailRedirectTo: APP_URL, data: { displayName: f.name.trim() } } });
     btn.disabled = false; btn.textContent = 'Create my account';
-    if (error) { err.textContent = error.message; return; }
-    if (!data.session) { authShell(`<h1>Check your email</h1><p>We sent a confirmation link to <b>${esc(f.email)}</b>. Open it on this device to finish setting up your account.</p><p class="auth-alt"><a href="#signin">Back to sign in</a></p>`); return; }
+    if (error && !needsCode(error)) { err.textContent = /exist/i.test(error.message) ? 'An account already uses that email. Sign in instead.' : error.message; return; }
+    if (error || !data.session) { showVerify(email, f.password); return; }
     afterSignIn(data.session.user);
   };
 }
@@ -105,9 +109,29 @@ function showSignIn(msg) {
     const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Signing in…';
     const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
     btn.disabled = false; btn.textContent = 'Sign in';
+    if (error && needsCode(error)) { showVerify(f.email.trim(), f.password, 'Confirm your email to finish signing in. We just sent you a new code.'); return; }
     if (error) { err.textContent = /invalid/i.test(error.message) ? 'That email and password don\'t match an account.' : error.message; return; }
     afterSignIn(data.user);
   };
+}
+/* Email confirmation: Neon emails a 6-digit code. The password is held only by this screen while it's open. */
+const needsCode = e => e && (e.code === 'email_not_confirmed' || e.code === 'session_not_found' || /verif|confirm/i.test(e.message || ''));
+function showVerify(email, password, note) {
+  const a = authShell(`<h1>Confirm your email</h1><p class="muted">${note ? esc(note) : `We sent a 6-digit code to <b>${esc(email)}</b>.`} Enter it below. It can take a minute to arrive, so check your spam folder too.</p>
+  <form id="authf" novalidate><label class="f"><span>Confirmation code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required style="letter-spacing:.3em;font-size:1.3rem;text-align:center"></label>
+  <div class="auth-err" id="autherr" role="alert"></div><button class="btn pri big" type="submit">Confirm and continue</button></form>
+  <p class="auth-alt"><button class="linkb" id="resend" type="button">Send a new code</button> · <a href="#signin">Use a different account</a></p>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const code = String(new FormData(e.target).get('code') || '').replace(/\D/g, ''); const err = $('#autherr'); err.textContent = '';
+    if (code.length < 6) { err.textContent = 'Enter the 6-digit code from the email.'; return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Confirming…';
+    const v = await sb.auth.verifyOtp({ email, token: code, type: 'signup' });
+    if (v.error && !/session/i.test(v.error.message || '')) { btn.disabled = false; btn.textContent = 'Confirm and continue'; err.textContent = /invalid|expired|otp/i.test(v.error.message || '') ? 'That code is wrong or has expired. Try again or send a new one.' : v.error.message; return; }
+    let user = v.data && v.data.session && v.data.session.user;
+    if (!user) { const s2 = await sb.auth.signInWithPassword({ email, password }); if (s2.error) { btn.disabled = false; btn.textContent = 'Confirm and continue'; err.textContent = s2.error.message; return; } user = s2.data.user; }
+    password = null; afterSignIn(user);
+  };
+  a.querySelector('#resend').onclick = async () => { const r = await sb.auth.signInWithPassword({ email, password }); if (r.data && r.data.user) { password = null; afterSignIn(r.data.user); return; } toast('New code sent to ' + email); };
 }
 function showReset() {
   const a = authShell(`<h1>Reset your password</h1><p class="muted">We'll email you a link to set a new one.</p>
@@ -162,7 +186,7 @@ async function afterSignIn(user) {
       /* A brand-new account starts clean, with plans but no sample people */
       if (localOwner && localOwner !== me.id) { try { localStorage.removeItem(KEY); } catch (e) {} }
       S = sampleData(); wipeSample(); S.sample = false;
-      const name = (me.user_metadata && me.user_metadata.name) || ''; if (name) S.settings.agent = name;
+      const name = meName(); if (name) S.settings.agent = name;
       S.settings.rhythmStart = today(); _localSave(); localStorage.setItem(KEY + '-owner', me.id); cloudDirty = true; await pushCloud();
     }
   } catch (e) { authShell(`<h1>We couldn't open your account</h1><p class="muted">${esc(e.message || String(e))}</p><p class="auth-alt"><a href="#signin" onclick="location.reload()">Try again</a></p>`); return; }
@@ -182,8 +206,9 @@ async function signOut() {
 function renderAccountBar() {
   const foot = $('.rail-foot'); if (!foot || !me) return;
   const t = trialInfo();
-  foot.innerHTML = `<div class="acct"><b>${esc((me.user_metadata && me.user_metadata.name) || me.email)}</b><span class="small">${esc(me.email)}</span>
-  ${t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
+  const admin = !!(profile && profile.is_admin);
+  foot.innerHTML = `${admin ? `<div class="modesw" role="group" aria-label="Switch view"><a href="#/today" class="${route !== 'admin' ? 'on' : ''}">Porchside</a><a href="#/admin" class="${route === 'admin' ? 'on' : ''}">Admin portal</a></div>` : ''}<div class="acct"><b>${esc(meName() || me.email)}</b><span class="small">${esc(me.email)}</span>
+  ${admin ? `<span class="trialb paid">Founder · admin</span>` : t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
   <span class="small muted" id="syncb">${cloudLastSync ? 'Saved' : 'Synced to your account'}</span>
   <button class="linkb small" data-act="sign-out">Sign out</button></div>`;
 }
