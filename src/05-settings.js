@@ -209,5 +209,4 @@ function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['
 function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
 
 /* ---------- init ---------- */
-window.addEventListener('hashchange', () => { closeDrawer(); detailOpen = null; render(); });
-load(); render();
+/* (startup lives in 99-init.js so every module is loaded first) */
