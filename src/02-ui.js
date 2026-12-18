@@ -110,6 +110,7 @@ function openContact(id) {
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
   <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} logged here${tY.lofty ? ', ' + tY.lofty + ' reported by Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
   ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points</h3><div class="script">${callScript(c)}</div>` : ''}
+  ${c.loftyNote && c.loftyNote.text ? `<h3>Latest note in Lofty</h3><div class="script">${esc(c.loftyNote.text)}<div class="small muted" style="margin-top:6px">${c.loftyNote.at ? niceDate(c.loftyNote.at) : ''}${c.loftyNote.by ? ' · ' + esc(c.loftyNote.by) : ''}</div></div>` : ''}
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
   <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
@@ -216,6 +217,7 @@ function callScript(c) {
   if (c.homeowner === false) pts.push('They rent: ask how they feel about the lease and the rent this year.');
   const last = S.acts.find(a => a.type === 'contact' && a.tid === c.id && a.note && !NOT_TOUCH.has(a.kind));
   if (last) pts.push(`Last note (${niceDate(last.at)}): "${last.note.slice(0, 140)}"`);
+  if (c.loftyNote && c.loftyNote.text) pts.push(`Latest Lofty note${c.loftyNote.at ? ' (' + niceDate(c.loftyNote.at) + ')' : ''}: "${c.loftyNote.text.slice(0, 160)}"`);
   if (c.notes) pts.push(`From your notes: ${String(c.notes).slice(0, 140)}`);
   if (!pts.length) pts.push("Ask what's new with them and their family. Listen for moves, new jobs, babies, retirements.");
   pts.push('Before you hang up: is there anyone you know thinking about buying or selling?');

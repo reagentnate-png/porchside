@@ -153,7 +153,7 @@ async function syncLoftyHistory(force) {
   let added = 0; const touched = new Set();
   for (const x of items) {
     if (seen.has(x.id)) continue; seen.add(x.id);
-    const c = x.leadId && byLead(x.leadId); if (!c) continue;
+    const c = x.leadId && byLead(x.leadId); if (!c || !TIERS.includes(c.tier)) continue;
     if (!c.loftyId) c.loftyId = x.leadId;
     const m = histToAct(x); if (!m) continue;
     const d = loftyTime(x.time) || new Date(); const at = iso(d);
@@ -169,6 +169,95 @@ async function syncLoftyHistory(force) {
   if (added) { S.acts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); bumpRhythm(); }
   save();
   return { added };
+}
+
+/* ---------- Import contacts from Lofty: people and their most recent note, nothing else ---------- */
+const normName = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+async function fetchLoftyContacts(progress) {
+  const all = []; let offset = 0, total = null;
+  for (let guard = 0; guard < 200; guard++) {
+    const r = await relayFetch('/api/contacts?offset=' + offset); const page = r.leads || [];
+    all.push(...page); if (total == null && r.total != null) total = r.total;
+    if (progress) progress(`Reading Lofty contacts… ${all.length}${total ? ' of ' + total : ''}`);
+    if (page.length < 100 || (total != null && all.length >= total)) break; offset += 100;
+  }
+  /* Lofty's list only returns leads you own personally. Add every lead your Lofty account has actually
+     emailed, texted or called in the past year (known from the history sync), looked up one by one. */
+  if (!S.loftyLeadMap || !Object.keys(S.loftyLeadMap).length) { if (progress) progress('Reading your Lofty history to find everyone you\'ve been in touch with…'); await syncLoftyHistory(true); }
+  const have = new Set(all.map(l => l.id));
+  const more = [...new Set([...Object.keys(S.loftyLeadMap || {}), ...S.contacts.map(c => String(c.loftyId || '')).filter(Boolean)])].filter(id => !have.has(id));
+  for (let i = 0; i < more.length; i += 25) {
+    const r = await relayFetch('/api/leads?ids=' + more.slice(i, i + 25).join(','));
+    (r.leads || []).filter(l => !l.missing).forEach(l => all.push({ id: String(l.id), first: l.first || (l.name || '').split(' ')[0] || '', last: l.last || (l.name || '').split(' ').slice(1).join(' '), emails: l.emails || [], phones: l.phones || [], source: '', stage: l.stage || '', tags: l.tags || [] }));
+    if (progress) progress(`Reading Lofty contacts… ${all.length}`);
+  }
+  return all;
+}
+function planLoftyImport(leads) {
+  const plan = { match: [], add: [], skip: 0 };
+  const byName = new Map(); S.contacts.forEach(c => { const k = normName(c.first) + '|' + normName(c.last); byName.set(k, byName.has(k) ? null : c); });
+  for (const L of leads) {
+    if (!L.first && !L.last && !(L.emails || []).length) { plan.skip++; continue; }
+    let c = S.contacts.find(x => String(x.loftyId || '') === L.id);
+    if (!c && L.emails.length) c = S.contacts.find(x => x.email && L.emails.map(e => e.toLowerCase()).includes(String(x.email).toLowerCase()));
+    if (!c && L.phones.length) c = S.contacts.find(x => [x.phone, x.phone2].some(p => p && L.phones.map(digits10).includes(digits10(p))));
+    if (!c) c = byName.get(normName(L.first) + '|' + normName(L.last)) || null;
+    (c ? plan.match : plan.add).push({ L, c });
+  }
+  return plan;
+}
+async function runLoftyImport(plan, progress) {
+  const ids = [...plan.match, ...plan.add].map(x => x.L.id); const notes = {};
+  for (let i = 0; i < ids.length; i += 10) {
+    const r = await relayFetch('/api/notes?ids=' + ids.slice(i, i + 10).join(','));
+    (r.notes || []).forEach(n => { if (n.text) notes[n.leadId] = n; });
+    if (progress) progress(`Reading the latest note on each… ${Math.min(i + 10, ids.length)} of ${ids.length}`);
+  }
+  const note = id => notes[id] ? { text: notes[id].text, at: notes[id].at ? iso(new Date(notes[id].at)) : '', by: notes[id].by || '' } : null;
+  let filled = 0, added = 0, withNotes = 0;
+  for (const { L, c } of plan.match) {
+    c.loftyId = L.id;
+    if (!c.email && L.emails[0]) { c.email = L.emails[0]; filled++; }
+    if (!c.phone && L.phones[0]) c.phone = typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0];
+    const n = note(L.id); if (n) { c.loftyNote = n; withNotes++; }
+  }
+  for (const { L } of plan.add) {
+    const n = note(L.id); if (n) withNotes++;
+    S.contacts.push({ id: uid(), first: L.first || '', last: L.last || '', phone: L.phones[0] ? (typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0]) : '', email: L.emails[0] || '', address: '', birthday: '',
+      tags: '', tier: '', source: 'Lofty', loftyId: L.id, loftyNote: n || undefined, lastTouch: '', created: today(), lat: null, lng: null });
+    added++;
+  }
+  S.loftyImport = { at: today(), added, matched: plan.match.length, withNotes };
+  bumpRhythm(); save();
+  return { added, matched: plan.match.length, filled, withNotes };
+}
+async function loftyImportFlow() {
+  const m = modal(`<h2>Import contacts from Lofty</h2><p class="muted" id="li-msg">Reading your Lofty contacts…</p><div class="mf"><button class="btn" data-x>Cancel</button></div>`);
+  m.querySelector('[data-x]').onclick = closeModal;
+  const say = t => { const el = $('#li-msg'); if (el) el.textContent = t; };
+  try {
+    const leads = await fetchLoftyContacts(say); if (!$('#modal')) return;
+    const plan = planLoftyImport(leads);
+    m.innerHTML = `<h2>Import contacts from Lofty</h2>
+    <p>Lofty has <b>${leads.length.toLocaleString()}</b> contacts.</p>
+    <ul class="small" style="margin:8px 0 12px;padding-left:18px;line-height:1.7">
+      <li><b>${plan.match.length.toLocaleString()}</b> are already in your sphere. Porchside links them to Lofty, fills in a missing email or phone, and saves their most recent Lofty note.</li>
+      <li><b>${plan.add.length.toLocaleString()}</b> are new. They're added with no tier and source "Lofty", with their most recent note, so nothing comes due for them until you tier them.</li>
+      ${plan.skip ? `<li>${plan.skip} have no name or email and are skipped.</li>` : ''}
+    </ul>
+    <p class="small muted">Only contact details and the latest note are brought over. No emails, texts, calls or other Lofty activity.</p>
+    <div class="mf"><button class="btn" data-x>Cancel</button><button class="btn pri" data-y>Import ${(plan.match.length + plan.add.length).toLocaleString()} contacts</button></div>`;
+    m.querySelector('[data-x]').onclick = closeModal;
+    m.querySelector('[data-y]').onclick = async () => {
+      m.innerHTML = `<h2>Importing from Lofty</h2><p class="muted" id="li-msg">Starting…</p>`;
+      try {
+        const r = await runLoftyImport(plan, say);
+        m.innerHTML = `<h2>Import finished</h2><p>${r.matched.toLocaleString()} linked to people already in your sphere${r.filled ? ` (${r.filled} got an email address)` : ''}, ${r.added.toLocaleString()} added as new contacts with no tier. ${r.withNotes.toLocaleString()} came with a Lofty note.</p><div class="mf"><button class="btn" data-x>Done</button><button class="btn pri" data-go>See the new contacts</button></div>`;
+        m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
+        m.querySelector('[data-go]').onclick = () => { closeModal(); soiUI.tier = 'lofty'; go('soi'); };
+      } catch (e) { m.innerHTML = `<h2>The import stopped</h2><p class="muted">${esc(e.message)}. Nothing was half-saved; try again.</p><div class="mf"><button class="btn" data-x>Close</button></div>`; m.querySelector('[data-x]').onclick = closeModal; }
+    };
+  } catch (e) { say('Lofty: ' + e.message); }
 }
 
 let relayBusy = false, relayLast = null, relayErr = '';
@@ -198,7 +287,7 @@ function loftyRelayCard() {
   return `<div class="card" id="lofty-connect"><h3>Mirror Lofty activity</h3>
   <p class="small muted">When your Lofty leads save a home, search, ask for a home value or a showing, or when you log a call, text or email in Lofty, it shows up here on the right person. Your private relay holds each item until Porchside collects it, then deletes it.</p>
   ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span>${S.loftyHist && S.loftyHist.last ? `<div class="small muted" style="margin-top:4px">Lofty history: ${S.acts.filter(a => a.lcid).length.toLocaleString()} calls, texts, emails and opens on ${new Set(S.acts.filter(a => a.lcid).map(a => a.tid)).size.toLocaleString()} people in your sphere. Leads in Lofty who aren't in your sphere are left out.</div>` : ''}</div>
-  <div class="inline"><button class="btn pri" data-act="lr-pull">Check Lofty now</button><button class="btn" data-act="lr-status">Relay status</button><button class="btn" data-act="lr-connect">Reconnect webhooks</button><button class="btn ghost" data-act="lr-forget">Disconnect this browser</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`
+  <div class="inline"><button class="btn pri" data-act="lr-pull">Check Lofty now</button><button class="btn" data-act="lr-import">Import contacts from Lofty</button><button class="btn" data-act="lr-status">Relay status</button><button class="btn" data-act="lr-connect">Reconnect webhooks</button><button class="btn ghost" data-act="lr-forget">Disconnect this browser</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`
   : `<div class="grid2" style="margin-top:8px"><label class="f"><span>Relay address</span><input id="lr-url" value="${esc(c.url || RELAY_DEFAULT)}" placeholder="https://your-relay.vercel.app"></label><label class="f"><span>Porchside password</span><input id="lr-pw" type="password" autocomplete="current-password" placeholder="The one you set in Vercel"></label></div>
   <div class="inline" style="margin-top:8px"><button class="btn pri" data-act="lr-connect">Connect Lofty</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`}</div>`;
 }
@@ -244,6 +333,7 @@ document.addEventListener('click', async e => {
     }
     case 'lr-status': { if (out) out.textContent = 'Checking…'; try { const r = await relayFetch('/api/setup'); if (out) out.innerHTML = `Lofty key ${r.keyWorks ? 'works' : 'is not working' + (r.error ? ' (' + esc(r.error) + ')' : '')} · ${(r.subscriptions || []).length} activity feeds on · ${r.waiting} items waiting${r.last ? ' · last item ' + new Date(r.last.at).toLocaleString() : ''}`; } catch (err) { if (out) out.textContent = err.message; } break; }
     case 'lr-pull': pullLofty(true); break;
+    case 'lr-import': loftyImportFlow(); break;
     case 'lr-forget': confirmBox('Stop collecting Lofty activity in this browser? The relay keeps holding new items until you connect again.', 'Disconnect', () => { setRelayCfg({ url: relayCfg().url }); toast('Disconnected'); rerender(); }); break;
     case 'lr-done': { const x = (S.loftyFeed || []).find(y => y.id === d.id); if (x) x.done = true; save(); rerender(); break; }
     case 'lr-new-done': { const x = (S.loftyNew || []).find(y => String(y.leadId) === d.id); if (x) x.done = true; save(); rerender(); break; }
