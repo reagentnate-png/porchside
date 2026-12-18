@@ -10,16 +10,16 @@ views.soi = (main) => {
   const partners = S.contacts.filter(isPartner).length;
   const per = soiGCI(1);
   main.innerHTML = `<div class="pad">
-  <div class="head"><div><div class="eyebrow">Leg 1 · Sphere of influence</div><h1>201 people who know, like and trust you</h1>
+  <div class="head"><div><div class="eyebrow">Leg one: your sphere of influence</div><h1>201 people who know, like and trust you</h1>
   <p class="lede">Keep <b>${s.target}+ people</b> in a real relationship and touch them on rhythm, and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Every person you add is worth about <b>${fmt$(per)}</b> a year.</p></div>
-  <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">+ Contact</button></div></div>
+  <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">Add a contact</button></div></div>
   <div class="split">
    <div>
     <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b> · counts 1st, 2nd and 3rd+ tiers, not referral partners or do-not-contacts</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
     <div class="cols3" style="margin-top:12px">${byTier.map(b => `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">every ${s.cadence[b.t]} days</span></div><b style="font:800 1.7rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% touched on time</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div></button>`).join('')}</div>
     ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>: they don't count toward your ${s.target} until they do.</p>` : ''}
    </div>
-   <div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year · ${s.yieldPct}% of your sphere buys, sells or refers each year · ${fmtK(s.price)} average price · ${s.commPct}% commission</span><span><button class="linkb" style="color:#fff" data-act="go" data-to="goals">Change these assumptions</button></span></div>
+   <div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year · ${s.yieldPct}% of your sphere buys, sells or refers each year · ${fmtK(s.price)} average price · ${s.commPct}% commission</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
   </div>
   <h2>Everyone in your sphere</h2>
   <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['partner', 'Referral partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
@@ -71,9 +71,9 @@ views.expireds = (main) => {
   const calls = acts.filter(a => a.kind === 'call').length, convs = acts.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length, appts = acts.filter(a => a.outcome === 'appt').length;
   const listings = S.deals.filter(d => d.type === 'listing' && d.source === 'Expired' && ['Signed', 'Active', 'Under contract', 'Closed'].includes(d.stage) && (d.created || '').startsWith(yr)).length;
   main.innerHTML = `<div class="pad">
-  <div class="head"><div><div class="eyebrow">Leg 2 · Listings from expireds</div><h1>Expired listing outreach</h1>
+  <div class="head"><div><div class="eyebrow">Leg two: listings from expireds</div><h1>Expired listing outreach</h1>
   <p class="lede">These owners already raised their hand: they wanted to sell and it didn't happen. Call <b>the day it expires</b>, follow a 14-day plan, and win the listing. Listings keep you in business when the market slows.</p></div>
-  <div class="inline"><button class="btn" data-act="import" data-kind="expired">Import MLS expireds</button><button class="btn pri" data-act="add-expired">+ Expired</button></div></div>
+  <div class="inline"><button class="btn" data-act="import" data-kind="expired">Import MLS expireds</button><button class="btn pri" data-act="add-expired">Add an expired</button></div></div>
   <div class="tiles">${[['new', 'New: call today', 'crit'], ['working', 'Working'], ['talked', 'Talked to owner'], ['appt', 'Appointments set', 'acc']].map(([k, l, c]) => `<button class="tile ${c || ''}" data-act="exp-st" data-s="${k}"><b>${by(k)}</b><span>${l}</span></button>`).join('')}<div class="tile good"><b>${listings}</b><span>listings taken from expireds this year</span></div></div>
   <div class="cols2" style="margin-top:14px">
    <div class="card"><h3>Last 30 days</h3><ul class="funnel">${[['Calls made', calls, calls], ['Conversations', convs, calls], ['Appointments', appts, calls]].map(([l, v, mx]) => `<li><span>${l}</span><span class="bar"><i style="width:${mx ? v / mx * 100 : 0}%"></i></span><b>${v}</b></li>`).join('')}</ul><p class="small muted" style="margin-top:6px">${calls ? `${pct(convs / calls * 100)} of calls became conversations; ${convs ? pct(appts / convs * 100) : '0%'} of those became appointments.` : 'Log calls to see your conversion rates.'}</p></div>

@@ -13,7 +13,7 @@ views.pipeline = (main) => {
   const deals = S.deals.filter(d => d.type === pipeType);
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Pipeline</div><h1>Deals in motion</h1><p class="lede">Drag a card to move it. Inspections live here too, so the income that carries you between closings is in the same place.</p></div>
-  <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">+ Deal</button></div></div>
+  <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">Add a deal</button></div></div>
   <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection').reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year (incl. inspections)</span></div><div class="tile"><b>${closedYTD.filter(d => d.type === 'inspection').length}</b><span>inspections paid this year</span></div></div>
   <div class="board">${cols.map(st => { const list = deals.filter(d => d.stage === st); return `<section class="bcol" data-stage="${esc(st)}"><h3>${esc(st)} <small>${list.length}${list.length ? ' · ' + fmtK(list.reduce((a, d) => a + dealGCI(d), 0)) : ''}</small></h3>${list.map(d => `<article class="bcard" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}" tabindex="0"><b>${esc(d.name)}</b><small>${d.type === 'inspection' ? fmt$(dealGCI(d)) + ' fee' : (d.price ? fmtK(d.price) + ' · ' : '') + fmtK(dealGCI(d)) + ' GCI'}</small><div class="inline"><span class="tag${d.source === 'Expired' ? ' acc' : ''}">${esc(d.source || '—')}</span><small>${ago(d.updated || d.created)}</small></div></article>`).join('')}</section>`; }).join('')}</div>
   </div>`;
@@ -42,12 +42,12 @@ function dealForm(id) {
 
 /* ---------- Map & door-knock routes ---------- */
 const mapUI = { exp: true, soi: true, tier: 'all', stops: [], geocoding: false };
-const EXP_COLOR = { new: '#c8322b', working: '#b5730a', talked: '#5148b8', appt: '#c8116a', listed: '#1a8352', relisted: '#8a9791', dead: '#8a9791' };
-const TIER_COLOR = { '1st': '#c8116a', '2nd': '#5148b8', '3rd+': '#2496d6' };
+const EXP_COLOR = { new: '#C4552F', working: '#D9A441', talked: '#4F6D7A', appt: '#1F3A33', listed: '#3F7A57', relisted: '#A79E90', dead: '#A79E90' };
+const TIER_COLOR = { '1st': '#C4552F', '2nd': '#D9A441', '3rd+': '#6F8F76' };
 function addStops(type, ids) { for (const id of ids) if (!mapUI.stops.some(s => s.id === id)) mapUI.stops.push({ type, id }); }
 views.map = (main) => {
   const noGeo = [...S.expireds.filter(e => !e.lat && e.address), ...S.contacts.filter(c => !c.lat && c.address && TIERS.includes(c.tier))].length;
-  main.innerHTML = `<div class="mapview"><div class="mtools"><b style="font-family:var(--disp)">Map & routes</b>
+  main.innerHTML = `<div class="mapview"><div class="mtools"><b>Map & routes</b>
   <label class="check small"><input type="checkbox" id="mexp"${mapUI.exp ? ' checked' : ''}> Open expireds</label>
   <label class="check small"><input type="checkbox" id="msoi"${mapUI.soi ? ' checked' : ''}> Sphere</label>
   <select id="mtier"><option value="all">All tiers</option>${TIERS.map(t => `<option${mapUI.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
@@ -79,7 +79,7 @@ function drawPins(fit) {
   });
   const r = window.__route; r.clearLayers();
   const sp = mapUI.stops.map(s => target(s.type, s.id)).filter(t => t && t.lat);
-  if (sp.length) { const h = S.settings.home; const line = [[h.lat, h.lng], ...sp.map(t => [t.lat, t.lng])]; r.addLayer(L.polyline(line, { color: '#c8116a', weight: 3, dashArray: '4 8' })); sp.forEach((t, i) => r.addLayer(L.marker([t.lat, t.lng], { icon: L.divIcon({ className: '', html: `<div class="mk-num">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, zIndexOffset: 1000 }))); r.addLayer(L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', html: '<div class="mk-num" style="background:#c8116a">★</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: h.label })); }
+  if (sp.length) { const h = S.settings.home; const line = [[h.lat, h.lng], ...sp.map(t => [t.lat, t.lng])]; r.addLayer(L.polyline(line, { color: '#1F3A33', weight: 3, dashArray: '2 8', lineCap: 'round' })); sp.forEach((t, i) => r.addLayer(L.marker([t.lat, t.lng], { icon: L.divIcon({ className: '', html: `<div class="mk-num">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, zIndexOffset: 1000 }))); r.addLayer(L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', html: '<div class="mk-num" style="background:#D9A441;color:#1F3A33">⌂</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: h.label })); }
   if (fit && pts.length) window.__map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
   drawSide();
 }
@@ -124,7 +124,7 @@ async function geocodeMissing() {
 let planSel = null;
 views.plans = (main, arg) => {
   if (arg) { const p = byId('plans', arg); if (p) return planBuilder(main, p); }
-  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Outreach plans</div><h1>Touch sequences</h1><p class="lede">A plan is a list of touches on a schedule. Start one on a contact or expired and each step shows up on Today when it's due. Plans marked "repeats" start over when they finish, which is how your sphere stays on rhythm.</p></div><button class="btn pri" data-act="new-plan">+ New plan</button></div>
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Touch plans</div><h1>A rhythm for every relationship</h1><p class="lede">A plan is a list of touches on a schedule. Start one on a contact or expired and each step shows up on Today when it's due. Plans marked "repeats" start over when they finish, which is how your sphere stays on rhythm.</p></div><button class="btn pri" data-act="new-plan">New touch plan</button></div>
   <div class="planlist">${S.plans.map(p => { const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length; return `<article class="plancard"><div class="inline"><b class="grow" style="flex:1">${esc(p.name)}</b><span class="tag${p.audience === 'expired' ? ' acc' : ''}">${p.audience === 'expired' ? 'Expireds' : p.audience === 'any' ? 'Anyone' : 'Sphere'}</span></div><span class="small muted">${p.steps.length} steps over ${p.steps.length ? Math.max(...p.steps.map(s => s.day)) : 0} days${p.repeat ? ' · repeats' : ''} · ${n} active</span><ol>${p.steps.slice(0, 5).map(s => `<li>Day ${s.day}: ${esc(s.title)}</li>`).join('')}${p.steps.length > 5 ? `<li>…and ${p.steps.length - 5} more</li>` : ''}</ol><div class="inline" style="margin-top:auto"><a class="btn sm" href="#/plans/${p.id}">Edit</a>${p.audience !== 'expired' ? `<button class="btn sm" data-act="plan-tier" data-id="${p.id}">Start for a tier…</button>` : `<button class="btn sm" data-act="plan-newexp" data-id="${p.id}">Start for all new expireds</button>`}</div></article>`; }).join('')}</div></div>`;
 };
 function planBuilder(main, p) {

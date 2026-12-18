@@ -11,7 +11,8 @@ const ICONS = {
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
-const NAV = [['today', 'Today'], ['soi', 'Sphere (SOI)'], ['expireds', 'Expireds'], ['pipeline', 'Pipeline'], ['map', 'Map & routes'], ['plans', 'Outreach plans'], ['goals', 'Goals'], ['settings', 'Settings & import']];
+const NAV = [['today', 'Today'], ['soi', 'Your sphere'], ['expireds', 'Expireds'], ['pipeline', 'Pipeline'], ['map', 'Map & routes'], ['plans', 'Touch plans'], ['goals', 'Goals'], ['settings', 'Settings & import']];
+const SHORT = { soi: 'Sphere', map: 'Map', plans: 'Plans' };
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const STEP_ICO = { call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/>', email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', mailer: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M15 9h3v3h-3z"/>', popby: '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M12 9v11M4 13h16M12 9c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>', doorknock: '<path d="M6 21V3h12v18"/><circle cx="14.5" cy="12" r="1"/>', social: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10"/>', task: '<path d="M4 12l5 5L20 6"/>', meeting: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 14c3 0 6 2 6 5"/>', note: '<path d="M5 4h10l4 4v12H5z"/><path d="M8 12h8M8 16h5"/>' };
 const sico = k => `<span class="ni n-${k}"><svg viewBox="0 0 24 24">${STEP_ICO[k] || STEP_ICO.task}</svg></span>`;
@@ -27,7 +28,7 @@ function renderNav() {
   const cnt = navCounts();
   const html = NAV.map(([k, label]) => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${label}</span>${cnt[k] ? `<b>${cnt[k] > 999 ? '999+' : cnt[k]}</b>` : ''}</a>`).join('');
   $('#nav').innerHTML = html;
-  $('#bottom').innerHTML = NAV.filter(n => n[0] !== 'settings').map(([k, label]) => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${label.split(' ')[0]}</span></a>`).join('') + `<a class="nav-i${route === 'settings' ? ' on' : ''}" href="#/settings">${ico('settings')}<span>More</span></a>`;
+  $('#bottom').innerHTML = NAV.filter(n => n[0] !== 'settings').map(([k, label]) => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${SHORT[k] || label}</span></a>`).join('') + `<a class="nav-i${route === 'settings' ? ' on' : ''}" href="#/settings">${ico('settings')}<span>More</span></a>`;
 }
 function render() {
   readHash(); document.documentElement.dataset.theme = S.settings.theme;
@@ -97,7 +98,7 @@ function openContact(id) {
   const c = byId('contacts', id); if (!c) return; detailOpen = { type: 'contact', id };
   const nb = nextBirthday(c.birthday); const od = overdueDays(c);
   const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
-  drawer(`<div class="eyebrow">Sphere contact</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
+  drawer(`<div class="eyebrow">In your sphere</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
   <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${isPartner(c) ? '<span class="tag acc">Referral partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
   <div class="callout${od > 0 ? ' warn' : ' good'}" style="margin-bottom:12px"><b>${c.tier ? (od > 0 ? `Touch is ${od} day${od === 1 ? '' : 's'} overdue` : `Next touch due ${niceDate(dueDate(c))}`) : 'Give them a tier to set a touch rhythm'}</b><div class="small muted">Last touch: ${ago(c.lastTouch)}${c.tier ? ` · ${c.tier} tier = every ${cadenceFor(c)} days` : ''}${nb ? ` · Birthday ${niceDate(nb)}` : ''}</div></div>
@@ -171,28 +172,39 @@ views.today = (main) => {
   const SOI = activeSOI(); const h = sphereHealth();
   const sphereShow = T.sphere.slice(0, 15);
   main.innerHTML = `<div class="pad">
-  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>Today</h1><p class="lede">Expireds first, while they're fresh. Then the people who already know, like and trust you.</p></div>
-  <div class="inline"><button class="btn" data-act="add-contact">+ Contact</button><button class="btn pri" data-act="add-expired">+ Expired</button></div></div>
+  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greeting()}</h1><p class="lede">Expireds first, while they're fresh. Then the people who already know, like and trust you.</p><div class="inline" style="margin-top:14px"><button class="btn" data-act="add-contact">Add a contact</button><button class="btn pri" data-act="add-expired">Add an expired</button></div></div>
+  ${porchLamp(h)}</div>
   <div class="tiles">
     <div class="tile ${convToday >= g.convs ? 'good' : 'acc'}"><b>${convToday}<small style="font-size:1rem;color:var(--muted)"> / ${g.convs}</small></b><span>conversations today</span></div>
     <div class="tile"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>touches logged today</span></div>
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
-    <button class="tile ${h.pct < 60 ? 'warn' : 'good'}" data-act="go" data-to="soi"><b>${h.pct}%</b><span>sphere touched on time (${h.ok}/${h.n})</span></button>
     <div class="tile"><b>${T.bdays.length}</b><span>birthdays this week</span></div>
   </div>
-  ${section('1 · Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 20).map(e => {
+  ${section('Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 20).map(e => {
     const d = e.expDate ? daysBetween(e.expDate, t) : null; const sc = expScore(e);
     return `<li class="row ${d != null && d <= 1 ? 'sev-3' : ''}"><span class="score ${scoreCls(sc)}">${sc}</span><div class="row-main"><div class="row-t">${esc(e.address)} <span class="muted small">${esc(e.city || '')}</span></div><div class="row-s">${esc(e.owner || 'Owner unknown')} · was ${e.price ? fmtK(e.price) : '—'} · ${e.dom || '?'} DOM · ${d == null ? '' : d <= 0 ? 'expired today' : 'expired ' + d + 'd ago'}${e.phone ? '' : ' · <span class="warn-t">no phone</span>'}</div></div><div class="row-act">${actionBtns('expired', e.id, e.phone)}<button class="btn sm" data-act="start-blitz" data-id="${e.id}">Start blitz</button></div></li>`;
   }), T.freshExp.length > 20 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', 'No new expireds. Import today\'s MLS expired list in Settings & import.')}
-  ${section('2 · Outreach plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => (a.en.type === 'expired' ? 0 : 1) - (b.en.type === 'expired' ? 0 : 1) || b.late - a.late).slice(0, 30).map(({ en, plan, step, late }) => {
+  ${section('Touch plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => (a.en.type === 'expired' ? 0 : 1) - (b.en.type === 'expired' ? 0 : 1) || b.late - a.late).slice(0, 30).map(({ en, plan, step, late }) => {
     const tg = target(en.type, en.tid);
     return `<li class="row ${late > 2 ? 'sev-2' : ''}">${sico(step.kind)}<div class="row-main"><div class="row-t">${esc(step.title)}</div><div class="row-s"><button class="linkb" data-act="open-${en.type}" data-id="${en.tid}">${esc(targetName(en.type, en.tid))}</button> · ${esc(plan.name)}${late > 0 ? ` · <span class="warn-t">${late}d late</span>` : ''}</div></div><div class="row-act">${tg && tg.phone && ['call', 'text'].includes(step.kind) ? `<a class="btn sm" href="${step.kind === 'call' ? telHref(tg.phone) : smsHref(tg.phone, mergeText(step.body, en.type, en.tid))}">${step.kind === 'call' ? 'Call' : 'Text'}</a>` : ''}<button class="btn sm" data-act="show-step" data-id="${en.id}">Script</button><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Done</button></div></li>`;
   }), '', 'Nothing due from your plans. Start a plan on a contact or expired to build a rhythm.')}
-  ${section(`3 · Sphere touches due (${T.sphere.length})`, 'k-soi', 'Sphere', sphereShow.map(c => `<li class="row ${c.tier === '1st' ? 'sev-2' : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">Last touch ${ago(c.lastTouch)} · ${overdueDays(c)}d overdue${c.homeowner ? ' · homeowner' : ''}</div></div><div class="row-act">${actionBtns('contact', c.id, c.phone)}</div></li>`), T.sphere.length > 15 ? `<a class="linkb" href="#/soi">See all ${T.sphere.length} in Sphere</a>` : '', SOI.length ? 'Everyone in your sphere is touched on time.' : 'Import your SOI spreadsheet in Settings & import.')}
-  ${section('4 · Birthdays this week', 'k-bday', 'Birthday', T.bdays.map(c => { const n = nextBirthday(c.birthday); const d = daysBetween(t, n); return `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${d === 0 ? '<b class="crit-t">Today!</b>' : d === 1 ? 'Tomorrow' : niceDate(n)}</div></div><div class="row-act">${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text happy birthday</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button></div></li>`; }), '', 'No birthdays in the next 7 days.')}
-  ${T.stalled.length ? section('5 · Deals with no update in 10+ days', 'k-deal', 'Deal', T.stalled.map(d => `<li class="row sev-2"><span class="kind k-deal">${DEAL_TYPES[d.type]}</span><div class="row-main"><div class="row-t">${esc(d.name)}</div><div class="row-s">${esc(d.stage)} · last update ${ago(d.updated || d.created)}</div></div><div class="row-act"><button class="btn sm" data-act="edit-deal" data-id="${d.id}">Update</button></div></li>`), '', '') : ''}
+  ${section(`Sphere touches due (${T.sphere.length})`, 'k-soi', 'Sphere', sphereShow.map(c => `<li class="row ${c.tier === '1st' ? 'sev-2' : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">Last touch ${ago(c.lastTouch)} · ${overdueDays(c)}d overdue${c.homeowner ? ' · homeowner' : ''}</div></div><div class="row-act">${actionBtns('contact', c.id, c.phone)}</div></li>`), T.sphere.length > 15 ? `<a class="linkb" href="#/soi">See all ${T.sphere.length} in Sphere</a>` : '', SOI.length ? 'Everyone in your sphere is touched on time.' : 'Import your SOI spreadsheet in Settings & import.')}
+  ${section('Birthdays this week', 'k-bday', 'Birthday', T.bdays.map(c => { const n = nextBirthday(c.birthday); const d = daysBetween(t, n); return `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${d === 0 ? '<b class="crit-t">Today!</b>' : d === 1 ? 'Tomorrow' : niceDate(n)}</div></div><div class="row-act">${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text happy birthday</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button></div></li>`; }), '', 'No birthdays in the next 7 days.')}
+  ${T.stalled.length ? section('Deals with no update in 10+ days', 'k-deal', 'Deal', T.stalled.map(d => `<li class="row sev-2"><span class="kind k-deal">${DEAL_TYPES[d.type]}</span><div class="row-main"><div class="row-t">${esc(d.name)}</div><div class="row-s">${esc(d.stage)} · last update ${ago(d.updated || d.created)}</div></div><div class="row-act"><button class="btn sm" data-act="edit-deal" data-id="${d.id}">Update</button></div></li>`), '', '') : ''}
   </div>`;
 };
+function greeting() { const hr = new Date().getHours(); const first = (S.settings.agent || '').trim().split(/\s+/)[0]; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first && first !== 'Your' ? ', ' + first : ''); }
+/* The porch light: it burns brighter the more of your sphere you've touched on time */
+function porchLamp(h) {
+  const g = (0.1 + 0.9 * h.pct / 100).toFixed(2);
+  return `<a class="lamp" href="#/soi" title="Open your sphere"><svg viewBox="0 0 70 84" aria-hidden="true"><defs><radialGradient id="lg" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="#F5C35B" stop-opacity=".95"/><stop offset=".45" stop-color="#E9A23B" stop-opacity=".45"/><stop offset="1" stop-color="#E9A23B" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="38" cy="47" r="36" fill="url(#lg)" opacity="${g}"/>
+  <path d="M4 16v52M4 26h14" stroke="var(--pine)" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M27 24h22l-3-8H30z" fill="var(--pine)"/><path d="M38 10v6" stroke="var(--pine)" stroke-width="2.5" stroke-linecap="round"/>
+  <rect x="28" y="24" width="20" height="30" rx="2" fill="#F5C35B" opacity="${(0.25 + 0.75 * h.pct / 100).toFixed(2)}" stroke="var(--pine)" stroke-width="2.5"/>
+  <path d="M38 24v30M28 39h20" stroke="var(--pine)" stroke-width="1.5"/><path d="M25 54h26l-2 5H27z" fill="var(--pine)"/><path d="M18 26c4 0 8 2 10 6" stroke="var(--pine)" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+  <div><b>${h.pct}%</b><span>of your sphere touched on time (${h.ok} of ${h.n}). Keep the light on.</span></div></a>`;
+}
 function section(title, kcls, klabel, items, foot, emptyMsg) {
   return `<h2>${title}</h2>${items.length ? `<ul class="rows">${items.join('')}</ul>${foot ? `<p style="margin-top:6px">${foot}</p>` : ''}` : `<div class="rows"><p class="empty">${emptyMsg}</p></div>`}`;
 }

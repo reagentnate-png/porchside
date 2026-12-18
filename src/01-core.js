@@ -1,10 +1,11 @@
 'use strict';
 /* ============================================================
-   Stakeout Residential: core (state, storage, math, sample data)
+   Porchside: core (state, storage, math, sample data)
    Everything lives in this browser (localStorage). Nothing is sent
    anywhere except optional address lookups you start yourself.
    ============================================================ */
-const KEY = 'stakeout-res-v1';
+const KEY = 'porchside-v1';
+const OLD_KEYS = ['stakeout-res-v1'];
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,7 +52,7 @@ const DEFAULT_SETTINGS = () => ({
 });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: browser storage is full or blocked'); } }
 function load() {
-  let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) {}
+  let raw = null; try { raw = localStorage.getItem(KEY); if (!raw) for (const k of OLD_KEYS) { const o = localStorage.getItem(k); if (o) { raw = o; localStorage.setItem(KEY, o); break; } } } catch (e) {}
   if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
   if (!S || !S.v) { S = sampleData(); save(); }
   S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});

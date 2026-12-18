@@ -14,10 +14,10 @@ views.settings = (main) => {
     <h3>Privacy</h3><p class="small muted">Map tiles come from OpenStreetMap. "Place addresses on the map" sends each address (not names or phone numbers) to OpenStreetMap's free lookup service, one per second. Call and text buttons open your phone's own apps.</p>
     <h3>Danger zone</h3><button class="btn sm ghost" data-act="wipe">Erase everything in this browser</button></div>
   </div>
-  <p class="small muted" style="margin-top:16px">Stakeout Residential · ${S.contacts.length} contacts · ${S.expireds.length} expireds · ${S.deals.length} deals · ${S.acts.length} logged touches</p></div>`;
+  <p class="small muted" style="margin-top:16px">Porchside · ${S.contacts.length} contacts · ${S.expireds.length} expireds · ${S.deals.length} deals · ${S.acts.length} logged touches</p></div>`;
   $$('[data-setting]').forEach(i => i.onchange = () => { s[i.dataset.setting] = i.value; save(); toast('Saved'); if (i.dataset.setting === 'theme') render(); });
   $$('[data-home]').forEach(i => i.onchange = () => { const k = i.dataset.home; s.home[k] = k === 'label' ? i.value : +i.value || s.home[k]; save(); toast('Saved'); });
-  $('#restore').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v || !Array.isArray(d.contacts)) throw 0; confirmBox(`Replace everything here with this backup (${d.contacts.length} contacts, ${(d.expireds || []).length} expireds)?`, 'Restore', () => { S = d; save(); load(); toast('Backup restored'); render(); }); } catch (x) { toast('That file is not a Stakeout backup'); } }); };
+  $('#restore').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v || !Array.isArray(d.contacts)) throw 0; /* Stakeout Residential backups work too */ confirmBox(`Replace everything here with this backup (${d.contacts.length} contacts, ${(d.expireds || []).length} expireds)?`, 'Restore', () => { S = d; save(); load(); toast('Backup restored'); render(); }); } catch (x) { toast('That file is not a Porchside backup'); } }); };
 };
 
 /* ---------- import with column matching ---------- */
@@ -168,7 +168,7 @@ document.addEventListener('click', e => {
     case 'plan-newexp': { const ids = S.expireds.filter(x => x.status === 'new').map(x => x.id); const n = enroll(d.id, 'expired', ids); toast(n + ' expireds started'); rerender(); break; }
     case 'export-contacts': exportContacts(S.contacts); break;
     case 'export-expireds': exportExpireds(S.expireds); break;
-    case 'backup': download('stakeout-residential-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
+    case 'backup': download('porchside-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
     case 'clear-sample': confirmBox('Remove all sample contacts, expireds, deals and activity? Your outreach plans stay.', 'Clear sample data', () => { wipeSample(); toast('Sample data cleared'); render(); }); break;
     case 'wipe': confirmBox('Erase every contact, expired, deal, plan and setting in this browser? Download a backup first if you might want it.', 'Erase everything', () => { localStorage.removeItem(KEY); S = null; load(); wipeSample(); render(); toast('Erased'); }); break;
   }
