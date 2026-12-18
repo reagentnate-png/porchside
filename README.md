@@ -47,3 +47,7 @@ Open `index.html` in a browser, or host it with GitHub Pages (Settings → Pages
 ## Editing the code
 
 The repo ships one self-contained `index.html`. The readable sources are in `src/`, and `python3 build.py` rebuilds `index.html` from them.
+
+## Mirroring Lofty activity
+
+Porchside can file what your Lofty leads do on the right person in your sphere: saved homes, searches, home-value and showing requests, the calls, texts and emails you log in Lofty, appointments, and pipeline moves. Lofty sends these to a small private relay (`porchside-relay` on Vercel), which holds each item until Porchside collects it and then deletes it. Connect it under **Settings & import → Mirror Lofty activity** with the relay address and the password you set in Vercel. People are matched by Lofty ID, then email, then phone, then an exact name; anything unmatched waits on Today for you to match by hand.
