@@ -1794,23 +1794,26 @@ setInterval(() => { if (!document.hidden) pullLofty(); }, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && relayCfg().last && Date.now() - new Date(relayCfg().last) > 60 * 1000) pullLofty(); });
 
 /* ============================================================
-   Accounts, free trial and cloud sync (Supabase).
-   When CLOUD.url is empty, Porchside runs as before: data in this browser only.
-   The anon key below is a public key; row-level security in the database
-   makes sure each signed-in agent can read and write only their own rows.
+   Accounts, free trial and cloud sync (Neon: Managed Better Auth + Data API).
+   Porchside has its own Neon project and database, separate from every other app.
+   When CLOUD.authUrl is empty, Porchside runs as before: data in this browser only.
+   These two addresses are public. Row-level security in the database makes sure
+   each signed-in agent can read and write only their own rows.
    ============================================================ */
-const CLOUD = { url: '', anonKey: '' };
+const CLOUD = { authUrl: 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth', dataApiUrl: 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1' };
 const SITE_URL = 'https://reagentnate-png.github.io/porchside/';
 const APP_URL = SITE_URL + 'app/';
 const TRIAL_DAYS = 14;
 const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
 
 let sb = null, me = null, profile = null, cloudT = null, cloudBusy = false, cloudDirty = false, cloudLastSync = null;
-const cloudOn = () => !!(CLOUD.url && CLOUD.anonKey);
+const cloudOn = () => !!(CLOUD.authUrl && CLOUD.dataApiUrl);
 
-function loadSupabase() {
-  if (window.supabase) return Promise.resolve();
-  return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the sign-in library. Check your connection and reload.')); document.head.appendChild(s); });
+const NEON_JS = 'https://cdn.jsdelivr.net/npm/@neondatabase/neon-js@0.9.0-beta/+esm';
+async function loadNeon() {
+  if (window.__neonjs) return window.__neonjs;
+  try { window.__neonjs = await import(NEON_JS); return window.__neonjs; }
+  catch (e) { throw new Error('Could not load the sign-in library. Check your connection and reload.'); }
 }
 
 /* ---------- trial ---------- */
@@ -1828,7 +1831,7 @@ save = function () { _localSave(); if (me && cloudOn()) { cloudDirty = true; cle
 async function pushCloud() {
   if (!me || cloudBusy || !cloudDirty) return; cloudBusy = true; cloudDirty = false;
   try {
-    const { error } = await sb.from('workspaces').upsert({ user_id: me.id, data: S, updated_at: new Date().toISOString() });
+    const { error } = await sb.from('workspaces').upsert({ user_id: me.id, data: S, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
     if (error) throw error; cloudLastSync = new Date(); setSyncBadge('Saved');
   } catch (e) { cloudDirty = true; setSyncBadge('Not saved yet, retrying'); clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 15000); }
   finally { cloudBusy = false; }
@@ -1844,6 +1847,13 @@ async function pullCloud() {
 async function loadProfile() {
   let { data, error } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
   if (error) throw error;
+  if (!data) {
+    /* First sign-in: the database fills in the 14-day trial itself; the app can only send id, name, email */
+    const meta = me.user_metadata || {};
+    const ins = await sb.from('profiles').insert({ id: me.id, email: me.email, name: meta.name || null, plan_interest: meta.plan_interest || null }).select('*').maybeSingle();
+    if (ins.error) throw ins.error;
+    data = ins.data;
+  }
   profile = data;
 }
 
@@ -1931,7 +1941,6 @@ async function afterSignIn(user) {
   authShell(`<h1>Opening your Porchside…</h1><p class="muted">Loading your sphere.</p>`);
   try {
     await loadProfile();
-    if (!profile) { await new Promise(r => setTimeout(r, 1200)); await loadProfile(); }
     const row = await pullCloud();
     const local = (() => { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } })();
     const localOwner = localStorage.getItem(KEY + '-owner');
@@ -1978,11 +1987,11 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-act=
 /* ---------- boot ---------- */
 async function boot() {
   if (!cloudOn()) { load(); render(); return; }
-  try { await loadSupabase(); } catch (e) { load(); render(); toast(e.message); return; }
-  sb = window.supabase.createClient(CLOUD.url, CLOUD.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  let neon; try { neon = await loadNeon(); } catch (e) { load(); render(); toast(e.message); return; }
+  sb = neon.createClient({ auth: { adapter: neon.SupabaseAuthAdapter(), url: CLOUD.authUrl }, dataApi: { url: CLOUD.dataApiUrl } });
   sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') showNewPassword(); });
   const { data } = await sb.auth.getSession();
-  if (data.session) { await afterSignIn(data.session.user); return; }
+  if (data && data.session && data.session.user) { await afterSignIn(data.session.user); return; }
   load(); /* keeps helpers working behind the sign-in screen */
   routeAuth();
 }
