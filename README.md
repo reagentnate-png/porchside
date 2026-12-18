@@ -51,3 +51,9 @@ The repo ships one self-contained `index.html`. The readable sources are in `src
 ## Mirroring Lofty activity
 
 Porchside can file what your Lofty leads do on the right person in your sphere: saved homes, searches, home-value and showing requests, the calls, texts and emails you log in Lofty, appointments, and pipeline moves. Lofty sends these to a small private relay (`porchside-relay` on Vercel), which holds each item until Porchside collects it and then deletes it. Connect it under **Settings & import → Mirror Lofty activity** with the relay address and the password you set in Vercel. People are matched by Lofty ID, then email, then phone, then an exact name; anything unmatched waits on Today for you to match by hand.
+
+## Website and accounts
+
+- `index.html` at the top of the repo is the public one-page website (`site/index.html` in this folder layout). Old links like `/porchside/#/today` are sent on to the app.
+- The app lives at `/porchside/app/` (`app/index.html`, built from `src/` by `build.py`; copy `index.html` to `app/index.html`).
+- Accounts, the 14-day free trial and cloud sync are in `src/07-cloud.js` (Supabase). With `CLOUD.url` left empty, the app runs in this-browser-only mode as before.
