@@ -7,18 +7,30 @@ A residential real estate CRM built for two ways of growing a business:
 
 Home inspections are tracked in the same pipeline, since they carry the income between closings.
 
+## Porchside and Lofty
+
+Porchside runs beside Lofty. **Lofty runs the higher-pressure sales work**: the automated SOI Insider Year emails, letters and texts, the seller, buyer and investor paths, and lead intake from ads, portals, referral programs and social. **Porchside runs the relationships**: the manual touches from the Sphere 250+ playbook (calls, personal videos and handwritten notes, pop-bys, social engagement, face-to-face) on a rhythm by tier, events, dates, and the hand-raises you notice along the way. A hand-raise is routed to the right Lofty plan and tags (for example Path-Seller, Seller-Planning, Timeline-3-6), waits on Today until you apply it in Lofty, and then Lofty takes the sales follow-up.
+
+| Tier | Playbook | Manual rhythm in Porchside |
+|---|---|---|
+| 1st (A) | top ~50 relationships | call monthly, video or note monthly, pop-by quarterly, social weekly, face-to-face quarterly |
+| 2nd (B) | people you know well | call quarterly, video or note quarterly, pop-by yearly, social every 2 weeks |
+| 3rd+ (C) | everyone else | social monthly |
+
+With Lofty's roughly 182 automated touches a year, that puts each relationship at or near 250. All rhythms are editable in Goals.
+
 ## What's inside
 
 | Tab | What it does |
 |---|---|
-| **Today** | Fresh expireds to call first, touch-plan steps due, sphere touches due (1st tier first), birthdays this week, stalled deals. The porch light shows how much of your sphere you've touched on time. |
-| **Your sphere** | Progress toward 201 people, projected GCI, on-time touch rate by tier (1st every 30 days, 2nd every 60, 3rd+ every 90), and a sortable list with bulk tiering and plans. |
+| **Today** | Hand-raises to give Lofty, your 30-minute relationship block (calls with this month's Insider talking points, videos and notes, five social posts, pop-bys, coffees), this month's Insider content, birthdays, home anniversaries and referral-fee end dates, plus fresh expireds. The porch light shows how much of your sphere is on rhythm. |
+| **Your sphere** | Progress toward 201 people, projected GCI, on-rhythm rate and touches a year by tier, smart lists (homeowners 5+ years, renters, past clients, raised a hand, no touch in 30 days), and quarterly events with RSVPs and attendance. |
 | **Expireds** | MLS expireds scored by freshness, phone, days on market and price, with status from New to Listed, a 30-day call funnel and an annual expired plan. |
 | **Pipeline** | Drag-and-drop boards for listings, buyers and inspections. |
 | **Map & routes** | Expireds and sphere on a map. Build door-knock and pop-by routes, put them in shortest order, open them in Google Maps, and log the whole route at once. |
-| **Touch plans** | Drag-and-drop touch sequences (call, text, email, mailer, pop-by, door knock) with scripts and merge fields. Includes a 14-day expired blitz and repeating plans for each tier. |
-| **Goals** | Annual GCI goal split across sphere, expireds and inspections, the gap and what closes it, and the last 8 weeks of activity. |
-| **Settings & import** | CSV import with column matching for an SOI spreadsheet or an MLS / REDX / Vulcan7 export, CSV export, backups. |
+| **Touch plans** | The 12-month SOI Insider Year library (what Lofty sends each month), plus drag-and-drop sequences you start on someone, like a new-contact welcome or the 14-day expired blitz. |
+| **Goals** | The weekly relationship scorecard (hand-raises, conversations, referrals, touches by type against plan), touches a year by tier against 250, the GCI goal across sphere, expireds and inspections, and every rhythm and assumption. |
+| **Settings & import** | Export for Lofty (with SOI, Tier, Homeowner/Renter, Path, stage and Timeline tags), import a Lofty export or SOI spreadsheet, MLS / REDX / Vulcan7 expired imports, backups. |
 
 ## Your data stays on your device
 

@@ -206,6 +206,23 @@ textarea { width: 100%; resize: vertical; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
+/* Relationship desk */
+.weeks { list-style: none; margin: 0; padding: 0; } .weeks li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--rule); align-items: baseline; }
+.weeks li > span { font: 600 .78rem var(--body); color: var(--muted); } .weeks b { display: block; font: 500 .98rem/1.3 var(--disp); } .weeks small { color: var(--muted); font-size: .78rem; }
+.weeks li.now { background: var(--honey-soft); margin: 0 -10px; padding: 8px 10px; border-radius: var(--r-sm); border-top-color: transparent; } .weeks li.now > span { color: var(--warn); } .weeks li.past { opacity: .55; }
+.small-script { font-size: .9rem; padding: 9px 11px; margin-top: 4px; }
+.datelist { list-style: none; margin: 0; padding: 0; } .datelist li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); } .datelist li:first-child { border-top: 0; } .datelist li > div { flex: 1; min-width: 0; } .datelist small { display: block; color: var(--muted); font-size: .8rem; }
+.rhythm { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: var(--r-md); overflow: hidden; }
+.rhythm li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 8px 12px; border-top: 1px solid var(--rule); background: var(--card); } .rhythm li:first-child { border-top: 0; }
+.rhythm li span { font-weight: 600; font-size: .88rem; } .rhythm li small { color: var(--muted); font-size: .78rem; grid-column: 1; } .rhythm li b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: .82rem; text-align: right; }
+.chip-check { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); cursor: pointer; font-weight: 600; font-size: .86rem; }
+.chip-check:has(input:checked) { background: var(--pine); color: var(--paper); border-color: var(--pine); } .chip-check input { accent-color: var(--terra); }
+.evlist { list-style: none; margin: 0; padding: 0; } .evlist li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); } .evlist li:first-child { border-top: 0; }
+.evdate { width: 48px; text-align: center; flex: none; border: 1px solid var(--rule); border-radius: var(--r-sm); background: var(--paper); padding: 4px 0; } .evdate b { display: block; font: 560 1.35rem/1 var(--disp); color: var(--pine); } .evdate small { font: 600 .7rem var(--body); color: var(--terra); }
+.attlist { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow-y: auto; border: 1px solid var(--rule); border-radius: var(--r-md); } .attlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--rule); font-size: .88rem; } .attlist li:first-child { border-top: 0; }
+.scoregrid { width: 100%; }
+.insider-link { display: flex; align-items: center; gap: 14px; justify-content: space-between; text-decoration: none; margin-bottom: 16px; border-left: 4px solid var(--honey); } .insider-link b { display: block; font: 560 1.15rem var(--disp); } .insider-link span { color: var(--muted); font-size: .88rem; }
+
 .check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
 .dangerl { color: var(--crit); }
 </style>
@@ -222,6 +239,81 @@ textarea { width: 100%; resize: vertical; }
 </div>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
+/* ============================================================
+   "SOI Insider Year": the monthly content Lofty sends your sphere.
+   From Nate's SOI Insider Smart Plans. Lofty sends the emails, letter
+   and text; Porchside shows them so your calls line up with them.
+   Week 1 owners & sellers · week 2 buyers · week 3 investors · week 4 community.
+   ============================================================ */
+const INSIDER = [
+ { m: 'Jan', theme: 'A year from now',
+   w: ['#lead_first_name#, where do you see yourself a year from now?', 'What would your next home need to have?', 'Would one rental change your next 10 years?', 'A small thank-you for the new year'],
+   letter: 'Where will you be living a year from now?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Quick new-year question: if your home could change one thing this year, what would it be? Just curious what's on your mind.",
+   call: ['Happy new year. How were the holidays?', 'Ask: "If your home fit your life perfectly a year from now, what would be different?"', 'Listen for: space, location, budget, timing.', 'Close: "Do you know anyone planning a move this year?"'] },
+ { m: 'Feb', theme: 'What your home does for you',
+   w: ['Is your home working as hard as you are?', 'What would owning instead of renting mean for you?', 'Could real estate change your tax picture someday?', 'A little love for #lead_mailing_address_city#'],
+   letter: 'What could your equity do for you?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Tax season question: have you ever wondered what your home's equity could do for you? Happy to show you where you stand, no pressure.",
+   call: ["How's the new year going?", 'Ask: "Has your home come up in any money conversations lately? Equity, a renovation, a move?"', 'Offer: a quick look at where their equity stands.', 'Close: "Do you know anyone thinking about buying this year?"'] },
+ { m: 'Mar', theme: 'Spring what-ifs',
+   w: ['If you moved this spring, where would you go?', 'Picture your first spring in a new home', "What's your goal for this spring market?", 'What are you looking forward to this spring?'],
+   letter: 'If you moved this spring, where would you go?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Spring question: if you could change one thing about where you live, what would it be? I love hearing what people dream about.",
+   call: ['Ask about spring plans: travel, projects, family.', 'Ask: "Do you ever imagine moving, or making the house fit you better?"', 'Offer: help thinking it through, with no timeline needed.', 'Close: "Do you know anyone planning a spring move?"'] },
+ { m: 'Apr', theme: 'Refresh or replace',
+   w: ['What would make you fall in love with your home again?', 'What does "move-in ready" mean to you?', 'Would you rather buy finished or create value?', "Who's your favorite local pro?"],
+   letter: 'Refresh it, or replace it?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Any spring projects on your list this year? If you're weighing one, I'm happy to tell you which ones tend to pay off.",
+   call: ['Ask: "Any projects planned this year?"', 'Listen for frustration with the home: space, layout, upkeep.', 'Offer: vendor recommendations, and whether the project pays off locally.', 'Close: "Do you know anyone thinking about moving?"'] },
+ { m: 'May', theme: 'The perfect move',
+   w: ['What would the perfect move look like for you?', "Who do you know who's ready for a change?", 'Could your next home pay part of your mortgage?', 'Celebrating the graduates'],
+   letter: 'Make your next move the easy one.',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Moving season is here. Is a move anywhere on your radar this year, even a \"maybe someday\"?",
+   call: ['Ask: "Anything new in the family? Jobs, kids, plans?"', 'Ask: "If you moved, what would the perfect move look like?"', 'Offer: options for timing a sale and a purchase.', 'Close: "Do you know anyone with a lease ending or a growing family?"'] },
+ { m: 'Jun', theme: "Your neighborhood's future",
+   w: ['How do you want #custom_field_Subdivision# to feel in five years?', 'What does the perfect neighborhood feel like to you?', 'Where do you think #lead_mailing_address_city# is headed?', 'Your favorite summer spot?'],
+   letter: 'What do you hope your neighborhood looks like in five years?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Curious: what's one thing you'd love to see come to #lead_mailing_address_city#? I'm collecting ideas from neighbors.",
+   call: ['Ask: "How do you feel about the way the neighborhood is changing?"', 'Listen for: plans to stay long-term, or thoughts of leaving.', "Offer: perspective on what changes could mean for their home's value.", 'Close: "Do you know anyone who\'d love to live in your area?"'] },
+ { m: 'Jul', theme: 'Mid-year check-in',
+   w: ['Halfway through the year: is your home still the right fit?', 'What would make this the year you buy?', 'Halfway check: are you on track with your money goals?', 'Before summer slips away'],
+   letter: 'Perfect, close, or outgrowing it?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Mid-year check-in: in one word, how does your home fit your life right now? Perfect, close, or outgrowing it?",
+   call: ["Mid-year check-in: how's the year going?", 'Ask: "Perfect, close, or outgrowing it?"', 'Follow their answer: plans, timing, what would need to change.', 'Close: "Do you know anyone who\'s outgrowing their place?"'] },
+ { m: 'Aug', theme: 'The next three years',
+   w: ['What will your family need from your home in three years?', 'Where do you want to put down roots?', 'Who will your future renters be?', 'Good luck to the students'],
+   letter: 'Will your home still fit in three years?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Back-to-school question: is your home still working for your family's routine, or starting to feel tight?",
+   call: ["Ask how everyone's doing as the school year starts.", 'Ask: "Will the house still fit in three years?"', 'Listen for: space, stairs, aging parents, a home office.', 'Close: "Do you know anyone trying to move before next school year?"'] },
+ { m: 'Sep', theme: 'Rate check',
+   w: ['Is your mortgage rate keeping you from the life you want?', 'What monthly payment would let you sleep at night?', 'What if the property qualified for the loan, not you?', 'Fall is here'],
+   letter: "If your rate weren't a factor, would you move?",
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Honest question: is your mortgage rate the only thing keeping you in your current home? If so, I'd love to show you some options.",
+   call: ['Ask: "Does your current rate make you feel stuck?"', 'Ask: "If it didn\'t matter, would you move? Where?"', 'Offer: a no-pressure payment comparison with your lender partner.', 'Close: "Do you know anyone waiting on rates to buy?"'] },
+ { m: 'Oct', theme: 'Love it or maintain it',
+   w: ['Do you love your home, or just maintain it?', 'How much home do you want to take care of?', 'Hands-on landlord or hands-off investor?', 'Happy Halloween'],
+   letter: 'Love it, or just maintain it?',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. Getting the house ready for winter? If you need a trusted pro for anything, reply and I'll send a name.",
+   call: ['Ask: "Getting ready for winter? Need any vendor recommendations?"', 'Ask: "Still loving the house, or mostly maintaining it?"', 'Listen for: thoughts of downsizing, or upkeep fatigue.', 'Close: "Do you know anyone feeling overwhelmed by their house?"'] },
+ { m: 'Nov', theme: 'Gratitude',
+   w: ['What are you most grateful for about your home?', 'Who are you grateful to have nearby?', 'What do you want to leave behind?', 'Thank you, #lead_first_name#'],
+   letter: 'Thank you.',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. No reason for this text except to say thank you for being part of my year. Happy Thanksgiving!",
+   call: ['Call just to say thanks. No ask.', 'Ask: "How are the holidays shaping up?"', 'Listen for: family changes and plans for next year.', 'If it fits naturally: "If you ever hear of someone thinking about a move, I\'d be honored to help."'] },
+ { m: 'Dec', theme: 'Plan your next chapter',
+   w: ["Let's plan your next chapter", "What's your home goal for next year?", 'What would one smart real estate move look like next year?', 'Happy holidays from my family to yours'],
+   letter: 'Your next chapter starts here.',
+   text: "Hi #lead_first_name#, it's #agent_first_name#. I'm doing year-end Equity and Options Reviews: 20 minutes, no pressure. Want one before January? Reply REVIEW.",
+   call: ['Happy holidays.', 'Offer the year-end Equity and Options Review.', 'Ask: "What do you want next year to look like?"', 'Close: "Do you know anyone with a big move planned for next year?"'] }
+];
+const INSIDER_WEEKS = ['Owners and sellers', 'Buyers', 'Investors', 'Community, no ask'];
+const INSIDER_DAYS = [0, 7, 14, 21]; // emails go out on the 1st, 8th, 15th and 22nd; letter day 2, text day 8
+/* Lofty variables -> Porchside merge fields, so texts and scripts fill in here too */
+const fromLofty = s => String(s || '').replace(/#lead_first_name#/g, '{first}').replace(/#agent_first_name#/g, '{agentfirst}').replace(/#lead_mailing_address_city#/g, '{city}').replace(/#custom_field_Subdivision#/g, 'your neighborhood').replace(/#lead_mailing_address_street#/g, '{street}');
+const insiderNow = (d = new Date()) => INSIDER[d.getMonth()];
+const insiderWeek = (d = new Date()) => Math.min(3, Math.floor((d.getDate() - 1) / 7));
+
 'use strict';
 /* ============================================================
    Porchside: core (state, storage, math, sample data)
@@ -270,6 +362,9 @@ let S;
 const DEFAULT_SETTINGS = () => ({
   agent: 'Your Name', brokerage: 'Your Brokerage', phone: '', theme: 'light',
   soi: { target: 201, yieldPct: 6.6, price: 300000, commPct: 2.5, cadence: { '1st': 30, '2nd': 60, '3rd+': 90 } },
+  /* Manual relationship touches by tier, in days between touches (from the Sphere 250+ playbook) */
+  rhythm: { '1st': { call: 30, video: 30, popby: 91, social: 7, f2f: 91 }, '2nd': { call: 91, video: 91, popby: 365, social: 14 }, '3rd+': { social: 30 } },
+  loftyBaseline: 182, touchGoal: 250, rhythmStart: '',
   exp: { perMonth: 40, contactPct: 45, apptPct: 12, listPct: 50, soldPct: 75, price: 300000, commPct: 2.5 },
   goal: { gci: 200000, inspFee: 425, inspPerMonth: 6 },
   home: { label: 'Office', lat: 42.3087, lng: -83.4822 }
@@ -280,7 +375,8 @@ function load() {
   if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
   if (!S || !S.v) { S = sampleData(); save(); }
   S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
-  for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts']) S[k] = S[k] || [];
+  for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
+  if (!S.settings.rhythmStart) { S.settings.rhythmStart = today(); save(); }
 }
 function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') a[k] = deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
@@ -291,13 +387,15 @@ const target = (type, id) => type === 'contact' ? byId('contacts', id) : type ==
 const targetName = (type, id) => { const t = target(type, id); if (!t) return '(removed)'; return type === 'contact' ? fullName(t) : type === 'expired' ? (t.address || '(no address)') : t.name; };
 
 /* ---------- activity ---------- */
-const ACT_KINDS = { call: 'Call', text: 'Text', email: 'Email', popby: 'Pop-by', mailer: 'Mailer', doorknock: 'Door knock', social: 'Social touch', meeting: 'Meeting', note: 'Note' };
-const OUTCOMES = { conv: 'Talked', noans: 'No answer', vm: 'Left voicemail', appt: 'Appointment set', sent: 'Sent', bad: 'Bad number', dnc: 'Do not contact' };
+const ACT_KINDS = { call: 'Call', text: 'Text', email: 'Email', video: 'Personal video', handnote: 'Handwritten note', popby: 'Pop-by', mailer: 'Mailer', doorknock: 'Door knock', social: 'Social engagement', meeting: 'Coffee or meeting', f2f: 'Face-to-face', event: 'Event', referral: 'Referral received', review: 'Review received', handraise: 'Hand-raise', note: 'Note' };
+const OUTCOMES = { conv: 'Talked', noans: 'No answer', vm: 'Left voicemail', appt: 'Appointment set', sent: 'Sent', bad: 'Bad number', dnc: 'Do not contact', attended: 'Attended', seller: 'Seller', buyer: 'Buyer', investor: 'Investor' };
+const NOT_TOUCH = new Set(['note', 'referral', 'review', 'handraise']);
 function logAct(type, id, kind, outcome, note) {
   const a = { id: uid(), at: today(), ts: Date.now(), type, tid: id, kind, outcome: outcome || '', note: note || '' };
   S.acts.unshift(a);
   const t = target(type, id);
-  if (t && kind !== 'note') t.lastTouch = today();
+  if (t && !NOT_TOUCH.has(kind)) t.lastTouch = today();
+  bumpRhythm();
   if (type === 'expired' && t) {
     t.attempts = (t.attempts || 0) + (['call', 'text', 'doorknock', 'email', 'mailer'].includes(kind) ? 1 : 0);
     if (t.status === 'new') t.status = 'working';
@@ -312,18 +410,96 @@ function logAct(type, id, kind, outcome, note) {
 /* ---------- SOI math: 201 people -> $100K ---------- */
 const TIERS = ['1st', '2nd', '3rd+'];
 const tierCls = t => t === '1st' ? 't1' : t === '2nd' ? 't2' : t === '3rd+' ? 't3' : 't0';
-const isPartner = c => /referral partner/i.test(c.tags || '');
+const isPartner = c => /referral partner|vendor partner/i.test(c.tags || '');
 function soiGCI(size, s = S.settings.soi) { return size * (s.yieldPct / 100) * s.price * (s.commPct / 100); }
 function soiPeopleFor(gci, s = S.settings.soi) { const per = (s.yieldPct / 100) * s.price * (s.commPct / 100); return per ? Math.ceil(gci / per) : 0; }
 /* The SOI that counts: tiered people who are not referral partners and not do-not-contact */
 const activeSOI = () => S.contacts.filter(c => TIERS.includes(c.tier) && !c.dnc && !isPartner(c));
-function cadenceFor(c) { return S.settings.soi.cadence[c.tier] || 90; }
-function dueDate(c) { return c.lastTouch ? addDays(c.lastTouch, cadenceFor(c)) : today(); }
+/* ---------- relationship rhythm: which touches each tier gets, and when each is due ---------- */
+const BUCKETS = {
+  call: { label: 'Call', kinds: ['call'], skip: ['noans', 'bad'] },
+  video: { label: 'Personal video or note', kinds: ['video', 'handnote'] },
+  popby: { label: 'Pop-by', kinds: ['popby'] },
+  social: { label: 'Social engagement', kinds: ['social'] },
+  f2f: { label: 'Face-to-face', kinds: ['meeting', 'f2f', 'event'], skip: ['noans'] }
+};
+const KIND_BUCKET = {}; for (const [b, v] of Object.entries(BUCKETS)) v.kinds.forEach(k => KIND_BUCKET[k] = b);
+let rhythmRev = 0, rhythmCache = null, rhythmCacheRev = -1;
+function bumpRhythm() { rhythmRev++; }
+/* last date of each touch type per contact, built once per change */
+function lastTouches() {
+  if (rhythmCache && rhythmCacheRev === rhythmRev && rhythmCache.n === S.acts.length) return rhythmCache.map;
+  const map = new Map();
+  for (const a of S.acts) {
+    if (a.type !== 'contact') continue; const b = KIND_BUCKET[a.kind]; if (!b) continue;
+    if (BUCKETS[b].skip && BUCKETS[b].skip.includes(a.outcome)) continue;
+    let m = map.get(a.tid); if (!m) { m = {}; map.set(a.tid, m); }
+    if (!m[b] || a.at > m[b]) m[b] = a.at;
+  }
+  rhythmCache = { map, n: S.acts.length }; rhythmCacheRev = rhythmRev; return map;
+}
+const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+function rhythmFor(c) { return S.settings.rhythm[c.tier] || {}; }
+function cadenceFor(c) { const r = rhythmFor(c); return Math.min(...Object.values(r), 365); }
+/* When a touch type has never happened, spread first touches across one interval so nobody starts buried */
+function bucketDue(c, b) {
+  const iv = rhythmFor(c)[b]; if (!iv) return null;
+  const last = (lastTouches().get(c.id) || {})[b];
+  return last ? addDays(last, iv) : addDays(S.settings.rhythmStart || today(), hashStr(c.id + b) % iv);
+}
+/* Touch types that decide whether a relationship is "on rhythm" (social is a daily batch habit, so it only counts where it's the only touch) */
+function healthBuckets(c) { const r = Object.keys(rhythmFor(c)); return r.length > 1 ? r.filter(b => b !== 'social') : r; }
+function dueList(c) { return Object.keys(rhythmFor(c)).map(b => ({ b, due: bucketDue(c, b) })).sort((x, y) => x.due.localeCompare(y.due)); }
+function nextDue(c) { const hb = healthBuckets(c); const l = dueList(c).filter(x => hb.includes(x.b)); return l[0] || null; }
+function dueDate(c) { const n = nextDue(c); return n ? n.due : today(); }
 function overdueDays(c) { return daysBetween(dueDate(c), today()); }
 function sphereHealth() {
   const list = activeSOI(); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
+/* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
+function touchesThisYear(c) {
+  const from = addDays(today(), -365);
+  const mine = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind)).length;
+  const lofty = c.lofty === false || !TIERS.includes(c.tier) ? 0 : S.settings.loftyBaseline;
+  return { mine, lofty, total: mine + lofty };
+}
+/* Manual touches a year each tier is planned to get */
+function plannedManual(t) { return Object.values(S.settings.rhythm[t] || {}).reduce((a, d) => a + 365 / d, 0); }
+
+/* ---------- hand-raises: Porchside finds them, Lofty runs the sales path ---------- */
+const PATHS = { seller: 'Seller', buyer: 'Buyer', investor: 'Investor' };
+const TIMELINES = { '0-3': '0–3 months', '3-6': '3–6 months', '6-12': '6–12 months', '12+': '12+ months or just curious' };
+const ROUTE = {
+  seller: { '0-3': ['Seller-Ready', 'S3 Pre-Listing Countdown'], '3-6': ['Seller-Planning', 'S2 Seller Runway'], '6-12': ['Seller-Planning', 'S2 Seller Runway'], '12+': ['Seller-Curious', 'S1 Equity Insider'] },
+  buyer: { '0-3': ['Buyer-Active', 'B3 Offer-Ready Sprint'], '3-6': ['Buyer-Preparing', 'B2 Search Concierge'], '6-12': ['Buyer-Dreamer', 'B1 First-Home Roadmap'], '12+': ['Buyer-Dreamer', 'B1 First-Home Roadmap'] }
+};
+const NEXT_MOVE = { '0-3': 'Call them today and aim to book within 7 days', '3-6': 'Call within 48 hours and offer a consult', '6-12': 'Lofty sets a monthly call task', '12+': 'Lofty nurtures them; no calls until they engage' };
+function routeFor(path, timeline, units) {
+  if (path === 'investor') return +units > 0 ? ['Investor-Seasoned', 'I3 Buy Box Deal Flow'] : ['Investor-Aspiring', 'I1 Investor Academy'];
+  return (ROUTE[path] || {})[timeline] || ['', ''];
+}
+function handRaise(c, paths, timeline, units, note) {
+  c.paths = paths; c.path = paths[0]; c.timeline = timeline; c.units = +units || 0;
+  c.stages = paths.map(p => routeFor(p, timeline, units)[0]); c.stage = c.stages[0];
+  c.handoff = 'pending'; c.handoffAt = today();
+  logAct('contact', c.id, 'handraise', paths[0], [paths.map(p => PATHS[p]).join(' + '), TIMELINES[timeline], note].filter(Boolean).join(' · '));
+  save();
+}
+function loftyTags(c) {
+  const t = [];
+  if (TIERS.includes(c.tier)) t.push('SOI', 'Tier-' + ({ '1st': 'A', '2nd': 'B', '3rd+': 'C' })[c.tier]);
+  if (c.homeowner === true) t.push('Homeowner'); if (c.homeowner === false) t.push('Renter');
+  if (c.pastClient) t.push('Past Client'); if (isPartner(c)) t.push('Vendor Partner');
+  (c.paths || (c.path ? [c.path] : [])).forEach(p => t.push('Path-' + PATHS[p]));
+  (c.stages || (c.stage ? [c.stage] : [])).forEach(s => s && t.push(s));
+  if (c.timeline) t.push('Timeline-' + c.timeline);
+  if (c.dnc) t.push('Nurture-Paused');
+  return [...new Set(t)];
+}
+/* Next home anniversary / tail-end helpers */
+function nextAnniversary(d) { if (!d || d.startsWith('--')) return null; return nextBirthday(d); }
+function yearsOwned(c) { const d = parseD(c.purchaseDate); return d ? Math.floor((new Date() - d) / (365.25 * 864e5)) : null; }
 
 /* ---------- Expired math ---------- */
 const EXP_STATUS = { new: 'New', working: 'Working', talked: 'Talked', appt: 'Appt set', listed: 'Listed', relisted: 'Relisted w/ other', dead: 'Dead' };
@@ -361,7 +537,8 @@ const STEP_KINDS = { call: 'Call', text: 'Text', email: 'Email', mailer: 'Mailer
 function mergeText(t, type, id) {
   const x = target(type, id) || {}; const me = S.settings;
   const first = type === 'contact' ? (x.first || 'there') : (String(x.owner || '').split(/[ ,&]/)[0] || 'there');
-  return String(t || '').replace(/\{first\}/g, first).replace(/\{address\}/g, x.address || 'your home').replace(/\{agent\}/g, me.agent).replace(/\{brokerage\}/g, me.brokerage).replace(/\{price\}/g, x.price ? fmt$(x.price) : 'your price').replace(/\{dom\}/g, x.dom || 'a number of');
+  const city = (String(x.address || '').match(/,\s*([^,]+),\s*[A-Z]{2}\b/) || [])[1] || x.city || 'town';
+  return fromLofty(t).replace(/\{agentfirst\}/g, String(me.agent || '').split(' ')[0]).replace(/\{city\}/g, city).replace(/\{street\}/g, String(x.address || 'your street').split(',')[0]).replace(/\{first\}/g, first).replace(/\{address\}/g, x.address || 'your home').replace(/\{agent\}/g, me.agent).replace(/\{brokerage\}/g, me.brokerage).replace(/\{price\}/g, x.price ? fmt$(x.price) : 'your price').replace(/\{dom\}/g, x.dom || 'a number of');
 }
 /* Steps due today or overdue for active enrollments */
 function dueSteps() {
@@ -470,40 +647,43 @@ function sampleData() {
       { day: 10, kind: 'call', title: 'Fourth call', body: 'Ask for the appointment: "Do you have 20 minutes Thursday or Saturday?"' },
       { day: 14, kind: 'text', title: 'Final check-in, then move to monthly nurture', body: 'Hi {first}, last note from me for now. If you decide to try again in the spring, I\'d love to help. {agent}' }
     ] },
-    { name: '1st tier: monthly call', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'call', title: 'Catch-up call (FORD: family, occupation, recreation, dreams)', body: 'No ask. Ask about their family, work, plans. Note one thing to follow up on.' },
-      { day: 14, kind: 'text', title: 'Value text: something useful or personal', body: 'Hey {first}! Saw this and thought of you...' },
-      { day: 30, kind: 'popby', title: 'Quarterly pop-by (every 3rd cycle)', body: 'Small seasonal gift. Ask: "Who do you know thinking about moving this year?"' }
-    ] },
-    { name: '2nd tier: every 60 days', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'text', title: 'Personal text', body: 'Hey {first}, it\'s {agent}! How have you been?' },
-      { day: 30, kind: 'social', title: 'Comment on a recent post or send a DM', body: 'Genuine comment. No pitch.' },
-      { day: 60, kind: 'call', title: 'Check-in call', body: 'Catch up. Mention one market stat for their neighborhood.' }
-    ] },
-    { name: '3rd+: quarterly reminders', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'email', title: 'Market update email', body: 'Subject: What your home is worth this quarter\n\nHi {first}, quick update on home values in your area...' },
-      { day: 45, kind: 'social', title: 'Engage on social', body: 'Like or comment on something they posted.' },
-      { day: 90, kind: 'mailer', title: 'Just-sold or market postcard', body: 'Postcard with a recent sale and your face. Keeps "real estate person" top of mind.' }
-    ] },
     { name: 'New contact: welcome to my sphere', audience: 'contact', repeat: false, steps: [
       { day: 0, kind: 'text', title: 'Say hi and let them know what you do', body: 'Hey {first}! Adding you to my contacts. I help people buy and sell homes around here, so if real estate ever comes up, I\'m your person.' },
       { day: 3, kind: 'call', title: 'Ask the 3 questions', body: 'Confirm address, birthday, and whether they own or rent.' },
       { day: 10, kind: 'mailer', title: 'Handwritten note', body: 'Great catching up, {first}. Here if you ever need anything.' }
     ] }
   ].map(p => ({ id: uid(), ...p, steps: p.steps.map(s => ({ id: uid(), ...s })) }));
-  const s = { v: 1, contacts, expireds, deals, plans, enroll: [], acts: [], settings: DEFAULT_SETTINGS(), sample: true };
-  // a few enrollments and a month of activity so the dashboards have something to show
+  const s = { v: 1, contacts, expireds, deals, plans, enroll: [], acts: [], events: [], settings: DEFAULT_SETTINGS(), sample: true };
+  s.settings.rhythmStart = addDays(t0, -60);
+  // a few enrollments and a few months of touches so the dashboards have something to show
   const blitz = plans[0];
   expireds.filter(e => ['new', 'working'].includes(e.status)).slice(0, 12).forEach((e, i) => s.enroll.push({ id: uid(), planId: blitz.id, type: 'expired', tid: e.id, start: addDays(t0, -int(0, 6)), next: i % 3, status: 'active' }));
-  contacts.filter(c => c.tier === '1st').forEach(c => s.enroll.push({ id: uid(), planId: plans[1].id, type: 'contact', tid: c.id, start: addDays(t0, -int(0, 35)), next: 0, status: 'active' }));
-  for (let d = 0; d < 30; d++) {
-    const n = int(3, 14);
+  contacts.forEach((c, i) => {
+    c.lofty = true;
+    if (c.homeowner) c.purchaseDate = addDays(t0, -int(300, 5800));
+    if (i % 17 === 3) { c.pastClient = true; c.closeDate = addDays(t0, -int(120, 900)); }
+    if (i % 31 === 5) c.engaged = addDays(t0, -int(0, 5));
+  });
+  const pc = contacts.find(c => c.tier === '2nd' && c.pastClient) || contacts[20]; pc.pastClient = true; pc.tailEnd = addDays(t0, 4); pc.tags = 'PAC-Redfin';
+  const rhythmTouch = { '1st': ['call', 'call', 'video', 'handnote', 'social', 'social', 'social', 'popby', 'meeting'], '2nd': ['call', 'video', 'social', 'social', 'text'], '3rd+': ['social', 'social', 'email'] };
+  for (let d = 0; d < 75; d++) {
+    const n = int(3, 12);
     for (let k = 0; k < n; k++) {
-      const isExp = r() < .55; const kind = isExp ? pick(['call', 'call', 'call', 'text', 'doorknock']) : pick(['call', 'text', 'text', 'email', 'popby', 'social']);
-      const t = isExp ? pick(expireds) : pick(contacts);
-      s.acts.push({ id: uid(), at: addDays(t0, -d), ts: Date.now() - d * 864e5 - k * 6e4, type: isExp ? 'expired' : 'contact', tid: t.id, kind, outcome: kind === 'call' ? pick(['noans', 'noans', 'vm', 'conv', 'conv', 'appt']) : 'sent', note: '' });
+      const isExp = d < 30 && r() < .45; const t = isExp ? pick(expireds) : pick(contacts);
+      const kind = isExp ? pick(['call', 'call', 'call', 'text', 'doorknock']) : pick(rhythmTouch[t.tier] || ['text']);
+      s.acts.push({ id: uid(), at: addDays(t0, -d), ts: Date.now() - d * 864e5 - k * 6e4, type: isExp ? 'expired' : 'contact', tid: t.id, kind, outcome: kind === 'call' ? pick(['noans', 'vm', 'conv', 'conv', 'conv', 'appt']) : kind === 'meeting' ? 'conv' : 'sent', note: '' });
+      if (!isExp && (!t.lastTouch || t.lastTouch < addDays(t0, -d))) t.lastTouch = addDays(t0, -d);
     }
   }
+  // a couple of hand-raises waiting to go to Lofty, and some referrals
+  const hr = contacts.filter(c => c.tier === '1st' && c.homeowner).slice(0, 2);
+  if (hr[0]) { hr[0].paths = ['seller']; hr[0].path = 'seller'; hr[0].timeline = '3-6'; hr[0].stages = ['Seller-Planning']; hr[0].stage = 'Seller-Planning'; hr[0].handoff = 'pending'; hr[0].handoffAt = addDays(t0, -1); s.acts.push({ id: uid(), at: addDays(t0, -1), ts: Date.now() - 864e5, type: 'contact', tid: hr[0].id, kind: 'handraise', outcome: 'seller', note: 'Seller · 3–6 months · Kids moving out, thinking about downsizing in spring' }); }
+  const by = contacts.find(c => c.tier === '2nd' && c.homeowner === false); if (by) { by.paths = ['buyer']; by.path = 'buyer'; by.timeline = '6-12'; by.stages = ['Buyer-Dreamer']; by.stage = 'Buyer-Dreamer'; by.handoff = 'done'; by.handoffAt = addDays(t0, -12); s.acts.push({ id: uid(), at: addDays(t0, -12), ts: Date.now() - 12 * 864e5, type: 'contact', tid: by.id, kind: 'handraise', outcome: 'buyer', note: 'Buyer · 6–12 months' }); }
+  contacts.filter(c => c.tier === '1st').slice(3, 6).forEach((c, i) => s.acts.push({ id: uid(), at: addDays(t0, -int(2, 50)), ts: Date.now() - (i + 3) * 864e5, type: 'contact', tid: c.id, kind: 'referral', outcome: '', note: 'Sent a friend who is relocating' }));
+  const e1 = { id: uid(), name: 'Winter coat & food drive', date: addDays(t0, 16), kind: 'Winter charity drive', invited: contacts.filter(c => c.tier !== '3rd+').map(c => c.id), rsvp: contacts.filter(c => c.tier === '1st').slice(0, 6).map(c => c.id), attended: [] };
+  const e0 = { id: uid(), name: 'Fall client party', date: addDays(t0, -48), kind: 'Fall client party', invited: contacts.filter(c => c.tier !== '3rd+').map(c => c.id), rsvp: [], attended: contacts.filter(c => c.tier === '1st').slice(0, 9).map(c => c.id) };
+  e0.attended.forEach(id => s.acts.push({ id: uid(), at: e0.date, ts: Date.now() - 48 * 864e5, type: 'contact', tid: id, kind: 'event', outcome: 'attended', note: e0.name }));
+  s.events.push(e1, e0);
   s.acts.sort((a, b) => b.ts - a.ts);
   return s;
 }
@@ -571,14 +751,16 @@ function confirmBox(msg, yesLabel, onYes) {
 
 /* ---------- quick log ---------- */
 const QUICK = [['call', 'conv', 'Called · talked'], ['call', 'noans', 'Called · no answer'], ['call', 'vm', 'Left voicemail'], ['text', 'sent', 'Texted'], ['email', 'sent', 'Emailed'], ['doorknock', 'conv', 'Door knock · talked'], ['doorknock', 'noans', 'Door knock · no one home'], ['popby', 'sent', 'Pop-by'], ['mailer', 'sent', 'Mailed'], ['social', 'sent', 'Social touch'], ['meeting', 'appt', 'Appointment set']];
+const QUICK_C = [['call', 'conv', 'Called · talked'], ['call', 'vm', 'Left voicemail'], ['call', 'noans', 'No answer'], ['text', 'sent', 'Texted'], ['video', 'sent', 'Sent a personal video'], ['handnote', 'sent', 'Mailed a handwritten note'], ['popby', 'sent', 'Pop-by'], ['social', 'sent', 'Engaged on social'], ['meeting', 'conv', 'Coffee or face-to-face'], ['referral', '', 'They sent me a referral'], ['review', '', 'They left a review']];
 function logButtons(type, id) {
-  const list = type === 'contact' ? QUICK.filter(q => !['doorknock'].includes(q[0])) : QUICK.filter(q => !['popby', 'social'].includes(q[0]));
+  const list = type === 'contact' ? QUICK_C : QUICK.filter(q => !['popby', 'social'].includes(q[0]));
   return `<div class="logbtns">${list.map(q => `<button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="${q[0]}" data-out="${q[1]}">${q[2]}</button>`).join('')}</div>
   <div class="inline" style="margin-top:8px"><input class="grow" id="lognote" placeholder="Add a note (optional), then pick what happened"><button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="note" data-out="">Save note</button></div>`;
 }
 function doQuickLog(el) {
   const { type, id, kind, out } = el.dataset; const note = ($('#lognote') || {}).value || '';
   if (kind === 'note' && !note.trim()) { toast('Type a note first'); return; }
+  if (kind === 'referral' || kind === 'review') { logAct(type, id, kind, '', note.trim()); toast(ACT_KINDS[kind] + ': logged. Thank them!'); reopenDetail(); rerender(); return; }
   logAct(type, id, kind, out, note.trim());
   toast((kind === 'note' ? 'Note saved' : 'Logged: ' + (ACT_KINDS[kind] || kind) + (out ? ' · ' + (OUTCOMES[out] || out) : '')));
   if (out === 'appt' && type === 'contact') { const c = target(type, id); offerDeal(c); }
@@ -606,20 +788,48 @@ let detailOpen = null;
 function reopenDetail() { if (detailOpen && $('#drawer')) (detailOpen.type === 'contact' ? openContact : openExpired)(detailOpen.id); }
 function openContact(id) {
   const c = byId('contacts', id); if (!c) return; detailOpen = { type: 'contact', id };
-  const nb = nextBirthday(c.birthday); const od = overdueDays(c);
+  const nb = nextBirthday(c.birthday); const od = overdueDays(c); const tY = touchesThisYear(c); const goal = S.settings.touchGoal;
+  const lt = lastTouches().get(c.id) || {};
   const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const rh = rhythmFor(c);
   drawer(`<div class="eyebrow">In your sphere</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
-  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${isPartner(c) ? '<span class="tag acc">Referral partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
+  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
-  <div class="callout${od > 0 ? ' warn' : ' good'}" style="margin-bottom:12px"><b>${c.tier ? (od > 0 ? `Touch is ${od} day${od === 1 ? '' : 's'} overdue` : `Next touch due ${niceDate(dueDate(c))}`) : 'Give them a tier to set a touch rhythm'}</b><div class="small muted">Last touch: ${ago(c.lastTouch)}${c.tier ? ` · ${c.tier} tier = every ${cadenceFor(c)} days` : ''}${nb ? ` · Birthday ${niceDate(nb)}` : ''}</div></div>
+  ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : 'In Lofty since ' + niceDate(c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
+  ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
+  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} from you${tY.lofty ? ' + about ' + tY.lofty + ' automated in Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
+  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points this month</h3><div class="script">${callScript(c)}</div>` : ''}
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
-  <h3>Outreach plan</h3>${planPicker('contact', c.id)}
+  <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
-  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags'], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : c[k])}"></label>`).join('')}
-  <label class="f wide check"><span>Homeowner?</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
+  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
+  <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
+  <label class="f"><span>On Lofty's Insider Year plan</span><select data-field="lofty" data-id="${c.id}" data-list="contacts"><option value="1"${c.lofty !== false ? ' selected' : ''}>Yes</option><option value="0"${c.lofty === false ? ' selected' : ''}>No</option></select></label>
+  <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
+  <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
-  <div class="inline"><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
   <h3>History</h3>${timeline('contact', c.id)}`);
+}
+function handRaiseForm(id) {
+  const c = byId('contacts', id); const cur = c.paths || (c.path ? [c.path] : []);
+  const b = modal(`<h2>${esc(fullName(c))} raised a hand</h2><p class="muted">What did they say? Porchside works out the Lofty path, stage and timeline tags from your routing table, and Lofty takes the sales follow-up from there.</p>
+  <form id="hrf"><h3>They're thinking about</h3><div class="inline">${Object.entries(PATHS).map(([k, v]) => `<label class="chip-check"><input type="checkbox" name="path" value="${k}"${cur.includes(k) ? ' checked' : ''}> ${v === 'Seller' ? 'Selling' : v === 'Buyer' ? 'Buying' : 'Investing'}</label>`).join('')}</div>
+  <h3>Rough timing</h3><div class="inline">${Object.entries(TIMELINES).map(([k, v]) => `<label class="chip-check"><input type="radio" name="timeline" value="${k}"${(c.timeline || '12+') === k ? ' checked' : ''}> ${v}</label>`).join('')}</div>
+  <div id="hrunits" hidden><label class="f" style="margin-top:10px"><span>Rental units they own today</span><input name="units" type="number" min="0" value="${c.units || 0}"></label></div>
+  <label class="f" style="margin-top:10px"><span>What they said</span><input name="note" placeholder="e.g. Kids moving out, thinking about downsizing in spring"></label>
+  <label class="check small"><input type="checkbox" name="deal"> Add to my pipeline too</label>
+  <div class="callout" id="hrprev" style="margin-top:12px"></div>
+  <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save hand-raise</button></div></form>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  const f = $('#hrf');
+  const upd = () => { const fd = new FormData(f); const paths = fd.getAll('path'); const tl = fd.get('timeline'); $('#hrunits').hidden = !paths.includes('investor');
+    $('#hrprev').innerHTML = paths.length ? `<b>${esc(NEXT_MOVE[tl])}.</b><div class="small" style="margin-top:4px">${paths.map(p => { const r = routeFor(p, tl, fd.get('units')); return `${PATHS[p]}: Lofty plan <b>${esc(r[1])}</b>`; }).join('<br>')}</div><div class="inline" style="margin-top:6px">${[...paths.map(p => 'Path-' + PATHS[p]), ...paths.map(p => routeFor(p, tl, fd.get('units'))[0]), 'Timeline-' + tl].map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : '<span class="muted small">Pick at least one.</span>'; };
+  f.oninput = upd; upd();
+  f.onsubmit = e => { e.preventDefault(); const fd = new FormData(f); const paths = fd.getAll('path'); if (!paths.length) { toast('Pick selling, buying or investing'); return; }
+    handRaise(c, paths, fd.get('timeline'), fd.get('units'), String(fd.get('note') || '').trim());
+    if (fd.get('deal')) paths.filter(p => p !== 'investor').forEach(p => { const t = p === 'seller' ? 'listing' : 'buyer'; S.deals.push({ id: uid(), type: t, name: fullName(c), stage: STAGES[t][0], price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: 'SOI', created: today(), updated: today(), closeDate: '' }); });
+    save(); closeModal(); toast('Hand-raise saved. It\'s waiting on Today to go to Lofty.'); reopenDetail(); rerender(); };
 }
 const fmtBday = b => { if (!b) return ''; const m = b.match(/^(\d{4}|-)-?(\d{2})-(\d{2})$/) || b.match(/^--(\d{2})-(\d{2})$/); if (!m) return b; return b.startsWith('--') ? b.slice(2).replace('-', '/') : b.slice(5, 7) + '/' + b.slice(8, 10) + '/' + b.slice(0, 4); };
 function openExpired(id) {
@@ -651,58 +861,97 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-field]'); if (!el || !el.dataset.list) return;
   const item = byId(el.dataset.list, el.dataset.id); if (!item) return;
   let v = el.value; const f = el.dataset.field;
-  if (f === 'birthday') v = normDate(v); if (f === 'expDate') v = normDate(v); if (f === 'phone' || f === 'phone2') v = normPhone(v);
+  if (['birthday', 'expDate', 'purchaseDate', 'closeDate', 'tailEnd'].includes(f)) v = normDate(v);
+  if (f === 'lofty') v = v !== '0';
+  if (f === 'closeDate' && v) item.pastClient = true; if (f === 'phone' || f === 'phone2') v = normPhone(v);
   if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
   if (f === 'homeowner') v = v === '' ? null : v === '1';
   if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
   item[f] = v; if (el.dataset.list === 'deals') item.updated = today(); save(); toast('Saved');
-  if (['tier', 'status', 'stage'].includes(f)) { rerender(); reopenDetail(); }
+  if (f === 'tier' || f === 'lofty') bumpRhythm();
+  if (['tier', 'status', 'stage', 'lofty', 'closeDate', 'tailEnd'].includes(f)) { rerender(); reopenDetail(); }
 });
 
 /* ---------- Today ---------- */
+const BLOCK_LIMIT = { call: 12, video: 8, social: 5, popby: 8, f2f: 6 };
+function dueBucket(b) {
+  const t = today();
+  return activeSOI().filter(c => { const d = bucketDue(c, b); return d && d <= t; })
+    .sort((a, b2) => (b === 'video' ? (b2.engaged || '').localeCompare(a.engaged || '') : 0) || TIERS.indexOf(a.tier) - TIERS.indexOf(b2.tier) || bucketDue(a, b).localeCompare(bucketDue(b2, b)));
+}
 function todayItems() {
   const t = today();
   const steps = dueSteps();
   const inPlan = new Set(steps.map(s => s.en.tid));
   const freshExp = S.expireds.filter(e => e.status === 'new' && !inPlan.has(e.id)).sort((a, b) => expScore(b) - expScore(a));
-  const sphere = activeSOI().filter(c => overdueDays(c) > 0 && !inPlan.has(c.id) && !S.enroll.some(en => en.tid === c.id && en.status === 'active'))
-    .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || overdueDays(b) - overdueDays(a));
+  const block = {}; for (const b of Object.keys(BUCKETS)) block[b] = dueBucket(b);
+  const handoffs = S.contacts.filter(c => c.handoff === 'pending');
   const bdays = S.contacts.filter(c => { const n = nextBirthday(c.birthday); return n && daysBetween(t, n) <= 7 && !c.dnc; }).sort((a, b) => nextBirthday(a.birthday).localeCompare(nextBirthday(b.birthday)));
+  const annivs = S.contacts.filter(c => { const n = nextAnniversary(c.purchaseDate); return n && daysBetween(t, n) <= 7 && !c.dnc; });
+  const tails = S.contacts.filter(c => c.tailEnd && daysBetween(t, c.tailEnd) <= 7 && c.tier !== '1st');
   const stalled = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost' && daysBetween(d.updated || d.created, t) >= 10);
-  return { steps, freshExp, sphere, bdays, stalled, total: steps.length + freshExp.length + Math.min(sphere.length, 15) + bdays.length + stalled.length };
+  const blockCount = Object.entries(block).reduce((a, [b, l]) => a + Math.min(l.length, BLOCK_LIMIT[b]), 0);
+  return { steps, freshExp, block, handoffs, bdays, annivs, tails, stalled, total: handoffs.length + steps.length + freshExp.length + blockCount + bdays.length + annivs.length + tails.length + stalled.length };
 }
-function actionBtns(type, id, phone) {
-  return `${phone ? `<a class="btn sm pri" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
+function actionBtns(type, id, phone, kind = 'call') {
+  return `${phone ? `<a class="btn sm${kind === 'call' ? ' pri' : ''}" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
+}
+function insiderCard(compact) {
+  const M = insiderNow(), wk = insiderWeek(), d = new Date();
+  return `<section class="card insider"><div class="inline" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">This month in Lofty: ${esc(M.theme)}</h3><a class="small linkb" href="#/plans/insider">All 12 months</a></div>
+  <p class="small muted" style="margin:4px 0 10px">Your Insider Year plan is sending these to your sphere. Bring the same question into your calls.</p>
+  <ol class="weeks">${M.w.map((s, i) => `<li class="${i === wk ? 'now' : i < wk ? 'past' : ''}"><span>${esc(d.toLocaleDateString(undefined, { month: 'short' }))} ${1 + INSIDER_DAYS[i]}</span><div><b>${esc(fromLofty(s).replace(/\{first\}/g, 'Sarah').replace(/\{city\}/g, 'Canton'))}</b><small>${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol>
+  ${compact ? '' : `<div class="cols2" style="margin-top:10px"><div><div class="small muted">Postcard, around the 3rd</div><div class="script small-script">${esc(M.letter)}</div></div><div><div class="small muted">Text, around the 9th</div><div class="script small-script">${esc(mergeText(M.text, 'contact', (activeSOI()[0] || {}).id))}</div></div></div>`}</section>`;
+}
+function callScript(c) {
+  const M = insiderNow(); return `<b>${esc(M.theme)}</b>\n` + M.call.map(x => '• ' + x).join('\n');
 }
 views.today = (main) => {
   const T = todayItems(); const t = today();
-  const doneToday = S.acts.filter(a => a.at === t && a.kind !== 'note');
-  const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length;
-  const g = dailyTargets();
-  const SOI = activeSOI(); const h = sphereHealth();
-  const sphereShow = T.sphere.slice(0, 15);
+  const doneToday = S.acts.filter(a => a.at === t && !NOT_TOUCH.has(a.kind));
+  const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt' || a.outcome === 'attended').length;
+  const g = dailyTargets(); const h = sphereHealth();
+  const B = T.block;
+  const row = (c, sub, extra, sev) => `<li class="row${sev ? ' ' + sev : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' <span class="tag acc" title="Opened or clicked a Lofty email this week">Engaged in Lofty</span>' : ''}</div><div class="row-s">${sub}</div></div><div class="row-act">${extra}</div></li>`;
+  const late = (c, b) => { const n = daysBetween(bucketDue(c, b), t); return n > 0 ? `<span class="${n > 14 ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : 'due today'; };
+  const blockHtml = [
+    ['call', 'Calls', B.call.slice(0, BLOCK_LIMIT.call).map(c => row(c, `${late(c, 'call')} · last call ${ago((lastTouches().get(c.id) || {}).call)}`, `${c.phone ? `<a class="btn sm pri" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a>` : ''}<button class="btn sm" data-act="call-script" data-id="${c.id}">Talking points</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`, c.tier === '1st' ? 'sev-2' : '')), B.call.length],
+    ['video', 'Personal videos and handwritten notes', B.video.slice(0, BLOCK_LIMIT.video).map(c => row(c, `${late(c, 'video')}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' · opened your Lofty email this week: send a video while it\'s fresh' : ''}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="video">Sent a video</button><button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="handnote">Mailed a note</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.video.length],
+    ['social', 'Engage on 5 people\'s posts', B.social.slice(0, BLOCK_LIMIT.social).map(c => row(c, `last engaged ${ago((lastTouches().get(c.id) || {}).social)}`, `${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}${!c.fb && !c.ig ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.facebook.com/search/people/?q=${encodeURIComponent(fullName(c))}">Find on Facebook</a>` : ''}<button class="btn sm pri" data-act="log-now" data-id="${c.id}" data-kind="social">Engaged</button>`)), B.social.length],
+    ['popby', 'Pop-bys', B.popby.slice(0, BLOCK_LIMIT.popby).map(c => row(c, `${late(c, 'popby')}${c.address ? ' · ' + esc(c.address.split(',')[0]) : ' · <span class="warn-t">no address</span>'}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="popby">Dropped off</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.popby.length],
+    ['f2f', 'Coffee or face-to-face', B.f2f.slice(0, BLOCK_LIMIT.f2f).map(c => row(c, `${late(c, 'f2f')} · last saw them ${ago((lastTouches().get(c.id) || {}).f2f)}`, `${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Hey ' + c.first + '! Coffee on me sometime in the next couple weeks?')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text an invite</a>` : ''}<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="meeting" data-out="conv">Met up</button>`)), B.f2f.length]
+  ].filter(x => x[2].length);
   main.innerHTML = `<div class="pad">
-  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greeting()}</h1><p class="lede">Expireds first, while they're fresh. Then the people who already know, like and trust you.</p><div class="inline" style="margin-top:14px"><button class="btn" data-act="add-contact">Add a contact</button><button class="btn pri" data-act="add-expired">Add an expired</button></div></div>
+  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greeting()}</h1><p class="lede">Lofty handles the sales follow-up. This is where you keep relationships warm and notice when someone raises a hand.</p><div class="inline" style="margin-top:14px"><button class="btn" data-act="add-contact">Add a contact</button><button class="btn" data-act="add-expired">Add an expired</button></div></div>
   ${porchLamp(h)}</div>
   <div class="tiles">
     <div class="tile ${convToday >= g.convs ? 'good' : 'acc'}"><b>${convToday}<small style="font-size:1rem;color:var(--muted)"> / ${g.convs}</small></b><span>conversations today</span></div>
-    <div class="tile"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>touches logged today</span></div>
+    <div class="tile ${doneToday.length >= g.touches ? 'good' : ''}"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>relationship touches today</span></div>
+    <button class="tile ${T.handoffs.length ? 'acc' : ''}" data-act="scroll-to" data-to="handoffs"><b>${T.handoffs.length}</b><span>hand-raises to give Lofty</span></button>
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
-    <div class="tile"><b>${T.bdays.length}</b><span>birthdays this week</span></div>
+    <div class="tile"><b>${T.bdays.length + T.annivs.length}</b><span>birthdays and home anniversaries this week</span></div>
   </div>
-  ${section('Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 20).map(e => {
+  ${T.handoffs.length ? `<h2 id="handoffs">Hand these to Lofty</h2><ul class="rows">${T.handoffs.map(c => `<li class="row sev-3"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</div><div class="row-s">${esc(NEXT_MOVE[c.timeline] || '')}. Apply in Lofty: ${loftyTags(c).filter(x => /^(Path-|Seller-|Buyer-|Investor-|Timeline-)/.test(x)).map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</div></div><div class="row-act"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy tags</button><button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button></div></li>`).join('')}</ul>` : ''}
+  <div class="split" style="margin-top:4px"><div>
+  <h2>Your 30-minute relationship block</h2>
+  ${blockHtml.length ? blockHtml.map(([b, title, items, n]) => `<h3>${title} <span class="muted small">${n > items.length ? items.length + ' of ' + n + ' due' : n + ' due'}</span></h3><ul class="rows">${items.join('')}</ul>${b === 'popby' && n ? '<p style="margin-top:6px"><button class="btn sm" data-act="route-popbys">Plan a pop-by route</button></p>' : ''}`).join('') : '<div class="rows"><p class="empty">Every relationship is on rhythm today. Nice work.</p></div>'}
+  </div><div>${insiderCard()}
+  ${T.bdays.length || T.annivs.length || T.tails.length ? `<section class="card" style="margin-top:14px"><h3 style="margin-top:0">Dates this week</h3><ul class="datelist">${T.bdays.map(c => { const n = nextBirthday(c.birthday), d = daysBetween(t, n); return `<li><span class="kind k-bday">Birthday</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : niceDate(n)}</small></div>${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}</li>`; }).join('')}
+  ${T.annivs.map(c => { const n = nextAnniversary(c.purchaseDate); return `<li><span class="kind k-soi">Home anniversary</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${niceDate(n)} · ${yearsOwned(c) + 1} years in the home. Send a home value update.</small></div></li>`; }).join('')}
+  ${T.tails.map(c => `<li><span class="kind k-deal">Fee ends</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>Referral fee period ends ${niceDate(c.tailEnd)}. Their next deal is fully yours: move them to 1st tier.</small></div><button class="btn sm" data-act="make-first" data-id="${c.id}">Make 1st tier</button></li>`).join('')}</ul></section>` : ''}
+  </div></div>
+  ${T.freshExp.length ? section('Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 8).map(e => {
     const d = e.expDate ? daysBetween(e.expDate, t) : null; const sc = expScore(e);
     return `<li class="row ${d != null && d <= 1 ? 'sev-3' : ''}"><span class="score ${scoreCls(sc)}">${sc}</span><div class="row-main"><div class="row-t">${esc(e.address)} <span class="muted small">${esc(e.city || '')}</span></div><div class="row-s">${esc(e.owner || 'Owner unknown')} · was ${e.price ? fmtK(e.price) : '—'} · ${e.dom || '?'} DOM · ${d == null ? '' : d <= 0 ? 'expired today' : 'expired ' + d + 'd ago'}${e.phone ? '' : ' · <span class="warn-t">no phone</span>'}</div></div><div class="row-act">${actionBtns('expired', e.id, e.phone)}<button class="btn sm" data-act="start-blitz" data-id="${e.id}">Start blitz</button></div></li>`;
-  }), T.freshExp.length > 20 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', 'No new expireds. Import today\'s MLS expired list in Settings & import.')}
-  ${section('Touch plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => (a.en.type === 'expired' ? 0 : 1) - (b.en.type === 'expired' ? 0 : 1) || b.late - a.late).slice(0, 30).map(({ en, plan, step, late }) => {
+  }), T.freshExp.length > 8 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', '') : ''}
+  ${T.steps.length ? section('Touch plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => b.late - a.late).slice(0, 20).map(({ en, plan, step, late }) => {
     const tg = target(en.type, en.tid);
     return `<li class="row ${late > 2 ? 'sev-2' : ''}">${sico(step.kind)}<div class="row-main"><div class="row-t">${esc(step.title)}</div><div class="row-s"><button class="linkb" data-act="open-${en.type}" data-id="${en.tid}">${esc(targetName(en.type, en.tid))}</button> · ${esc(plan.name)}${late > 0 ? ` · <span class="warn-t">${late}d late</span>` : ''}</div></div><div class="row-act">${tg && tg.phone && ['call', 'text'].includes(step.kind) ? `<a class="btn sm" href="${step.kind === 'call' ? telHref(tg.phone) : smsHref(tg.phone, mergeText(step.body, en.type, en.tid))}">${step.kind === 'call' ? 'Call' : 'Text'}</a>` : ''}<button class="btn sm" data-act="show-step" data-id="${en.id}">Script</button><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Done</button></div></li>`;
-  }), '', 'Nothing due from your plans. Start a plan on a contact or expired to build a rhythm.')}
-  ${section(`Sphere touches due (${T.sphere.length})`, 'k-soi', 'Sphere', sphereShow.map(c => `<li class="row ${c.tier === '1st' ? 'sev-2' : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">Last touch ${ago(c.lastTouch)} · ${overdueDays(c)}d overdue${c.homeowner ? ' · homeowner' : ''}</div></div><div class="row-act">${actionBtns('contact', c.id, c.phone)}</div></li>`), T.sphere.length > 15 ? `<a class="linkb" href="#/soi">See all ${T.sphere.length} in Sphere</a>` : '', SOI.length ? 'Everyone in your sphere is touched on time.' : 'Import your SOI spreadsheet in Settings & import.')}
-  ${section('Birthdays this week', 'k-bday', 'Birthday', T.bdays.map(c => { const n = nextBirthday(c.birthday); const d = daysBetween(t, n); return `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${d === 0 ? '<b class="crit-t">Today!</b>' : d === 1 ? 'Tomorrow' : niceDate(n)}</div></div><div class="row-act">${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text happy birthday</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button></div></li>`; }), '', 'No birthdays in the next 7 days.')}
+  }), '', '') : ''}
   ${T.stalled.length ? section('Deals with no update in 10+ days', 'k-deal', 'Deal', T.stalled.map(d => `<li class="row sev-2"><span class="kind k-deal">${DEAL_TYPES[d.type]}</span><div class="row-main"><div class="row-t">${esc(d.name)}</div><div class="row-s">${esc(d.stage)} · last update ${ago(d.updated || d.created)}</div></div><div class="row-act"><button class="btn sm" data-act="edit-deal" data-id="${d.id}">Update</button></div></li>`), '', '') : ''}
   </div>`;
 };
+
 function greeting() { const hr = new Date().getHours(); const first = (S.settings.agent || '').trim().split(/\s+/)[0]; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first && first !== 'Your' ? ', ' + first : ''); }
 /* The porch light: it burns brighter the more of your sphere you've touched on time */
 function porchLamp(h) {
@@ -723,57 +972,88 @@ function section(title, kcls, klabel, items, foot, emptyMsg) {
    The two legs: Sphere (201 people -> $100K) and Expireds (listings)
    ============================================================ */
 const soiUI = { tier: 'all', q: '', due: false, src: '', sort: 'due', limit: 150, sel: new Set() };
+const RH_WORDS = d => d <= 7 ? 'weekly' : d <= 14 ? 'every 2 weeks' : d <= 31 ? 'monthly' : d <= 92 ? 'quarterly' : 'yearly';
 views.soi = (main) => {
   const s = S.settings.soi; const SOI = activeSOI(); const n = SOI.length;
-  const gci = soiGCI(n); const need = Math.max(0, s.target - n); const h = sphereHealth();
-  const byTier = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const ok = list.filter(c => overdueDays(c) <= 0).length; return { t, n: list.length, ok, pct: list.length ? Math.round(ok / list.length * 100) : 0 }; });
+  const gci = soiGCI(n); const need = Math.max(0, s.target - n);
+  const byTier = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const ok = list.filter(c => overdueDays(c) <= 0).length; const avg = list.length ? Math.round(list.reduce((a, c) => a + touchesThisYear(c).total, 0) / list.length) : 0; return { t, n: list.length, ok, pct: list.length ? Math.round(ok / list.length * 100) : 0, avg }; });
   const untiered = S.contacts.filter(c => !TIERS.includes(c.tier) && !c.dnc).length;
-  const partners = S.contacts.filter(isPartner).length;
-  const per = soiGCI(1);
+  const per = soiGCI(1); const goal = S.settings.touchGoal;
+  const upcoming = S.events.filter(e => e.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+  const past = S.events.filter(e => e.date < today()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Leg one: your sphere of influence</div><h1>201 people who know, like and trust you</h1>
-  <p class="lede">Keep <b>${s.target}+ people</b> in a real relationship and touch them on rhythm, and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Every person you add is worth about <b>${fmt$(per)}</b> a year.</p></div>
+  <p class="lede">Keep <b>${s.target}+ people</b> on rhythm and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Lofty sends about ${S.settings.loftyBaseline} automated touches a year to everyone on your Insider Year plan. Your calls, notes, pop-bys and coffees here carry each relationship past ${goal}.</p></div>
   <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">Add a contact</button></div></div>
   <div class="split">
    <div>
-    <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b> · counts 1st, 2nd and 3rd+ tiers, not referral partners or do-not-contacts</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
-    <div class="cols3" style="margin-top:12px">${byTier.map(b => `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">every ${s.cadence[b.t]} days</span></div><b style="font:800 1.7rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% touched on time</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div></button>`).join('')}</div>
-    ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>: they don't count toward your ${s.target} until they do.</p>` : ''}
+    <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b>. Counts 1st, 2nd and 3rd+ tiers, not partners or do-not-contacts.</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
+    <div class="cols3" style="margin-top:12px">${byTier.map(b => { const r = S.settings.rhythm[b.t] || {}; return `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">${b.t === '1st' ? 'Tier A' : b.t === '2nd' ? 'Tier B' : 'Tier C'}</span></div><b style="font:560 1.8rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% on rhythm · about ${b.avg} touches a year each</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div><span class="small" style="margin-top:6px;color:var(--ink)">${Object.entries(r).map(([k, d]) => `${BUCKETS[k].label.replace('Personal video or note', 'Video or note').replace('Social engagement', 'Social')} ${RH_WORDS(d)}`).join(' · ')}</span></button>`; }).join('')}</div>
+    ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>. They don't count toward your ${s.target} until they do.</p>` : ''}
    </div>
-   <div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year · ${s.yieldPct}% of your sphere buys, sells or refers each year · ${fmtK(s.price)} average price · ${s.commPct}% commission</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
+   <div><div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year: ${s.yieldPct}% of your sphere buys, sells or refers each year, at ${fmtK(s.price)} average and ${s.commPct}% commission. Each new person adds about ${fmt$(per)}.</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
+   <section class="card" style="margin-top:14px"><div class="inline" style="justify-content:space-between"><h3 style="margin:0">Events</h3><button class="btn sm" data-act="new-event">Plan an event</button></div>
+   <p class="small muted" style="margin:4px 0 8px">One a quarter: spring shred or plant day, summer pop-up, fall client party, winter drive. Send invites from Lofty; track who comes here.</p>
+   ${upcoming.length || past.length ? `<ul class="evlist">${[...upcoming, ...past].map(e => { const d = parseD(e.date); return `<li><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${e.date < today() ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes of ${(e.invited || []).length} invited`}</div></div><button class="btn sm" data-act="open-event" data-id="${e.id}">${e.date < today() ? 'Attendance' : 'Guest list'}</button></li>`; }).join('')}</ul>` : '<p class="empty">No events yet.</p>'}</section></div>
   </div>
   <h2>Everyone in your sphere</h2>
-  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['partner', 'Referral partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
-  <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Overdue only</button>
+  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['partner', 'Partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
+  <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Past due only</button>
   <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
-  <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most overdue</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
+  <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
   <div id="soibulk"></div><div id="soitable"></div>
-  <p class="small muted" style="margin-top:8px">${partners} referral partners and ${S.contacts.filter(c => c.dnc).length} do-not-contacts are tracked but not counted. Change tier rhythms in Goals.</p>
+  <p class="small muted" style="margin-top:8px">Smart lists match the ones in your Lofty playbook. Change tier rhythms in Goals.</p>
   </div>`;
   $('#soiq').oninput = e => { soiUI.q = e.target.value; soiUI.limit = 150; drawSoiTable(); };
   $('#soisort').onchange = e => { soiUI.sort = e.target.value; drawSoiTable(); };
   drawSoiTable();
 };
 function soiFiltered() {
-  const q = soiUI.q.toLowerCase().trim();
+  const q = soiUI.q.toLowerCase().trim(); const t30 = addDays(today(), -30);
+  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, quiet: c => TIERS.includes(c.tier) && (!c.lastTouch || c.lastTouch < t30) };
   let list = S.contacts.filter(c => {
-    if (soiUI.tier === 'none') { if (TIERS.includes(c.tier)) return false; } else if (soiUI.tier === 'partner') { if (!isPartner(c)) return false; } else if (soiUI.tier !== 'all' && c.tier !== soiUI.tier) return false;
+    if (F[soiUI.tier]) { if (!F[soiUI.tier](c)) return false; } else if (c.tier !== soiUI.tier) return false;
     if (soiUI.due && !(TIERS.includes(c.tier) && overdueDays(c) > 0)) return false;
     if (q && ![fullName(c), c.phone, c.email, c.tags, c.source, c.segment, c.address].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
-  const by = { due: (a, b) => (TIERS.includes(b.tier) ? overdueDays(b) : -999) - (TIERS.includes(a.tier) ? overdueDays(a) : -999), name: (a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''), tier: (a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9) || (a.last || '').localeCompare(b.last || ''), bday: (a, b) => (nextBirthday(a.birthday) || '9').localeCompare(nextBirthday(b.birthday) || '9') };
-  return list.sort(by[soiUI.sort]);
+  const od = c => TIERS.includes(c.tier) ? overdueDays(c) : -999;
+  const by = { due: (a, b) => od(b) - od(a), name: (a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''), tier: (a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9) || (a.last || '').localeCompare(b.last || ''), touches: (a, b) => touchesThisYear(a).mine - touchesThisYear(b).mine, bday: (a, b) => (nextBirthday(a.birthday) || '9').localeCompare(nextBirthday(b.birthday) || '9') };
+  return list.sort(by[soiUI.sort] || by.due);
 }
 function drawSoiTable() {
-  const list = soiFiltered(); const shown = list.slice(0, soiUI.limit);
-  $('#soitable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="soiall" aria-label="Select all shown"></th><th>Tier</th><th>Name</th><th>Phone</th><th>Last touch</th><th>Next due</th><th>Birthday</th><th>Source</th><th>Plan</th></tr></thead><tbody>${shown.map(c => {
-    const od = TIERS.includes(c.tier) ? overdueDays(c) : null; const en = S.enroll.find(x => x.tid === c.id && x.status === 'active'); const p = en && byId('plans', en.planId);
-    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${ago(c.lastTouch)}</td><td>${od == null ? '<span class="muted">—</span>' : od > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${od}d overdue</span>` : niceDate(dueDate(c))}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td>${esc(c.source || '')}</td><td class="small">${p ? esc(p.name) : ''}</td></tr>`;
-  }).join('')}</tbody></table></div>${list.length > shown.length ? `<p style="margin-top:8px"><button class="btn sm" data-act="soi-more">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>` : `<p class="small muted" style="margin-top:6px">${list.length} contacts</p>`}` : '<div class="rows"><p class="empty">No contacts match.</p></div>';
+  const list = soiFiltered(); const shown = list.slice(0, soiUI.limit); const goal = S.settings.touchGoal;
+  $('#soitable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="soiall" aria-label="Select all shown"></th><th>Tier</th><th>Name</th><th>Phone</th><th>Next touch</th><th class="n">Touches / yr</th><th>Birthday</th><th>In Lofty</th></tr></thead><tbody>${shown.map(c => {
+    const nd = TIERS.includes(c.tier) ? nextDue(c) : null; const n = nd ? daysBetween(nd.due, today()) : null; const ty = touchesThisYear(c);
+    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${c.pastClient ? ' <span class="tag good">Past client</span>' : ''}${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${nd ? `${BUCKETS[nd.b].label.replace('Personal video or note', 'Video or note')}: ${n > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : n === 0 ? 'today' : niceDate(nd.due)}` : '<span class="muted">—</span>'}</td><td class="n">${TIERS.includes(c.tier) ? `<span class="${ty.total >= goal ? 'good-t' : ''}">${ty.total}</span>` : ''}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td class="small">${c.handoff ? `<span class="tag${c.handoff === 'pending' ? ' acc' : ''}">${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}${c.handoff === 'pending' ? ': to send' : ''}</span>` : c.lofty === false ? '<span class="muted">Off</span>' : 'Insider Year'}</td></tr>`;
+  }).join('')}</tbody></table></div>${list.length > shown.length ? `<p style="margin-top:8px"><button class="btn sm" data-act="soi-more">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>` : `<p class="small muted" style="margin-top:6px">${list.length} contacts</p>`}` : '<div class="rows"><p class="empty">No one matches.</p></div>';
   const all = $('#soiall'); if (all) all.onchange = () => { shown.forEach(c => all.checked ? soiUI.sel.add(c.id) : soiUI.sel.delete(c.id)); drawSoiTable(); };
   $$('.soisel').forEach(x => x.onchange = () => { x.checked ? soiUI.sel.add(x.value) : soiUI.sel.delete(x.value); drawSoiBulk(); });
   drawSoiBulk();
+}
+/* ---------- events ---------- */
+function eventForm() {
+  const kinds = ['Spring shred or plant day', 'Summer pop-up', 'Fall client party', 'Winter charity drive', 'Other'];
+  const b = modal(`<h2>Plan an event</h2><form id="evf"><div class="grid2"><label class="f wide"><span>Name</span><input name="name" required placeholder="Spring plant day"></label><label class="f"><span>Kind</span><select name="kind">${kinds.map(k => `<option>${k}</option>`).join('')}</select></label><label class="f"><span>Date</span><input type="date" name="date" required></label></div>
+  <h3>Invite</h3><div class="inline">${TIERS.map(t => `<label class="chip-check"><input type="checkbox" name="tier" value="${t}"${t !== '3rd+' ? ' checked' : ''}> ${t} (${activeSOI().filter(c => c.tier === t).length})</label>`).join('')}</div>
+  <p class="small muted" style="margin-top:8px">Send the invite email and text from Lofty with an RSVP form. Then mark who said yes and who came here: everyone who comes gets a face-to-face touch.</p>
+  <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save event</button></div></form>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  $('#evf').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); const tiers = fd.getAll('tier'); S.events.push({ id: uid(), name: String(fd.get('name')).trim(), kind: fd.get('kind'), date: fd.get('date'), invited: activeSOI().filter(c => tiers.includes(c.tier)).map(c => c.id), rsvp: [], attended: [] }); save(); closeModal(); toast('Event saved'); rerender(); };
+}
+function openEvent(id) {
+  const e = byId('events', id); if (!e) return; const past = e.date < today();
+  const people = e.invited.map(i => byId('contacts', i)).filter(Boolean).sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || (a.last || '').localeCompare(b.last || ''));
+  const b = modal(`<h2>${esc(e.name)}</h2><p class="muted">${parseD(e.date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} · ${people.length} invited</p>
+  <input type="search" id="evq" placeholder="Find a guest" style="width:100%;margin:10px 0">
+  <ul class="attlist" id="evl">${people.map(c => `<li data-n="${esc(fullName(c).toLowerCase())}"><span><span class="tier ${tierCls(c.tier)}" style="margin-right:6px">${c.tier}</span>${esc(fullName(c))}</span><label class="check small"><input type="checkbox" data-rsvp="${c.id}"${e.rsvp.includes(c.id) ? ' checked' : ''}> Said yes</label><label class="check small"><input type="checkbox" data-att="${c.id}"${e.attended.includes(c.id) ? ' checked' : ''}> Came</label></li>`).join('')}</ul>
+  <div class="mf"><button class="btn ghost" data-del>Delete event</button><button class="btn pri" data-x>Done</button></div>`, { wide: true });
+  $('#evq').oninput = ev => { const q = ev.target.value.toLowerCase(); $$('#evl li').forEach(li => li.hidden = q && !li.dataset.n.includes(q)); };
+  $$('[data-rsvp]', b).forEach(x => x.onchange = () => { const i = x.dataset.rsvp; e.rsvp = e.rsvp.filter(y => y !== i); if (x.checked) e.rsvp.push(i); save(); });
+  $$('[data-att]', b).forEach(x => x.onchange = () => { const i = x.dataset.att; e.attended = e.attended.filter(y => y !== i);
+    S.acts = S.acts.filter(a => !(a.kind === 'event' && a.tid === i && a.note === e.name)); if (x.checked) { e.attended.push(i); S.acts.unshift({ id: uid(), at: e.date <= today() ? e.date : today(), ts: Date.now(), type: 'contact', tid: i, kind: 'event', outcome: 'attended', note: e.name }); const c = byId('contacts', i); if (c && (!c.lastTouch || c.lastTouch < e.date)) c.lastTouch = e.date; } bumpRhythm(); save(); });
+  b.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
+  b.querySelector('[data-del]').onclick = () => { closeModal(); confirmBox(`Delete "${esc(e.name)}"? Attendance touches already logged stay.`, 'Delete event', () => { S.events = S.events.filter(x => x.id !== id); save(); rerender(); }); };
 }
 function drawSoiBulk() {
   const n = soiUI.sel.size; const el = $('#soibulk'); if (!el) return;
@@ -978,8 +1258,10 @@ async function geocodeMissing() {
 /* ---------- Outreach plans ---------- */
 let planSel = null;
 views.plans = (main, arg) => {
+  if (arg === 'insider') return insiderLibrary(main);
   if (arg) { const p = byId('plans', arg); if (p) return planBuilder(main, p); }
-  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Touch plans</div><h1>A rhythm for every relationship</h1><p class="lede">A plan is a list of touches on a schedule. Start one on a contact or expired and each step shows up on Today when it's due. Plans marked "repeats" start over when they finish, which is how your sphere stays on rhythm.</p></div><button class="btn pri" data-act="new-plan">New touch plan</button></div>
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Touch plans</div><h1>A rhythm for every relationship</h1><p class="lede">Your tier rhythm (calls, notes, pop-bys, social, coffee) runs on its own from Goals. Plans here are extra sequences you start on someone: a welcome for a new contact, the 14-day expired blitz, or anything you build.</p></div><button class="btn pri" data-act="new-plan">New touch plan</button></div>
+  <a class="card insider-link" href="#/plans/insider"><div><b>SOI Insider Year</b><span>Runs in Lofty. This month: ${esc(insiderNow().theme)}. See all 12 months of emails, postcards, texts and call points.</span></div><span class="btn sm">Open</span></a>
   <div class="planlist">${S.plans.map(p => { const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length; return `<article class="plancard"><div class="inline"><b class="grow" style="flex:1">${esc(p.name)}</b><span class="tag${p.audience === 'expired' ? ' acc' : ''}">${p.audience === 'expired' ? 'Expireds' : p.audience === 'any' ? 'Anyone' : 'Sphere'}</span></div><span class="small muted">${p.steps.length} steps over ${p.steps.length ? Math.max(...p.steps.map(s => s.day)) : 0} days${p.repeat ? ' · repeats' : ''} · ${n} active</span><ol>${p.steps.slice(0, 5).map(s => `<li>Day ${s.day}: ${esc(s.title)}</li>`).join('')}${p.steps.length > 5 ? `<li>…and ${p.steps.length - 5} more</li>` : ''}</ol><div class="inline" style="margin-top:auto"><a class="btn sm" href="#/plans/${p.id}">Edit</a>${p.audience !== 'expired' ? `<button class="btn sm" data-act="plan-tier" data-id="${p.id}">Start for a tier…</button>` : `<button class="btn sm" data-act="plan-newexp" data-id="${p.id}">Start for all new expireds</button>`}</div></article>`; }).join('')}</div></div>`;
 };
 function planBuilder(main, p) {
@@ -1022,26 +1304,48 @@ function planBuilder(main, p) {
 
 /* ---------- Goals & accountability ---------- */
 function dailyTargets() {
-  const s = S.settings; const f = expFunnel(); const workdays = 250;
-  const soiTouches = TIERS.reduce((a, t) => a + activeSOI().filter(c => c.tier === t).length * 365 / (s.soi.cadence[t] || 90), 0);
+  const s = S.settings; const f = expFunnel(); const workdays = 250; const SOI = activeSOI();
+  const manual = TIERS.reduce((a, t) => a + SOI.filter(c => c.tier === t).length * plannedManual(t), 0);
+  const calls = TIERS.reduce((a, t) => a + SOI.filter(c => c.tier === t).length * (s.rhythm[t] && s.rhythm[t].call ? 365 / s.rhythm[t].call : 0), 0);
   const expTouches = s.exp.perMonth * 12 * 8;
-  return { convs: Math.max(1, Math.ceil((f.convs + soiTouches * .35) / workdays)), touches: Math.max(1, Math.ceil((soiTouches + expTouches) / workdays)) };
+  return { convs: Math.max(1, Math.ceil((f.convs + calls * .6) / workdays)), touches: Math.max(1, Math.ceil((manual + expTouches) / workdays)), manual };
 }
+function weekly(fn, weeksBack) { const end = addDays(today(), -weeksBack * 7), start = addDays(end, -6); return S.acts.filter(a => a.at >= start && a.at <= end && fn(a)).length; }
 views.goals = (main) => {
-  const s = S.settings; const yr = String(new Date().getFullYear());
-  const soiN = activeSOI().length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = s.goal.inspFee * s.goal.inspPerMonth * 12;
+  const s = S.settings; const yr = String(new Date().getFullYear()); const SOI = activeSOI();
+  const soiN = SOI.length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = s.goal.inspFee * s.goal.inspPerMonth * 12;
   const proj = soiG + f.gci + insG; const gap = s.goal.gci - proj; const tgt = dailyTargets();
   const closed = S.deals.filter(d => isClosed(d) && (d.closeDate || d.updated || '').startsWith(yr));
   const closedBy = src => closed.filter(src).reduce((a, d) => a + dealGCI(d), 0);
   const cSOI = closedBy(d => d.type !== 'inspection' && d.source !== 'Expired'), cExp = closedBy(d => d.type !== 'inspection' && d.source === 'Expired'), cIns = closedBy(d => d.type === 'inspection');
-  // last 8 weeks of activity
-  const weeks = []; for (let w = 7; w >= 0; w--) { const end = addDays(today(), -w * 7), start = addDays(end, -6); const a = S.acts.filter(x => x.at >= start && x.at <= end && x.kind !== 'note'); weeks.push({ label: niceDate(start), touches: a.length, convs: a.filter(x => x.outcome === 'conv' || x.outcome === 'appt').length, appts: a.filter(x => x.outcome === 'appt').length }); }
-  const mx = Math.max(1, ...weeks.map(w => w.touches));
-  const last7 = weeks[7];
-  const num = (path, v, step, label, suffix) => `<label class="f"><span>${label}</span><input type="number" step="${step}" data-set="${path}" value="${v}"${suffix ? ` aria-label="${label} ${suffix}"` : ''}></label>`;
+  const weeks = []; for (let w = 7; w >= 0; w--) { const end = addDays(today(), -w * 7), start = addDays(end, -6); const a = S.acts.filter(x => x.at >= start && x.at <= end && !NOT_TOUCH.has(x.kind)); weeks.push({ label: niceDate(start), touches: a.length, convs: a.filter(x => ['conv', 'appt', 'attended'].includes(x.outcome)).length, appts: a.filter(x => x.outcome === 'appt').length }); }
+  const mx = Math.max(1, ...weeks.map(w => w.touches)); const last7 = weeks[7];
+  // relationship scorecard (the playbook's weekly scorecard, the part Porchside owns)
+  const wkTarget = b => Math.round(TIERS.reduce((a, t) => a + SOI.filter(c => c.tier === t).length * (s.rhythm[t] && s.rhythm[t][b] ? 7 / s.rhythm[t][b] : 0), 0));
+  const isC = a => a.type === 'contact';
+  const SC = [
+    ['Hand-raises', a => isC(a) && a.kind === 'handraise', null, 'The only leading indicator that matters'],
+    ['Handed to Lofty', null, null, 'Hand-raises marked done in Lofty'],
+    ['Conversations', a => isC(a) && ['conv', 'appt', 'attended'].includes(a.outcome), null, 'Automation opens the door; you have the conversation'],
+    ['Referrals received', a => isC(a) && a.kind === 'referral', null, 'Sphere health'],
+    ['Reviews received', a => isC(a) && a.kind === 'review', null, ''],
+    ...Object.entries(BUCKETS).map(([b, v]) => [v.label, a => isC(a) && KIND_BUCKET[a.kind] === b && !(v.skip || []).includes(a.outcome), wkTarget(b), ''])
+  ];
+  const handedIn = w => { const end = addDays(today(), -w * 7), start = addDays(end, -6); return S.contacts.filter(c => c.handoff === 'done' && c.handoffDone >= start && c.handoffDone <= end).length; };
+  const tierRows = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const mine = list.length ? list.reduce((a, c) => a + touchesThisYear(c).mine, 0) / list.length : 0; return { t, n: list.length, mine: Math.round(mine), plan: Math.round(plannedManual(t)), lofty: s.loftyBaseline }; });
+  const num = (path, v, step, label) => `<label class="f"><span>${label}</span><input type="number" step="${step}" data-set="${path}" value="${v}"></label>`;
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Goals & accountability</div><h1>${fmtK(s.goal.gci)} this year</h1><p class="lede">Two legs carry the business: a sphere big enough to feed you, and listings won from expireds. Inspections cover the gaps between closings.</p></div></div>
-  <div class="tiles"><div class="tile ${gap > 0 ? 'warn' : 'good'}"><b>${fmtK(proj)}</b><span>projected GCI at today's numbers</span></div><div class="tile ${gap > 0 ? 'crit' : 'good'}"><b>${gap > 0 ? fmtK(gap) : 'On track'}</b><span>${gap > 0 ? 'gap to goal' : 'projection meets your goal'}</span></div><div class="tile good"><b>${fmtK(cSOI + cExp + cIns)}</b><span>closed so far this year</span></div><div class="tile acc"><b>${tgt.convs}</b><span>conversations a day to stay on pace</span></div><div class="tile"><b>${tgt.touches}</b><span>touches a day (calls, texts, pop-bys, knocks)</span></div></div>
+  <div class="tiles"><div class="tile ${gap > 0 ? 'warn' : 'good'}"><b>${fmtK(proj)}</b><span>projected GCI at today's numbers</span></div><div class="tile ${gap > 0 ? 'crit' : 'good'}"><b>${gap > 0 ? fmtK(gap) : 'On track'}</b><span>${gap > 0 ? 'gap to goal' : 'projection meets your goal'}</span></div><div class="tile good"><b>${fmtK(cSOI + cExp + cIns)}</b><span>closed so far this year</span></div><div class="tile acc"><b>${tgt.convs}</b><span>conversations a day to stay on pace</span></div><div class="tile"><b>${tgt.touches}</b><span>relationship touches a day</span></div></div>
+  <h2>Weekly relationship scorecard</h2><p class="lede" style="margin:-4px 0 10px">The part of your playbook's scorecard that lives here. Lofty reports opens, unsubscribes and path counts.</p>
+  <div class="tablewrap"><table class="tbl scoregrid"><thead><tr><th>Metric</th>${[3, 2, 1, 0].map(w => `<th class="n">${w === 0 ? 'This week' : niceDate(addDays(today(), -w * 7 - 6))}</th>`).join('')}<th class="n">Weekly plan</th><th>Why it matters</th></tr></thead><tbody>
+  ${SC.map(([label, fn, target, why]) => `<tr><td><b>${label}</b></td>${[3, 2, 1, 0].map(w => { const v = fn ? weekly(fn, w) : handedIn(w); return `<td class="n${target != null && w === 0 ? (v >= target ? ' good-t' : ' warn-t') : ''}">${v}</td>`; }).join('')}<td class="n muted">${target != null ? target : ''}</td><td class="wrap small muted">${why}</td></tr>`).join('')}
+  </tbody></table></div>
+  <h2>Touches a year, by tier</h2>
+  <div class="tablewrap"><table class="tbl"><thead><tr><th>Tier</th><th class="n">People</th><th class="n">Your plan</th><th class="n">You, last 12 months</th><th class="n">Lofty automated</th><th class="n">Total</th><th style="width:28%">Toward ${s.touchGoal}</th></tr></thead><tbody>
+  ${tierRows.map(r => { const tot = r.mine + r.lofty; return `<tr><td><span class="tier ${tierCls(r.t)}">${r.t}</span></td><td class="n">${r.n}</td><td class="n">${r.plan}</td><td class="n">${r.mine}</td><td class="n">${r.lofty}</td><td class="n"><b>${tot}</b></td><td><div class="bar${tot >= s.touchGoal ? ' good' : ''}"><i style="width:${clamp(tot / s.touchGoal * 100, 0, 100)}%"></i></div></td></tr>`; }).join('')}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:6px">Your playbook's targets: about 266 a year for A, 217 for B, 194 for C, and anyone in a Lofty sales path clears 250. Count your Lofty automated touches below if they change.</p>
   <h2>Where the money comes from</h2>
   <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
   <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
@@ -1050,16 +1354,32 @@ views.goals = (main) => {
   </tbody></table></div>
   ${gap > 0 ? `<div class="callout warn" style="margin-top:10px"><b>To close the ${fmtK(gap)} gap</b>, any one of these gets you there: grow your sphere by <b>${soiPeopleFor(gap)} people</b>, or work <b>${Math.ceil(gap / (f.gci / s.exp.perMonth || 1))} more expireds a month</b>, or do <b>${Math.ceil(gap / (s.goal.inspFee * 12))} more inspections a month</b>.</div>` : ''}
   <h2>Last 8 weeks</h2>
-  <div class="card"><svg class="chart" viewBox="0 0 640 170" role="img" aria-label="Weekly touches and conversations" style="width:100%;height:auto;display:block">${weeks.map((w, i) => { const x = 20 + i * 77, h1 = w.touches / mx * 120, h2 = w.convs / mx * 120; return `<rect x="${x}" y="${140 - h1}" width="30" height="${h1}" rx="2" fill="var(--t3)"><title>${w.touches} touches</title></rect><rect x="${x + 33}" y="${140 - h2}" width="30" height="${h2}" rx="2" fill="var(--accent)"><title>${w.convs} conversations</title></rect><text x="${x + 31}" y="158" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(w.label)}</text><text x="${x + 15}" y="${136 - h1}" text-anchor="middle" font-size="10" fill="var(--ink)">${w.touches}</text>`; }).join('')}<line x1="10" x2="630" y1="140" y2="140" stroke="var(--line)"/></svg>
-  <div class="inline small"><span class="inline"><i class="dot" style="background:var(--t3)"></i>Touches</span><span class="inline"><i class="dot" style="background:var(--accent)"></i>Conversations</span><span class="muted">This week: ${last7.touches} touches (target ${tgt.touches * 5}), ${last7.convs} conversations (target ${tgt.convs * 5}), ${last7.appts} appointments.</span></div></div>
-  <h2>Assumptions</h2><p class="lede" style="margin-bottom:10px">Change any number and everything above updates. Start with your own history if you have it.</p>
-  <div class="cols3">
+  <div class="card"><svg class="chart" viewBox="0 0 640 170" role="img" aria-label="Weekly touches and conversations" style="width:100%;height:auto;display:block">${weeks.map((w, i) => { const x = 20 + i * 77, h1 = w.touches / mx * 120, h2 = w.convs / mx * 120; return `<rect x="${x}" y="${140 - h1}" width="30" height="${h1}" rx="3" fill="var(--sage)"><title>${w.touches} touches</title></rect><rect x="${x + 33}" y="${140 - h2}" width="30" height="${h2}" rx="3" fill="var(--terra)"><title>${w.convs} conversations</title></rect><text x="${x + 31}" y="158" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(w.label)}</text><text x="${x + 15}" y="${136 - h1}" text-anchor="middle" font-size="10" fill="var(--ink)">${w.touches}</text>`; }).join('')}<line x1="10" x2="630" y1="140" y2="140" stroke="var(--rule)"/></svg>
+  <div class="inline small"><span class="inline"><i class="dot" style="background:var(--sage)"></i>Touches</span><span class="inline"><i class="dot" style="background:var(--terra)"></i>Conversations</span><span class="muted">This week: ${last7.touches} touches (plan ${tgt.touches * 5}), ${last7.convs} conversations (plan ${tgt.convs * 5}).</span></div></div>
+  <h2>Assumptions</h2><p class="lede" style="margin-bottom:10px">Change any number and everything above updates.</p>
+  <div class="card"><h3 style="margin-top:0">Relationship rhythm: days between touches</h3><p class="small muted" style="margin-bottom:8px">Leave a box empty to skip that touch for a tier. Defaults come from your Sphere 250+ playbook.</p>
+  <div class="tablewrap" style="box-shadow:none"><table class="tbl"><thead><tr><th>Tier</th>${Object.values(BUCKETS).map(b => `<th>${b.label}</th>`).join('')}</tr></thead><tbody>${TIERS.map(t => `<tr><td><span class="tier ${tierCls(t)}">${t}</span></td>${Object.keys(BUCKETS).map(b => `<td><input type="number" min="1" style="width:84px" data-rh="${t}|${b}" value="${(s.rhythm[t] || {})[b] || ''}" aria-label="${t} ${BUCKETS[b].label} days"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="grid3" style="margin-top:10px">${num('loftyBaseline', s.loftyBaseline, 1, 'Lofty automated touches a year')}${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
+  <div class="cols3" style="margin-top:14px">
    <div class="card calc"><h3 style="margin-top:0">Goal & inspections</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}${num('goal.inspFee', s.goal.inspFee, 5, 'Average inspection fee ($)')}${num('goal.inspPerMonth', s.goal.inspPerMonth, 1, 'Inspections a month')}</div>
-   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}<div class="grid3">${TIERS.map(t => num('soi.cadence.' + t, s.soi.cadence[t], 1, t + ' every (days)')).join('')}</div></div>
+   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
    <div class="card calc"><h3 style="margin-top:0">Expireds</h3>${num('exp.perMonth', s.exp.perMonth, 1, 'Expireds worked a month')}${num('exp.contactPct', s.exp.contactPct, 1, '% you reach')}${num('exp.apptPct', s.exp.apptPct, 1, '% of conversations → appointment')}${num('exp.listPct', s.exp.listPct, 1, '% of appointments → listing')}${num('exp.soldPct', s.exp.soldPct, 1, '% of listings that sell')}${num('exp.price', s.exp.price, 5000, 'Average list price ($)')}${num('exp.commPct', s.exp.commPct, .1, 'Listing commission (%)')}</div>
   </div></div>`;
   $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });
+  $$('[data-rh]').forEach(inp => inp.onchange = () => { const [t, b] = inp.dataset.rh.split('|'); const r = S.settings.rhythm[t] = S.settings.rhythm[t] || {}; const v = Math.round(+inp.value); if (v > 0) r[b] = v; else delete r[b]; bumpRhythm(); save(); rerender(); });
 };
+/* ---------- the 12-month Insider library (what Lofty sends) ---------- */
+let insiderSel = new Date().getMonth();
+function insiderLibrary(main) {
+  const M = INSIDER[insiderSel];
+  main.innerHTML = `<div class="pad"><a class="small muted" href="#/plans">← All touch plans</a>
+  <div class="head" style="margin-top:6px"><div><div class="eyebrow">Runs in Lofty</div><h1>SOI Insider Year</h1><p class="lede">One plan a month, auto-applied to everyone tagged SOI: four emails (owners, buyers, investors, community), a postcard, a text, and a call task for Tier-A. Use it to know what your sphere just heard from you.</p></div></div>
+  <div class="chips" style="margin-bottom:16px">${INSIDER.map((x, i) => `<button class="chip${i === insiderSel ? ' on' : ''}" data-act="insider-month" data-i="${i}">${x.m}</button>`).join('')}</div>
+  <div class="split"><div><section class="card"><h2 style="margin-top:0">${esc(new Date(2000, insiderSel, 1).toLocaleDateString(undefined, { month: 'long' }))}: ${esc(M.theme)}</h2>
+  <ol class="weeks">${M.w.map((s, i) => `<li><span>Day ${INSIDER_DAYS[i] + 1}</span><div><b>${esc(s)}</b><small>Week ${i + 1} · ${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol></section>
+  <section class="card" style="margin-top:14px"><h3 style="margin-top:0">Call task talking points (Tier-A)</h3><div class="script">${esc(M.call.map(x => '• ' + x).join('\n'))}</div></section></div>
+  <div><section class="card"><h3 style="margin-top:0">Postcard front</h3><div class="script">${esc(M.letter)}</div><h3>Text</h3><div class="script">${esc(M.text)}</div><p class="small muted" style="margin-top:8px">Lofty variables like #lead_first_name# fill in when Lofty sends. The full email bodies live in your SOI Insider Smart Plans page.</p></section></div></div></div>`;
+}
 
 /* ============================================================
    Settings, CSV import with column matching, backup, events, init
@@ -1070,6 +1390,7 @@ views.settings = (main) => {
   ${S.sample ? `<div class="callout warn"><b>You're looking at sample data.</b> Every name, address and phone number here is invented. When you're ready, clear it and import your own.<div class="inline" style="margin-top:8px"><button class="btn sm danger" data-act="clear-sample">Clear sample data and start fresh</button></div></div>` : ''}
   <div class="cols2" style="margin-top:14px">
    <div class="card"><h3>Import your sphere</h3><p class="small muted">A CSV export of your SOI spreadsheet (in Google Sheets: File → Download → CSV). Columns like First Name, Last Name, Phone Number, Birthday, Source, Tags, Facebook Profile, Instagram Profile and Connection Tier are matched automatically.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="soi">Import SOI CSV</button><button class="btn" data-act="export-contacts">Export contacts CSV</button></div></div>
+   <div class="card"><h3>Lofty</h3><p class="small muted">Lofty runs your automated Insider Year plan and the seller, buyer and investor paths. Export your sphere with Lofty tags (SOI, Tier-A/B/C, Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. Importing a Lofty export here reads those tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
    <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
    <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
     <h3>Route start point</h3><div class="grid3"><label class="f"><span>Label</span><input data-home="label" value="${esc(s.home.label)}"></label><label class="f"><span>Latitude</span><input data-home="lat" value="${s.home.lat}"></label><label class="f"><span>Longitude</span><input data-home="lng" value="${s.home.lng}"></label></div><p class="small muted">Tip: right-click your office in Google Maps to copy its coordinates.</p></div>
@@ -1085,12 +1406,12 @@ views.settings = (main) => {
 
 /* ---------- import with column matching ---------- */
 const FIELDS = {
-  soi: { first: 'First name', last: 'Last name', name: 'Full name (split it)', phone: 'Phone', email: 'Email', address: 'Address', birthday: 'Birthday', tier: 'Connection tier', source: 'Source', tags: 'Tags', segment: 'Segment', fb: 'Facebook link', ig: 'Instagram link', notes: 'Notes', homeowner: 'Lead type / owns or rents' },
+  soi: { first: 'First name', last: 'Last name', name: 'Full name (split it)', purchaseDate: 'Home purchase date', closeDate: 'Closed with me (date)', phone: 'Phone', email: 'Email', address: 'Address', birthday: 'Birthday', tier: 'Connection tier', source: 'Source', tags: 'Tags', segment: 'Segment', fb: 'Facebook link', ig: 'Instagram link', notes: 'Notes', homeowner: 'Lead type / owns or rents' },
   expired: { address: 'Address (several columns are joined)', city: 'City', zip: 'ZIP', mls: 'MLS #', owner: 'Owner name', phone: 'Phone (a 2nd becomes alt phone)', email: 'Email', price: 'List price', dom: 'Days on market', expDate: 'Expiration date', beds: 'Beds', baths: 'Baths', sqft: 'Square feet', listAgent: 'Listing brokerage / agent', lat: 'Latitude', lng: 'Longitude', notes: 'Notes' }
 };
 function guessField(kind, h) {
   h = h.toLowerCase().trim();
-  const rules = kind === 'soi' ? [[/^first/, 'first'], [/^last/, 'last'], [/^(full )?name$|^contact$/, 'name'], [/connection tier|^tier/, 'tier'], [/facebook/, 'fb'], [/instagram/, 'ig'], [/e-?mail/, 'email'], [/phone|mobile|cell/, 'phone'], [/birth/, 'birthday'], [/mailing address|^address|street|property address/, 'address'], [/source/, 'source'], [/tag/, 'tags'], [/segment/, 'segment'], [/lead type/, 'homeowner'], [/note/, 'notes']]
+  const rules = kind === 'soi' ? [[/purchase|bought/, 'purchaseDate'], [/clos(e|ed|ing) date/, 'closeDate'], [/^first/, 'first'], [/^last/, 'last'], [/^(full )?name$|^contact$/, 'name'], [/connection tier|^tier/, 'tier'], [/facebook/, 'fb'], [/instagram/, 'ig'], [/e-?mail/, 'email'], [/phone|mobile|cell/, 'phone'], [/birth/, 'birthday'], [/mailing address|^address|street|property address/, 'address'], [/source/, 'source'], [/tag/, 'tags'], [/segment/, 'segment'], [/lead type/, 'homeowner'], [/note/, 'notes']]
     : [[/^(full |property |street )?address$|^street( number| no\.?| #)?$|street (name|suffix|dir)|^unit|addr/, 'address'], [/^city|municipality/, 'city'], [/zip|postal/, 'zip'], [/mls|listing ?(id|#|num)/, 'mls'], [/owner|seller|first name|last name|^name/, 'owner'], [/phone|mobile|cell|landline/, 'phone'], [/e-?mail/, 'email'], [/(list|original|current).*price|^price/, 'price'], [/^c?dom$|days on/, 'dom'], [/expir|off.?market|status date|withdrawn|cancel/, 'expDate'], [/bed/, 'beds'], [/bath/, 'baths'], [/sq.?f|square/, 'sqft'], [/list(ing)? ?(agent|office)|brokerage/, 'listAgent'], [/^lat/, 'lat'], [/^(lng|lon)/, 'lng'], [/remark|note/, 'notes']];
   for (const [re, f] of rules) if (re.test(h)) return f;
   return '';
@@ -1143,6 +1464,8 @@ function importSOI(data, cols, defTier, defSrc) {
     if (o.birthday) o.birthday = normDate(o.birthday); if (o.phone) o.phone = normPhone(o.phone);
     if (o.homeowner) { const h = o.homeowner.toLowerCase(); o.homeowner = /homeowner|owner|seller|landlord/.test(h) ? true : /rent/.test(h) ? false : null; }
     if (!o.source) o.source = defSrc;
+    if (o.purchaseDate) o.purchaseDate = normDate(o.purchaseDate); if (o.closeDate) { o.closeDate = normDate(o.closeDate); o.pastClient = true; }
+    applyLoftyTags(o);
     const c = { id: uid(), first: '', last: '', phone: '', email: '', address: '', tier: '', source: '', tags: '', segment: '', fb: '', ig: '', notes: '', birthday: '', lastTouch: '', homeowner: null, lat: null, lng: null, created: today(), ...o };
     c.first = String(c.first).trim(); c.last = String(c.last || '').trim(); delete c.name; delete c.phone2;
     const k = keyOf(c); const ex = idx.get(k);
@@ -1168,8 +1491,23 @@ function importExpired(data, cols, defExp, planId) {
   if (planId && newIds.length) enroll(planId, 'expired', newIds);
   return { added, updated, skipped };
 }
+/* Read Lofty tags (from a Lofty export) into Porchside fields */
+function applyLoftyTags(o) {
+  const tags = String(o.tags || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean); if (!tags.length) return;
+  const has = t => tags.some(x => x.toLowerCase() === t.toLowerCase());
+  if (!o.tier) { if (has('Tier-A')) o.tier = '1st'; else if (has('Tier-B')) o.tier = '2nd'; else if (has('Tier-C')) o.tier = '3rd+'; }
+  if (has('Homeowner')) o.homeowner = true; else if (has('Renter')) o.homeowner = false;
+  if (has('Past Client')) o.pastClient = true; if (has('Nurture-Paused')) o.dnc = true;
+  const paths = Object.keys(PATHS).filter(p => has('Path-' + PATHS[p])); if (paths.length) { o.paths = paths; o.path = paths[0]; o.handoff = 'done'; o.handoffAt = today(); }
+  const st = tags.filter(x => /^(Seller|Buyer|Investor)-/i.test(x)); if (st.length) { o.stages = st; o.stage = st[0]; }
+  const tl = tags.find(x => /^Timeline-/i.test(x)); if (tl) o.timeline = tl.replace(/^Timeline-/i, '');
+  o.tags = tags.filter(x => !/^(SOI|Tier-[ABC]|Homeowner|Renter|Path-.*|(Seller|Buyer|Investor)-.*|Timeline-.*)$/i.test(x)).join(', ');
+}
+function exportLofty(list) {
+  download('lofty-import-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Email', 'Phone', 'Mailing Address', 'Birthday', 'Home Purchase Date', 'Source', 'Tags'], ...list.map(c => [c.first, c.last, c.email, c.phone, c.address, fmtBday(c.birthday), fmtBday(c.purchaseDate), c.source, [...loftyTags(c), ...String(c.tags || '').split(',').map(x => x.trim()).filter(Boolean)].join(', ')])]));
+}
 function wipeSample() {
-  const keepPlans = S.plans; S.contacts = []; S.expireds = []; S.deals = []; S.acts = []; S.enroll = []; S.plans = keepPlans; S.sample = false; save();
+  const keepPlans = S.plans; S.contacts = []; S.expireds = []; S.deals = []; S.acts = []; S.enroll = []; S.events = []; S.plans = keepPlans; S.sample = false; S.settings.rhythmStart = today(); bumpRhythm(); save();
 }
 
 /* ---------- click handling ---------- */
@@ -1230,6 +1568,19 @@ document.addEventListener('click', e => {
     case 'plan-tier': { const p = byId('plans', d.id); const m = modal(`<h2>Start "${esc(p.name)}"</h2><p class="muted">For everyone in a tier who isn't already on a plan.</p><div class="inline" style="margin-top:10px">${TIERS.map(t => `<button class="btn" data-t="${t}">${t} (${activeSOI().filter(c => c.tier === t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).length})</button>`).join('')}</div><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`); m.querySelector('[data-x]').onclick = closeModal; $$('[data-t]', m).forEach(b => b.onclick = () => { const ids = activeSOI().filter(c => c.tier === b.dataset.t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).map(c => c.id); const n = enroll(p.id, 'contact', ids); closeModal(); toast(n + ' people started'); rerender(); }); break; }
     case 'plan-newexp': { const ids = S.expireds.filter(x => x.status === 'new').map(x => x.id); const n = enroll(d.id, 'expired', ids); toast(n + ' expireds started'); rerender(); break; }
     case 'export-contacts': exportContacts(S.contacts); break;
+    case 'export-lofty': exportLofty(S.contacts.filter(c => TIERS.includes(c.tier) || c.pastClient || isPartner(c))); break;
+    case 'call-script': { const c = byId('contacts', d.id); const m = modal(`<div class="eyebrow">${esc(c.tier)} tier · last call ${ago((lastTouches().get(c.id) || {}).call)}</div><h2>Call ${esc(fullName(c))}</h2><div class="script">${callScript(c)}</div><p class="small muted" style="margin-top:8px">Lofty sent them "${esc(fromLofty(insiderNow().w[insiderWeek()]).replace(/\{first\}/g, c.first || '').replace(/\{city\}/g, 'your town'))}" this week.</p><div class="mf"><button class="btn" data-o>Open record</button>${c.phone ? `<a class="btn pri" href="${telHref(c.phone)}" data-c>Call ${esc(c.phone)}</a>` : ''}</div>`); m.querySelector('[data-o]').onclick = () => { closeModal(); openContact(c.id); }; const cl = m.querySelector('[data-c]'); if (cl) cl.onclick = () => { closeModal(); setTimeout(() => openLogModal('contact', c.id, 'call'), 400); }; break; }
+    case 'log-now': { logAct('contact', d.id, d.kind, d.out || 'sent', ''); toast('Logged: ' + ACT_KINDS[d.kind]); rerender(); break; }
+    case 'scroll-to': { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'copy-tags': { const c = byId('contacts', d.id); const t = loftyTags(c).join(', '); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: ' + t), () => modal(`<h2>Lofty tags</h2><div class="script">${esc(t)}</div><div class="mf"><button class="btn pri" onclick="document.getElementById('modal').remove()">Done</button></div>`)); break; }
+    case 'handoff-done': { const c = byId('contacts', d.id); c.handoff = 'done'; c.handoffDone = today(); save(); toast(fullName(c) + ' is in Lofty'); reopenDetail(); rerender(); break; }
+    case 'make-first': { const c = byId('contacts', d.id); c.tier = '1st'; bumpRhythm(); save(); toast(fullName(c) + ' is now 1st tier'); rerender(); break; }
+    case 'hand-raise': handRaiseForm(d.id); break;
+    case 'flag-engaged': { const c = byId('contacts', d.id); c.engaged = c.engaged && daysBetween(c.engaged, today()) < 8 ? '' : today(); save(); toast(c.engaged ? 'Flagged: send them a personal video' : 'Cleared'); reopenDetail(); rerender(); break; }
+    case 'route-popbys': { addStops('contact', dueBucket('popby').filter(c => c.lat).slice(0, 15).map(c => c.id)); go('map'); break; }
+    case 'new-event': eventForm(); break;
+    case 'open-event': openEvent(d.id); break;
+    case 'insider-month': insiderSel = +d.i; rerender(); break;
     case 'export-expireds': exportExpireds(S.expireds); break;
     case 'backup': download('porchside-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
     case 'clear-sample': confirmBox('Remove all sample contacts, expireds, deals and activity? Your outreach plans stay.', 'Clear sample data', () => { wipeSample(); toast('Sample data cleared'); render(); }); break;
