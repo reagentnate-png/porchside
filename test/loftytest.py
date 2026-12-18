@@ -37,7 +37,7 @@ with sync_playwright() as p:
     pg.route("https://porchside-relay.vercel.app/**", handle)
     pg.goto(url + "#/settings"); pg.wait_for_timeout(500)
     pg.locator("#lofty-connect").scroll_into_view_if_needed(); pg.screenshot(path=str(out/"l-settings.png"))
-    pg.fill("#lr-pw", "correct-horse-battery"); pg.click("[data-act=lr-connect]"); pg.wait_for_timeout(1500)
+    pg.fill("#lr-url", "https://porchside-relay.vercel.app"); pg.fill("#lr-pw", "correct-horse-battery"); pg.click("[data-act=lr-connect]"); pg.wait_for_timeout(1500)
     print("setup calls:", len(setup_calls), "| card says:", pg.inner_text("#lofty-connect")[:160].replace("\n"," | "))
     st = pg.evaluate("JSON.parse(localStorage.getItem('porchside-v1'))")
     acts = [a for a in st["acts"] if a.get("src") == "lofty"]

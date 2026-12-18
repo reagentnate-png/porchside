@@ -23,7 +23,8 @@ with sync_playwright() as p:
     print("after signup url:", pg.url.split('#')[1], "| auth overlay:", pg.locator("#auth").count())
     db = pg.evaluate("JSON.parse(localStorage.getItem('__fakedb'))")
     ws = list(db["workspaces"].values())
-    print("cloud workspace contacts:", [c["first"] for c in ws[0]["data"]["contacts"]] if ws else None)
+    print("new account started empty (browser contacts not carried over):", ws[0]["data"]["contacts"] == [] if ws else None)
+    pg.evaluate("() => { porchside.state.contacts.push({id:'a',first:'Ann',last:'Lee',tier:'1st'},{id:'b',first:'Bo',last:'Ray',tier:'2nd'},{id:'c',first:'Cy',last:'Fox',tier:'3rd+'}); porchside.save(); }"); pg.wait_for_timeout(3200)
     print("account bar:", pg.inner_text(".rail-foot").replace("\n", " | "))
     pg.screenshot(path=str(out/"c-app.png"))
     # 2. edit syncs
