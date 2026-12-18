@@ -1,4 +1,4 @@
-"""Inline src/ into a single index.html (the repo ships one file, like Nate's other projects)."""
+"""Inline src/ into a single index.html (the repo ships one file)."""
 import pathlib
 
 root = pathlib.Path(__file__).parent
