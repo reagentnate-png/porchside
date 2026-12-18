@@ -3,7 +3,7 @@ import pathlib, json
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parent.parent
 url = (root / "test" / "local-index.html").as_uri(); out = root / "test" / "shots"
-errs = []; deleted = []; setup_calls = []
+errs = []; deleted = []; setup_calls = []; hist_calls = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     pg = b.new_page(viewport={"width": 1400, "height": 900})
@@ -32,6 +32,21 @@ with sync_playwright() as p:
             return route.fulfill(status=200, headers={"Access-Control-Allow-Origin":"*"}, json={"events": evs, "more": False})
         if path == "/api/events" and req.method == "POST":
             deleted.extend(json.loads(req.post_data)["paths"]); return route.fulfill(status=200, headers={"Access-Control-Allow-Origin":"*"}, json={"deleted":1})
+        if path.startswith("/api/history"):
+            hist_calls.append(path)
+            items = [
+              {"id": "h1", "leadId": "111", "event": "Sent Email", "type": "Auto", "direction": "Outbound", "time": "2026-11-19T01:30:13GMT"},
+              {"id": "h2", "leadId": "111", "event": "Opened Email", "type": "Manual", "direction": "Outbound", "time": "2026-11-19T03:00:00GMT"},
+              {"id": "h3", "leadId": "111", "event": "Sent Email", "type": "Manual", "direction": "Inbound", "time": "2026-12-01T15:00:00GMT"},
+              {"id": "h4", "leadId": "555", "event": "Text", "type": "Auto", "direction": "Outbound", "time": "2026-12-02T15:00:00GMT"},
+              {"id": "h5", "leadId": "777", "event": "Sent Email", "type": "Auto", "direction": "Outbound", "time": "2026-12-03T15:00:00GMT"},
+              {"id": "h6", "leadId": "111", "event": "Call", "type": "Logged", "direction": "Outbound", "outcome": "Talked", "time": "2026-12-04T15:00:00GMT"},
+            ] if len(hist_calls) == 1 else []
+            return route.fulfill(status=200, headers={"Access-Control-Allow-Origin":"*"}, json={"items": items, "hasMore": False, "nextCursor": None})
+        if path.startswith("/api/leads"):
+            ids = path.split("ids=")[1].split(",")
+            leads = [{"id": "555", "first": "Q", "last": "Z", "emails": [], "phones": [withphone["phone"]]} if i == "555" else {"id": i, "first": "Stranger", "last": "Lead", "emails": ["nobody@x.com"], "phones": []} for i in ids]
+            return route.fulfill(status=200, headers={"Access-Control-Allow-Origin":"*"}, json={"leads": leads})
         if req.method == "OPTIONS": return route.fulfill(status=204, headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS"})
         route.fulfill(status=404, json={})
     pg.route("https://porchside-relay.vercel.app/**", handle)
@@ -63,4 +78,11 @@ with sync_playwright() as p:
     print("added from lofty:", [(c["first"], c["last"], c["tier"], c["source"]) for c in st3["contacts"] if c.get("source")=="Lofty"])
     print("unmatched left:", len([x for x in st3["loftyFeed"] if not x["matched"] and not x.get("done")]))
     print("relay creds kept out of backup:", "correct-horse" not in json.dumps(st3))
+    hist = [a for a in st3["acts"] if a.get("lcid")]
+    print("Lofty history acts:", sorted((a["lcid"], a["kind"], a["outcome"], a["note"]) for a in hist))
+    who = {c["id"]: c["first"] + " " + c["last"] for c in st3["contacts"]}
+    print("history went to:", sorted(set(who[a["tid"]] for a in hist)), "| expected:", sorted({withmail["first"] + " " + withmail["last"], withphone["first"] + " " + withphone["last"]}))
+    print("stranger lead left out:", not any(a["lcid"] == "h5" for a in hist), "| old webhook comm touches gone:", not any(a.get("src") == "lofty" and a["kind"] in ("call", "email", "text") and not a.get("lcid") for a in st3["acts"]))
+    pg.goto(url + "#/soi"); pg.wait_for_timeout(400)
+    print("touches for email contact (logged here / Lofty):", pg.evaluate("(id) => { const c = porchside.state.contacts.find(x => x.id === id); const from = new Date(Date.now() - 365*864e5).toISOString().slice(0,10); const a = porchside.state.acts.filter(x => x.type==='contact' && x.tid===id && x.at > from && !['lopen','lsave','lsearch','lview','lrequest','lappt','lstage','paused','resumed'].includes(x.kind)); return [a.filter(x=>x.src!=='lofty').length, a.filter(x=>x.src==='lofty').length]; }", withmail["id"]))
     print("ERRORS:", errs or "none")
