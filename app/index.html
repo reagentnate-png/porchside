@@ -240,6 +240,22 @@ body.authmode .app { visibility: hidden; }
 .trialb { align-self: flex-start; margin: 6px 0 2px; font: 600 .74rem var(--body); background: var(--honey-soft); color: #7A5410; padding: 4px 9px; border-radius: 999px; } .trialb.soon { background: var(--terra-soft); color: var(--terra); } .trialb.paid { background: var(--sage-soft); color: var(--good); }
 .acct .linkb { align-self: flex-start; margin-top: 4px; color: var(--muted); }
 
+/* Admin portal and the Porchside / Admin switch */
+.modesw { display: flex; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
+.modesw a { flex: 1; text-align: center; text-decoration: none; font: 600 .78rem/1 var(--body); color: var(--muted); padding: 7px 6px; border-radius: 999px; white-space: nowrap; }
+.modesw a.on { background: var(--pine); color: #fff; }
+.kicker { display: block; font: italic 500 1rem var(--disp); color: var(--terra); margin-bottom: 4px; }
+.admin .head { align-items: flex-start; }
+.adm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0 6px; }
+.adm-tiles button.tile { text-align: left; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--rule); }
+.adm-tiles .tile.sel { border-color: var(--pine); box-shadow: inset 0 0 0 1px var(--pine); }
+.adm-tbl td { vertical-align: middle; } .adm-tbl select { min-width: 110px; } .adm-act { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.ast { display: inline-block; font: 600 .74rem/1 var(--body); padding: 5px 9px; border-radius: 999px; white-space: nowrap; background: var(--paper-2); color: var(--muted); }
+.ast.a-trial { background: var(--honey-soft); color: #7A5410; } .ast.a-soon { background: var(--terra-soft); color: var(--terra); } .ast.a-expired { background: var(--crit); color: #fff; }
+.ast.a-paid { background: var(--sage-soft); color: var(--good); } .ast.a-founder { background: var(--pine); color: #fff; }
+.callout.bad::before { background: var(--crit); }
+@media (max-width: 900px) { .adm-tiles { grid-template-columns: 1fr 1fr; } }
+
 .check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
 .dangerl { color: var(--crit); }
 </style>
@@ -727,7 +743,7 @@ const sico = k => `<span class="ni n-${k}"><svg viewBox="0 0 24 24">${STEP_ICO[k
 let route = 'today', routeArg = '';
 const views = {};
 function go(r, arg) { location.hash = '#/' + r + (arg ? '/' + encodeURIComponent(arg) : ''); }
-function readHash() { const p = location.hash.replace(/^#\/?/, '').split('/'); route = NAV.some(n => n[0] === p[0]) ? p[0] : 'today'; routeArg = p[1] ? decodeURIComponent(p[1]) : ''; }
+function readHash() { const p = location.hash.replace(/^#\/?/, '').split('/'); route = NAV.some(n => n[0] === p[0]) || (p[0] === 'admin' && typeof isAdmin === 'function' && isAdmin()) ? p[0] : 'today'; routeArg = p[1] ? decodeURIComponent(p[1]) : ''; }
 function navCounts() {
   return { today: todayItems().total, expireds: S.expireds.filter(e => e.status === 'new').length, soi: activeSOI().filter(c => overdueDays(c) > 0).length };
 }
@@ -1806,6 +1822,7 @@ const APP_URL = SITE_URL + 'app/';
 const TRIAL_DAYS = 14;
 const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
 
+const meName = () => me && ((me.user_metadata && (me.user_metadata.name || me.user_metadata.displayName)) || me.name || (profile && profile.name)) || '';
 let sb = null, me = null, profile = null, cloudT = null, cloudBusy = false, cloudDirty = false, cloudLastSync = null;
 const cloudOn = () => !!(CLOUD.authUrl && CLOUD.dataApiUrl);
 
@@ -1850,7 +1867,8 @@ async function loadProfile() {
   if (!data) {
     /* First sign-in: the database fills in the 14-day trial itself; the app can only send id, name, email */
     const meta = me.user_metadata || {};
-    const ins = await sb.from('profiles').insert({ id: me.id, email: me.email, name: meta.name || null, plan_interest: meta.plan_interest || null }).select('*').maybeSingle();
+    let pi = null; try { pi = sessionStorage.getItem('ps-plan') || null; } catch (x) {}
+    const ins = await sb.from('profiles').insert({ id: me.id, email: me.email, name: meName() || null, plan_interest: pi }).select('*').maybeSingle();
     if (ins.error) throw ins.error;
     data = ins.data;
   }
@@ -1881,10 +1899,12 @@ function showSignUp(msg) {
     if (!/\S+@\S+\.\S+/.test(f.email)) { err.textContent = 'Enter a valid email address.'; return; }
     if ((f.password || '').length < 8) { err.textContent = 'Use a password with at least 8 characters.'; return; }
     const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Creating your account…';
-    const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { emailRedirectTo: APP_URL, data: { name: f.name.trim(), plan_interest: plan || null } } });
+    try { sessionStorage.setItem('ps-plan', plan || ''); } catch (x) {}
+    const email = f.email.trim();
+    const { data, error } = await sb.auth.signUp({ email, password: f.password, options: { emailRedirectTo: APP_URL, data: { displayName: f.name.trim() } } });
     btn.disabled = false; btn.textContent = 'Create my account';
-    if (error) { err.textContent = error.message; return; }
-    if (!data.session) { authShell(`<h1>Check your email</h1><p>We sent a confirmation link to <b>${esc(f.email)}</b>. Open it on this device to finish setting up your account.</p><p class="auth-alt"><a href="#signin">Back to sign in</a></p>`); return; }
+    if (error && !needsCode(error)) { err.textContent = /exist/i.test(error.message) ? 'An account already uses that email. Sign in instead.' : error.message; return; }
+    if (error || !data.session) { showVerify(email, f.password); return; }
     afterSignIn(data.session.user);
   };
 }
@@ -1900,9 +1920,29 @@ function showSignIn(msg) {
     const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Signing in…';
     const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
     btn.disabled = false; btn.textContent = 'Sign in';
+    if (error && needsCode(error)) { showVerify(f.email.trim(), f.password, 'Confirm your email to finish signing in. We just sent you a new code.'); return; }
     if (error) { err.textContent = /invalid/i.test(error.message) ? 'That email and password don\'t match an account.' : error.message; return; }
     afterSignIn(data.user);
   };
+}
+/* Email confirmation: Neon emails a 6-digit code. The password is held only by this screen while it's open. */
+const needsCode = e => e && (e.code === 'email_not_confirmed' || e.code === 'session_not_found' || /verif|confirm/i.test(e.message || ''));
+function showVerify(email, password, note) {
+  const a = authShell(`<h1>Confirm your email</h1><p class="muted">${note ? esc(note) : `We sent a 6-digit code to <b>${esc(email)}</b>.`} Enter it below. It can take a minute to arrive, so check your spam folder too.</p>
+  <form id="authf" novalidate><label class="f"><span>Confirmation code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required style="letter-spacing:.3em;font-size:1.3rem;text-align:center"></label>
+  <div class="auth-err" id="autherr" role="alert"></div><button class="btn pri big" type="submit">Confirm and continue</button></form>
+  <p class="auth-alt"><button class="linkb" id="resend" type="button">Send a new code</button> · <a href="#signin">Use a different account</a></p>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const code = String(new FormData(e.target).get('code') || '').replace(/\D/g, ''); const err = $('#autherr'); err.textContent = '';
+    if (code.length < 6) { err.textContent = 'Enter the 6-digit code from the email.'; return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Confirming…';
+    const v = await sb.auth.verifyOtp({ email, token: code, type: 'signup' });
+    if (v.error && !/session/i.test(v.error.message || '')) { btn.disabled = false; btn.textContent = 'Confirm and continue'; err.textContent = /invalid|expired|otp/i.test(v.error.message || '') ? 'That code is wrong or has expired. Try again or send a new one.' : v.error.message; return; }
+    let user = v.data && v.data.session && v.data.session.user;
+    if (!user) { const s2 = await sb.auth.signInWithPassword({ email, password }); if (s2.error) { btn.disabled = false; btn.textContent = 'Confirm and continue'; err.textContent = s2.error.message; return; } user = s2.data.user; }
+    password = null; afterSignIn(user);
+  };
+  a.querySelector('#resend').onclick = async () => { const r = await sb.auth.signInWithPassword({ email, password }); if (r.data && r.data.user) { password = null; afterSignIn(r.data.user); return; } toast('New code sent to ' + email); };
 }
 function showReset() {
   const a = authShell(`<h1>Reset your password</h1><p class="muted">We'll email you a link to set a new one.</p>
@@ -1957,7 +1997,7 @@ async function afterSignIn(user) {
       /* A brand-new account starts clean, with plans but no sample people */
       if (localOwner && localOwner !== me.id) { try { localStorage.removeItem(KEY); } catch (e) {} }
       S = sampleData(); wipeSample(); S.sample = false;
-      const name = (me.user_metadata && me.user_metadata.name) || ''; if (name) S.settings.agent = name;
+      const name = meName(); if (name) S.settings.agent = name;
       S.settings.rhythmStart = today(); _localSave(); localStorage.setItem(KEY + '-owner', me.id); cloudDirty = true; await pushCloud();
     }
   } catch (e) { authShell(`<h1>We couldn't open your account</h1><p class="muted">${esc(e.message || String(e))}</p><p class="auth-alt"><a href="#signin" onclick="location.reload()">Try again</a></p>`); return; }
@@ -1977,8 +2017,9 @@ async function signOut() {
 function renderAccountBar() {
   const foot = $('.rail-foot'); if (!foot || !me) return;
   const t = trialInfo();
-  foot.innerHTML = `<div class="acct"><b>${esc((me.user_metadata && me.user_metadata.name) || me.email)}</b><span class="small">${esc(me.email)}</span>
-  ${t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
+  const admin = !!(profile && profile.is_admin);
+  foot.innerHTML = `${admin ? `<div class="modesw" role="group" aria-label="Switch view"><a href="#/today" class="${route !== 'admin' ? 'on' : ''}">Porchside</a><a href="#/admin" class="${route === 'admin' ? 'on' : ''}">Admin portal</a></div>` : ''}<div class="acct"><b>${esc(meName() || me.email)}</b><span class="small">${esc(me.email)}</span>
+  ${admin ? `<span class="trialb paid">Founder · admin</span>` : t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
   <span class="small muted" id="syncb">${cloudLastSync ? 'Saved' : 'Synced to your account'}</span>
   <button class="linkb small" data-act="sign-out">Sign out</button></div>`;
 }
@@ -2002,8 +2043,95 @@ function routeAuth() {
 }
 window.addEventListener('hashchange', () => { if (cloudOn() && !me) routeAuth(); });
 
+/* ============================================================
+   Admin portal (#/admin), only for profiles marked is_admin.
+   The database functions check admin rights themselves, so hiding the
+   switch isn't the lock. Admins see accounts, trials and plans, and a
+   contact count, never anyone's contacts.
+   ============================================================ */
+function isAdmin() { return !!(typeof profile !== 'undefined' && profile && profile.is_admin); }
+const PLAN_NAMES = { trial: 'Free trial', monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', founder: 'Founder' };
+const PLAN_MRR = { monthly: 79, quarterly: 63, yearly: 39.92 };
+let adminRows = null, adminErr = '', adminFilter = 'all', adminLoading = false;
+
+async function loadAdmin() {
+  if (adminLoading) return; adminLoading = true; adminErr = '';
+  try {
+    const { data, error } = await sb.rpc('admin_accounts');
+    if (error) { adminErr = error.message || 'Could not load accounts.'; adminRows = adminRows || []; } else adminRows = data || [];
+  } catch (e) { adminErr = e.message || String(e); adminRows = adminRows || []; }
+  adminLoading = false;
+  if (route === 'admin') rerender();
+}
+function acctStatus(r) {
+  if (r.plan === 'founder') return { k: 'founder', t: 'Founder' };
+  if (r.plan !== 'trial') return { k: 'paid', t: PLAN_NAMES[r.plan] || r.plan };
+  const left = Math.ceil((new Date(r.trial_ends_at) - Date.now()) / 864e5);
+  return left <= 0 ? { k: 'expired', t: 'Trial ended' } : { k: left <= 3 ? 'soon' : 'trial', t: `${left} day${left === 1 ? '' : 's'} left` };
+}
+const dayOf = iso => (iso ? niceDate(String(iso).slice(0, 10)) : '');
+
+views.admin = (main) => {
+  if (!isAdmin()) { go('today'); return; }
+  renderAccountBar();
+  if (adminRows === null) { main.innerHTML = `<div class="pad"><span class="kicker">Admin portal</span><h1>Porchside accounts</h1><p class="muted" style="margin-top:10px">Loading accounts…</p></div>`; loadAdmin(); return; }
+  const st = adminRows.map(r => ({ r, s: acctStatus(r) }));
+  const n = k => st.filter(x => x.s.k === k).length;
+  const mrr = adminRows.reduce((t, r) => t + (PLAN_MRR[r.plan] || 0), 0);
+  const week = adminRows.filter(r => Date.now() - new Date(r.created_at) < 7 * 864e5).length;
+  const match = x => adminFilter === 'all' || x.s.k === adminFilter || (adminFilter === 'trial' && x.s.k === 'soon');
+  const shown = st.filter(match);
+  const titles = { all: 'All accounts', trial: 'On a free trial', expired: 'Trials ended', paid: 'Paying' };
+  main.innerHTML = `<div class="pad admin">
+  <div class="head"><div><span class="kicker">Admin portal</span><h1>Porchside accounts</h1><p class="muted" style="max-width:60ch;margin-top:6px">Everyone who has signed up, with their trial and plan. You can see how many contacts each agent has, never the contacts themselves.</p></div>
+  <div class="inline"><button class="btn" data-act="adm-refresh">Refresh</button><a class="btn pri" href="#/today">Back to Porchside</a></div></div>
+  ${adminErr ? `<div class="callout bad" style="margin-bottom:12px">${esc(adminErr)}</div>` : ''}
+  <div class="tiles adm-tiles">
+    <button class="tile${adminFilter === 'all' ? ' sel' : ''}" data-act="adm-filter" data-f="all"><b>${adminRows.length}</b><span>accounts, ${week} new this week</span></button>
+    <button class="tile${adminFilter === 'trial' ? ' sel' : ''}" data-act="adm-filter" data-f="trial"><b>${n('trial') + n('soon')}</b><span>on a free trial, ${n('soon')} ending within 3 days</span></button>
+    <button class="tile${adminFilter === 'expired' ? ' sel' : ''}" data-act="adm-filter" data-f="expired"><b>${n('expired')}</b><span>trials ended, not paying yet</span></button>
+    <button class="tile${adminFilter === 'paid' ? ' sel' : ''}" data-act="adm-filter" data-f="paid"><b>$${Math.round(mrr).toLocaleString()}</b><span>a month from ${n('paid')} paying</span></button>
+  </div>
+  <h2>${titles[adminFilter]} <span class="muted small">${shown.length}</span>${adminFilter !== 'all' ? ` <button class="linkb small" data-act="adm-filter" data-f="all">Show all</button>` : ''}</h2>
+  <div class="tablewrap"><table class="tbl adm-tbl"><thead><tr><th>Agent</th><th>Signed up</th><th>Email</th><th>Status</th><th>Picked</th><th class="n">Contacts</th><th>Last active</th><th>Plan</th><th></th></tr></thead><tbody>
+  ${shown.map(({ r, s }) => `<tr>
+    <td><b>${esc(r.name || '—')}</b>${r.is_admin ? ' <span class="ast a-founder">Admin</span>' : ''}<a class="small muted" style="display:block" href="mailto:${esc(r.email || '')}">${esc(r.email || '')}</a></td>
+    <td>${dayOf(r.created_at)}</td>
+    <td>${r.email_verified ? '<span class="ast a-paid">Confirmed</span>' : '<span class="ast a-soon">Not confirmed</span>'}</td>
+    <td><span class="ast a-${s.k}">${esc(s.t)}</span></td>
+    <td>${r.plan_interest ? esc(PLAN_NAMES[r.plan_interest] || r.plan_interest) : '<span class="muted">—</span>'}</td>
+    <td class="n">${Number(r.contacts || 0).toLocaleString()}</td>
+    <td>${r.last_saved ? dayOf(r.last_saved) : '<span class="muted">Never</span>'}</td>
+    <td><select class="sm" data-adm-plan="${esc(r.id)}" aria-label="Plan for ${esc(r.email || '')}"${r.is_admin ? ' disabled title="Your own admin account stays on Founder"' : ''}>${Object.entries(PLAN_NAMES).map(([k, v]) => `<option value="${k}"${k === r.plan ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+    <td><div class="adm-act">${r.plan === 'trial' ? `<button class="btn sm" data-act="adm-extend" data-id="${esc(r.id)}" data-email="${esc(r.email || '')}">Add 7 days</button>` : ''}</div></td></tr>`).join('') || `<tr><td colspan="9" class="empty">No accounts here.</td></tr>`}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:12px">When someone picks a plan at the end of their trial, you get an email. Set their plan here and they're back in right away. The monthly total counts quarterly as $63 and yearly as about $40 a month.</p></div>`;
+};
+
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-act^="adm-"]'); if (!a || !isAdmin()) return;
+  if (a.dataset.act === 'adm-refresh') { adminRows = null; rerender(); }
+  if (a.dataset.act === 'adm-filter') { adminFilter = a.dataset.f; rerender(); }
+  if (a.dataset.act === 'adm-extend') {
+    a.disabled = true;
+    const { error } = await sb.rpc('admin_extend_trial', { target: a.dataset.id, days: 7 });
+    if (error) { toast(error.message); a.disabled = false; return; }
+    toast(`Added 7 days to ${a.dataset.email}'s trial`); loadAdmin();
+  }
+});
+document.addEventListener('change', e => {
+  const sel = e.target.closest('[data-adm-plan]'); if (!sel || !isAdmin()) return;
+  const r = (adminRows || []).find(x => x.id === sel.dataset.admPlan); if (!r) return;
+  const prev = r.plan, next = sel.value; sel.value = prev;
+  confirmBox(`Change ${esc(r.email)} from ${esc(PLAN_NAMES[prev] || prev)} to ${esc(PLAN_NAMES[next])}?`, 'Change plan', async () => {
+    const { error } = await sb.rpc('admin_set_plan', { target: r.id, new_plan: next });
+    if (error) { toast(error.message); return; }
+    toast(`${r.email} is now on ${PLAN_NAMES[next]}`); loadAdmin();
+  });
+});
+
 /* ---------- init: runs last, after every module has loaded ---------- */
-window.addEventListener('hashchange', () => { if (document.body.classList.contains('authmode')) return; closeDrawer(); detailOpen = null; render(); });
+window.addEventListener('hashchange', () => { if (document.body.classList.contains('authmode')) return; closeDrawer(); detailOpen = null; render(); if (me) renderAccountBar(); });
 boot();
 window.porchside = { get state() { return S; }, save: () => save() }; /* for tests and support */
 
