@@ -185,9 +185,11 @@ async function fetchLoftyContacts(progress) {
      emailed, texted or called in the past year (known from the history sync), looked up one by one. */
   if (!S.loftyLeadMap || !Object.keys(S.loftyLeadMap).length) { if (progress) progress('Reading your Lofty history to find everyone you\'ve been in touch with…'); await syncLoftyHistory(true); }
   const have = new Set(all.map(l => l.id));
-  const more = [...new Set([...Object.keys(S.loftyLeadMap || {}), ...S.contacts.map(c => String(c.loftyId || '')).filter(Boolean)])].filter(id => !have.has(id));
+  S.loftyGone = S.loftyGone || {}; /* leads Lofty has deleted (in its trash): skipped from now on */
+  const more = [...new Set([...Object.keys(S.loftyLeadMap || {}), ...S.contacts.map(c => String(c.loftyId || '')).filter(Boolean)])].filter(id => !have.has(id) && !S.loftyGone[id]);
   for (let i = 0; i < more.length; i += 25) {
     const r = await relayFetch('/api/leads?ids=' + more.slice(i, i + 25).join(','));
+    (r.leads || []).filter(l => l.missing).forEach(l => { S.loftyGone[l.id] = 1; });
     (r.leads || []).filter(l => !l.missing).forEach(l => all.push({ id: String(l.id), first: l.first || (l.name || '').split(' ')[0] || '', last: l.last || (l.name || '').split(' ').slice(1).join(' '), emails: l.emails || [], phones: l.phones || [], source: '', stage: l.stage || '', tags: l.tags || [] }));
     if (progress) progress(`Reading Lofty contacts… ${all.length}`);
   }
