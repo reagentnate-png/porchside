@@ -256,6 +256,11 @@ body.authmode .app { visibility: hidden; }
 .callout.bad::before { background: var(--crit); }
 @media (max-width: 900px) { .adm-tiles { grid-template-columns: 1fr 1fr; } }
 
+/* Names on Today open the contact card */
+.namelink { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.namelink:hover, .namelink:focus-visible { color: var(--terra); text-decoration-color: currentColor; }
+.tag.warn { background: var(--honey-soft); color: #7A5410; }
+
 .check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
 .dangerl { color: var(--crit); }
 </style>
@@ -437,6 +442,8 @@ function logAct(type, id, kind, outcome, note) {
     if (outcome === 'dnc') t.status = 'dead';
   }
   if (type === 'contact' && t && outcome === 'dnc') t.dnc = true;
+  /* A real conversation is a sign of life */
+  if (type === 'contact' && t && t.paused && ['conv', 'appt', 'attended', 'seller', 'buyer', 'investor'].includes(outcome)) wakeContact(t, 'You talked with them');
   save(); return a;
 }
 
@@ -472,7 +479,7 @@ function lastTouches() {
   rhythmCache = { map, n: S.acts.length }; rhythmCacheRev = rhythmRev; return map;
 }
 const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-function rhythmFor(c) { return S.settings.rhythm[c.tier] || {}; }
+function rhythmFor(c) { return c.paused ? {} : (S.settings.rhythm[c.tier] || {}); } /* paused: no check-ins are due */
 function cadenceFor(c) { const r = rhythmFor(c); return Math.min(...Object.values(r), 365); }
 /* When a touch type has never happened, spread first touches across one interval so nobody starts buried */
 function bucketDue(c, b) {
@@ -487,7 +494,7 @@ function nextDue(c) { const hb = healthBuckets(c); const l = dueList(c).filter(x
 function dueDate(c) { const n = nextDue(c); return n ? n.due : today(); }
 function overdueDays(c) { return daysBetween(dueDate(c), today()); }
 function sphereHealth() {
-  const list = activeSOI(); if (!list.length) return { pct: 0, ok: 0, n: 0 };
+  const list = activeSOI().filter(c => !c.paused); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
 /* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
@@ -527,7 +534,7 @@ function loftyTags(c) {
   (c.paths || (c.path ? [c.path] : [])).forEach(p => t.push('Path-' + PATHS[p]));
   (c.stages || (c.stage ? [c.stage] : [])).forEach(s => s && t.push(s));
   if (c.timeline) t.push('Timeline-' + c.timeline);
-  if (c.dnc) t.push('Nurture-Paused');
+  if (c.dnc || c.paused) t.push('Nurture-Paused');
   return [...new Set(t)];
 }
 /* Next home anniversary / tail-end helpers */
@@ -578,7 +585,7 @@ function dueSteps() {
   const out = [];
   for (const en of S.enroll) {
     if (en.status !== 'active') continue;
-    const p = byId('plans', en.planId); if (!p) continue; const t = target(en.type, en.tid); if (!t) continue;
+    const p = byId('plans', en.planId); if (!p) continue; const t = target(en.type, en.tid); if (!t || t.paused) continue;
     const i = en.next || 0; const st = p.steps[i]; if (!st) { en.status = 'done'; continue; }
     const due = addDays(en.start, st.day);
     if (due <= today()) out.push({ en, plan: p, step: st, due, late: daysBetween(due, today()) });
@@ -826,8 +833,9 @@ function openContact(id) {
   const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const rh = rhythmFor(c);
   drawer(`<div class="eyebrow">In your sphere</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
-  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
+  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}${c.paused ? '<span class="tag warn">Paused</span>' : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
+  ${c.paused ? `<div class="callout warn" style="margin-bottom:12px"><b>Check-ins paused</b> since ${niceDate(c.paused.since)}${c.paused.reason ? ': ' + esc(c.paused.reason) : ''}<div class="small muted">No calls, videos, pop-bys or plan steps come due for them. They come back automatically when they save a home, search or ask for something in Lofty, book an appointment, change stage, or you log a conversation.</div><div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="resume-contact" data-id="${c.id}">Resume check-ins</button></div></div>` : ''}
   ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : 'In Lofty since ' + niceDate(c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
   <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} from you${tY.lofty ? ' + about ' + tY.lofty + ' automated in Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
@@ -841,7 +849,7 @@ function openContact(id) {
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
   <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
-  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button>${c.paused ? '' : `<button class="btn sm" data-act="pause-contact" data-id="${c.id}">Pause check-ins</button>`}<button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
   <h3>History</h3>${timeline('contact', c.id)}`);
 }
 function handRaiseForm(id) {
@@ -919,8 +927,8 @@ function todayItems() {
   const freshExp = S.expireds.filter(e => e.status === 'new' && !inPlan.has(e.id)).sort((a, b) => expScore(b) - expScore(a));
   const block = {}; for (const b of Object.keys(BUCKETS)) block[b] = dueBucket(b);
   const handoffs = S.contacts.filter(c => c.handoff === 'pending');
-  const bdays = S.contacts.filter(c => { const n = nextBirthday(c.birthday); return n && daysBetween(t, n) <= 7 && !c.dnc; }).sort((a, b) => nextBirthday(a.birthday).localeCompare(nextBirthday(b.birthday)));
-  const annivs = S.contacts.filter(c => { const n = nextAnniversary(c.purchaseDate); return n && daysBetween(t, n) <= 7 && !c.dnc; });
+  const bdays = S.contacts.filter(c => { const n = nextBirthday(c.birthday); return n && daysBetween(t, n) <= 7 && !c.dnc && !c.paused; }).sort((a, b) => nextBirthday(a.birthday).localeCompare(nextBirthday(b.birthday)));
+  const annivs = S.contacts.filter(c => { const n = nextAnniversary(c.purchaseDate); return n && daysBetween(t, n) <= 7 && !c.dnc && !c.paused; });
   const tails = S.contacts.filter(c => c.tailEnd && daysBetween(t, c.tailEnd) <= 7 && c.tier !== '1st');
   const stalled = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost' && daysBetween(d.updated || d.created, t) >= 10);
   const blockCount = Object.entries(block).reduce((a, [b, l]) => a + Math.min(l.length, BLOCK_LIMIT[b]), 0);
@@ -945,7 +953,7 @@ views.today = (main) => {
   const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt' || a.outcome === 'attended').length;
   const g = dailyTargets(); const h = sphereHealth();
   const B = T.block;
-  const row = (c, sub, extra, sev) => `<li class="row${sev ? ' ' + sev : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' <span class="tag acc" title="Opened or clicked a Lofty email this week">Engaged in Lofty</span>' : ''}</div><div class="row-s">${sub}</div></div><div class="row-act">${extra}</div></li>`;
+  const row = (c, sub, extra, sev) => `<li class="row${sev ? ' ' + sev : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${c.id}" title="Open ${esc(fullName(c))}'s card">${esc(fullName(c))}</button>${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' <span class="tag acc" title="Opened or clicked a Lofty email this week">Engaged in Lofty</span>' : ''}</div><div class="row-s">${sub}</div></div><div class="row-act">${extra}<button class="btn sm ghost" data-act="pause-contact" data-id="${c.id}" title="Stop check-ins until they show signs of life">Pause</button></div></li>`;
   const late = (c, b) => { const n = daysBetween(bucketDue(c, b), t); return n > 0 ? `<span class="${n > 14 ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : 'due today'; };
   const blockHtml = [
     ['call', 'Calls', B.call.slice(0, BLOCK_LIMIT.call).map(c => row(c, `${late(c, 'call')} · last call ${ago((lastTouches().get(c.id) || {}).call)}`, `${c.phone ? `<a class="btn sm pri" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a>` : ''}<button class="btn sm" data-act="call-script" data-id="${c.id}">Talking points</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`, c.tier === '1st' ? 'sev-2' : '')), B.call.length],
@@ -964,6 +972,7 @@ views.today = (main) => {
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
     <div class="tile"><b>${T.bdays.length + T.annivs.length}</b><span>birthdays and home anniversaries this week</span></div>
   </div>
+  ${wakesSection()}
   ${loftyTodaySection()}
   ${T.handoffs.length ? `<h2 id="handoffs">Hand these to Lofty</h2><ul class="rows">${T.handoffs.map(c => `<li class="row sev-3"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</div><div class="row-s">${esc(NEXT_MOVE[c.timeline] || '')}. Apply in Lofty: ${loftyTags(c).filter(x => /^(Path-|Seller-|Buyer-|Investor-|Timeline-)/.test(x)).map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</div></div><div class="row-act"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy tags</button><button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button></div></li>`).join('')}</ul>` : ''}
   <div class="split" style="margin-top:4px"><div>
@@ -1031,7 +1040,7 @@ views.soi = (main) => {
    ${upcoming.length || past.length ? `<ul class="evlist">${[...upcoming, ...past].map(e => { const d = parseD(e.date); return `<li><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${e.date < today() ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes of ${(e.invited || []).length} invited`}</div></div><button class="btn sm" data-act="open-event" data-id="${e.id}">${e.date < today() ? 'Attendance' : 'Guest list'}</button></li>`; }).join('')}</ul>` : '<p class="empty">No events yet.</p>'}</section></div>
   </div>
   <h2>Everyone in your sphere</h2>
-  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['partner', 'Partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
+  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['paused', `Paused (${S.contacts.filter(c => c.paused).length})`], ['partner', 'Partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
   <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Past due only</button>
   <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
   <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
@@ -1044,7 +1053,7 @@ views.soi = (main) => {
 };
 function soiFiltered() {
   const q = soiUI.q.toLowerCase().trim(); const t30 = addDays(today(), -30);
-  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, quiet: c => TIERS.includes(c.tier) && (!c.lastTouch || c.lastTouch < t30) };
+  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, paused: c => !!c.paused, quiet: c => TIERS.includes(c.tier) && !c.paused && (!c.lastTouch || c.lastTouch < t30) };
   let list = S.contacts.filter(c => {
     if (F[soiUI.tier]) { if (!F[soiUI.tier](c)) return false; } else if (c.tier !== soiUI.tier) return false;
     if (soiUI.due && !(TIERS.includes(c.tier) && overdueDays(c) > 0)) return false;
@@ -1059,7 +1068,7 @@ function drawSoiTable() {
   const list = soiFiltered(); const shown = list.slice(0, soiUI.limit); const goal = S.settings.touchGoal;
   $('#soitable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="soiall" aria-label="Select all shown"></th><th>Tier</th><th>Name</th><th>Phone</th><th>Next touch</th><th class="n">Touches / yr</th><th>Birthday</th><th>In Lofty</th></tr></thead><tbody>${shown.map(c => {
     const nd = TIERS.includes(c.tier) ? nextDue(c) : null; const n = nd ? daysBetween(nd.due, today()) : null; const ty = touchesThisYear(c);
-    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${c.pastClient ? ' <span class="tag good">Past client</span>' : ''}${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${nd ? `${BUCKETS[nd.b].label.replace('Personal video or note', 'Video or note')}: ${n > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : n === 0 ? 'today' : niceDate(nd.due)}` : '<span class="muted">—</span>'}</td><td class="n">${TIERS.includes(c.tier) ? `<span class="${ty.total >= goal ? 'good-t' : ''}">${ty.total}</span>` : ''}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td class="small">${c.handoff ? `<span class="tag${c.handoff === 'pending' ? ' acc' : ''}">${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}${c.handoff === 'pending' ? ': to send' : ''}</span>` : c.lofty === false ? '<span class="muted">Off</span>' : 'Insider Year'}</td></tr>`;
+    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${c.pastClient ? ' <span class="tag good">Past client</span>' : ''}${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${c.paused ? '<span class="tag warn">Paused</span>' : nd ? `${BUCKETS[nd.b].label.replace('Personal video or note', 'Video or note')}: ${n > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : n === 0 ? 'today' : niceDate(nd.due)}` : '<span class="muted">—</span>'}</td><td class="n">${TIERS.includes(c.tier) ? `<span class="${ty.total >= goal ? 'good-t' : ''}">${ty.total}</span>` : ''}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td class="small">${c.handoff ? `<span class="tag${c.handoff === 'pending' ? ' acc' : ''}">${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}${c.handoff === 'pending' ? ': to send' : ''}</span>` : c.lofty === false ? '<span class="muted">Off</span>' : 'Insider Year'}</td></tr>`;
   }).join('')}</tbody></table></div>${list.length > shown.length ? `<p style="margin-top:8px"><button class="btn sm" data-act="soi-more">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>` : `<p class="small muted" style="margin-top:6px">${list.length} contacts</p>`}` : '<div class="rows"><p class="empty">No one matches.</p></div>';
   const all = $('#soiall'); if (all) all.onchange = () => { shown.forEach(c => all.checked ? soiUI.sel.add(c.id) : soiUI.sel.delete(c.id)); drawSoiTable(); };
   $$('.soisel').forEach(x => x.onchange = () => { x.checked ? soiUI.sel.add(x.value) : soiUI.sel.delete(x.value); drawSoiBulk(); });
@@ -1720,6 +1729,8 @@ function applyEvents(events) {
       if (!NOT_TOUCH.has(x.kind) && (!c.lastTouch || c.lastTouch < x.at)) c.lastTouch = x.at;
       if (['lsave', 'lsearch', 'lview', 'lrequest'].includes(x.kind)) c.engaged = today();
       if (x.stage) c.loftyStage = x.stage;
+      /* Lofty activity, an appointment or a stage change is a sign of life for a paused contact */
+      if (c.paused && ['lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].includes(x.kind)) wakeContact(c, (ACT_KINDS[x.kind] || 'Lofty activity') + (x.note ? ': ' + x.note : ''));
       if (LOFTY_SIGNAL.has(x.kind)) S.loftyFeed.unshift({ id: uid(), cid: c.id, leadId: ev.leadId, name: fullName(c), kind: x.kind, note: x.note, at: x.at, matched: true });
     }
   }
@@ -2145,6 +2156,65 @@ document.addEventListener('change', e => {
     toast(`${r.email} is now on ${PLAN_NAMES[next]}`); loadAdmin();
   });
 });
+
+/* ============================================================
+   Pausing check-ins. A paused contact stays in the sphere but nothing is
+   due for them (calls, videos, social, pop-bys, coffee, plan steps,
+   birthday and anniversary reminders) until there's a sign of life:
+   Lofty activity, an appointment or stage change, or a logged conversation.
+   ============================================================ */
+const PAUSE_REASONS = ['Accounts inactive', 'Not responding', 'Moved away', 'Asked for space', 'Not a fit right now'];
+
+function pauseContact(c, reason) {
+  c.paused = { since: today(), reason: reason || '' };
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: c.id, kind: 'paused', outcome: '', note: reason ? 'Check-ins paused: ' + reason : 'Check-ins paused' });
+  bumpRhythm(); save();
+}
+/* Bring someone back; `why` says what woke them. Shown on Today so you can reach out while it's fresh. */
+function wakeContact(c, why, quiet) {
+  if (!c || !c.paused) return false;
+  const was = c.paused; delete c.paused;
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: c.id, kind: 'resumed', outcome: '', note: 'Check-ins resumed' + (why ? ': ' + why : '') });
+  if (!quiet) {
+    S.wakes = S.wakes || [];
+    S.wakes.unshift({ id: uid(), cid: c.id, at: today(), why: why || '', pausedSince: was.since, reason: was.reason || '' });
+    S.wakes = S.wakes.slice(0, 60);
+  }
+  bumpRhythm(); return true;
+}
+Object.assign(ACT_KINDS, { paused: 'Check-ins paused', resumed: 'Check-ins resumed' });
+NOT_TOUCH.add('paused'); NOT_TOUCH.add('resumed');
+
+function pauseForm(id) {
+  const c = byId('contacts', id); if (!c) return;
+  const b = modal(`<h2>Pause check-ins for ${esc(fullName(c))}?</h2>
+  <p class="muted">They stay in your sphere, but nothing comes due for them until they show signs of life. Saving a home, searching or asking for something in Lofty, an appointment or stage change, or a conversation you log brings them back automatically.</p>
+  <div class="chips" style="margin:10px 0">${PAUSE_REASONS.map((r, i) => `<label class="chip-check"><input type="radio" name="pr" value="${esc(r)}"${i === 0 ? ' checked' : ''}><span>${esc(r)}</span></label>`).join('')}</div>
+  <label class="f"><span>Or describe it (optional)</span><input id="pr-other" placeholder="e.g. Instagram and Facebook inactive since 2023"></label>
+  <div class="mf"><button class="btn" data-x>Cancel</button><button class="btn pri" data-y>Pause check-ins</button></div>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  b.querySelector('[data-y]').onclick = () => {
+    const other = b.querySelector('#pr-other').value.trim(); const pick = (b.querySelector('input[name=pr]:checked') || {}).value;
+    pauseContact(c, other || pick); closeModal();
+    toast(`${fullName(c)} paused. You'll hear when there's a sign of life.`);
+    rerender(); if (typeof reopenDetail === 'function') reopenDetail();
+  };
+}
+
+/* Today: people who came back */
+function wakesSection() {
+  const w = (S.wakes || []).filter(x => !x.done).map(x => ({ x, c: byId('contacts', x.cid) })).filter(o => o.c);
+  if (!w.length) return '';
+  return `<h2 id="wakes">Back from pause</h2><ul class="rows">${w.slice(0, 10).map(({ x, c }) => `<li class="row sev-2"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button></div><div class="row-s">${esc(x.why || 'Signs of life')} · paused since ${niceDate(x.pausedSince)}${x.reason ? ' (' + esc(x.reason) + ')' : ''}. Reach out while it's fresh.</div></div><div class="row-act"><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button><button class="btn sm ghost" data-act="wake-done" data-id="${x.id}">Got it</button></div></li>`).join('')}</ul>`;
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act="pause-contact"],[data-act="resume-contact"],[data-act="wake-done"]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  if (a.dataset.act === 'pause-contact') pauseForm(a.dataset.id);
+  if (a.dataset.act === 'resume-contact') { const c = byId('contacts', a.dataset.id); if (wakeContact(c, 'Resumed by you', true)) { save(); toast(`${fullName(c)} is back on your rhythm`); rerender(); if (typeof reopenDetail === 'function') reopenDetail(); } }
+  if (a.dataset.act === 'wake-done') { const x = (S.wakes || []).find(y => y.id === a.dataset.id); if (x) x.done = true; save(); rerender(); }
+}, true);
 
 /* ---------- init: runs last, after every module has loaded ---------- */
 window.addEventListener('hashchange', () => { if (document.body.classList.contains('authmode')) return; closeDrawer(); detailOpen = null; render(); if (me) renderAccountBar(); });
