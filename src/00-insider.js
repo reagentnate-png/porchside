@@ -1,6 +1,6 @@
 /* ============================================================
    "SOI Insider Year": the monthly content Lofty sends your sphere.
-   From Nate's SOI Insider Smart Plans. Lofty sends the emails, letter
+   From the SOI Insider Smart Plans playbook. Lofty sends the emails, letter
    and text; Porchside shows them so your calls line up with them.
    Week 1 owners & sellers · week 2 buyers · week 3 investors · week 4 community.
    ============================================================ */

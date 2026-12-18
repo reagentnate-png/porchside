@@ -164,6 +164,16 @@ function showPaywall() {
   a.querySelector('#pw-out').onclick = signOut;
 }
 
+/* ---------- a new account's empty workspace ---------- */
+function blankWorkspace() {
+  const tpl = sampleData();
+  const settings = DEFAULT_SETTINGS();
+  settings.home = { label: 'Set your office in Settings', lat: 39.8283, lng: -98.5795 }; /* centre of the US until the agent sets their own */
+  settings.rhythmStart = today();
+  return { v: tpl.v, sample: false, settings, contacts: [], expireds: [], deals: [], acts: [], enroll: [], events: [],
+    plans: (tpl.plans || []).map(p => ({ ...p, id: uid() })) };
+}
+
 /* ---------- after sign-in: load the account's workspace ---------- */
 async function afterSignIn(user) {
   me = user;
@@ -171,24 +181,17 @@ async function afterSignIn(user) {
   try {
     await loadProfile();
     const row = await pullCloud();
-    const local = (() => { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } })();
-    const localOwner = localStorage.getItem(KEY + '-owner');
     if (row && row.data && row.data.v) {
       S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
       for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
-      _localSave(); localStorage.setItem(KEY + '-owner', me.id);
-    } else if (local && local.v && !local.sample && (!localOwner || localOwner === me.id) && (local.contacts || []).length) {
-      /* First sign-in on the browser that already holds this agent's data: move it into the account */
-      S = local; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {}); localStorage.setItem(KEY + '-owner', me.id);
-      cloudDirty = true; await pushCloud();
-      setTimeout(() => toast(`Moved ${S.contacts.length.toLocaleString()} contacts from this browser into your account`), 600);
     } else {
-      /* A brand-new account starts clean, with plans but no sample people */
-      if (localOwner && localOwner !== me.id) { try { localStorage.removeItem(KEY); } catch (e) {} }
-      S = sampleData(); wipeSample(); S.sample = false;
+      /* A brand-new account always starts empty. Nothing is carried over from this browser or from any
+         other account: only the built-in touch-plan templates and default settings. */
+      S = blankWorkspace();
       const name = meName(); if (name) S.settings.agent = name;
-      S.settings.rhythmStart = today(); _localSave(); localStorage.setItem(KEY + '-owner', me.id); cloudDirty = true; await pushCloud();
+      cloudDirty = true; await pushCloud();
     }
+    _localSave(); localStorage.setItem(KEY + '-owner', me.id);
   } catch (e) { authShell(`<h1>We couldn't open your account</h1><p class="muted">${esc(e.message || String(e))}</p><p class="auth-alt"><a href="#signin" onclick="location.reload()">Try again</a></p>`); return; }
   const t = trialInfo();
   if (t && !t.paid && t.expired) { showPaywall(); return; }
@@ -198,8 +201,10 @@ async function afterSignIn(user) {
 
 async function signOut() {
   if (cloudDirty) await pushCloud();
+  const uid0 = me && me.id;
   await sb.auth.signOut(); me = null; profile = null;
-  try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-owner'); } catch (e) {}
+  /* Leave nothing of this account in the browser: its data copy and its Lofty relay link */
+  try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-owner'); if (uid0) localStorage.removeItem('porchside-relay:' + uid0); localStorage.removeItem('porchside-relay'); } catch (e) {}
   location.href = SITE_URL;
 }
 

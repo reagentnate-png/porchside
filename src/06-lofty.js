@@ -4,11 +4,22 @@
    pipeline moves) from your private relay and files it on the right person.
    The relay address and password live only in this browser.
    ============================================================ */
-const RELAY_KEY = 'porchside-relay';
-const RELAY_DEFAULT = 'https://porchside-relay.vercel.app';
-function relayCfg() { try { return JSON.parse(localStorage.getItem(RELAY_KEY)) || {}; } catch (e) { return {}; } }
-function setRelayCfg(c) { try { localStorage.setItem(RELAY_KEY, JSON.stringify(c)); } catch (e) {} }
-const relayOn = () => { const c = relayCfg(); return !!(c.url && c.pw); };
+/* The relay link belongs to one Porchside account: it's stored under that account's id and removed at sign-out,
+   so another account on the same browser never sees or uses it. */
+const relayKey = () => (typeof me !== 'undefined' && me ? 'porchside-relay:' + me.id : 'porchside-relay');
+const RELAY_DEFAULT = '';
+function relayCfg() {
+  try {
+    /* One-time move of a link saved before accounts existed: only into the account that owns this browser's data */
+    if (typeof me !== 'undefined' && me && !localStorage.getItem(relayKey()) && localStorage.getItem('porchside-relay') && localStorage.getItem(KEY + '-owner') === me.id) {
+      localStorage.setItem(relayKey(), localStorage.getItem('porchside-relay')); localStorage.removeItem('porchside-relay');
+    }
+    return JSON.parse(localStorage.getItem(relayKey())) || {};
+  } catch (e) { return {}; }
+}
+function setRelayCfg(c) { try { localStorage.setItem(relayKey(), JSON.stringify(c)); } catch (e) {} }
+/* With accounts on, Lofty activity is only collected for a signed-in account, never into a signed-out browser */
+const relayOn = () => { if (typeof cloudOn === 'function' && cloudOn() && !(typeof me !== 'undefined' && me)) return false; const c = relayCfg(); return !!(c.url && c.pw); };
 
 Object.assign(ACT_KINDS, { lsave: 'Saved a home in Lofty', lsearch: 'Searched homes in Lofty', lview: 'Looked at homes in Lofty', lrequest: 'Asked for something in Lofty', lappt: 'Lofty appointment', lstage: 'Lofty stage change' });
 ['lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].forEach(k => NOT_TOUCH.add(k));
@@ -115,7 +126,7 @@ function loftyRelayCard() {
   <p class="small muted">When your Lofty leads save a home, search, ask for a home value or a showing, or when you log a call, text or email in Lofty, it shows up here on the right person. Your private relay holds each item until Porchside collects it, then deletes it.</p>
   ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span></div>
   <div class="inline"><button class="btn pri" data-act="lr-pull">Check Lofty now</button><button class="btn" data-act="lr-status">Relay status</button><button class="btn" data-act="lr-connect">Reconnect webhooks</button><button class="btn ghost" data-act="lr-forget">Disconnect this browser</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`
-  : `<div class="grid2" style="margin-top:8px"><label class="f"><span>Relay address</span><input id="lr-url" value="${esc(c.url || RELAY_DEFAULT)}"></label><label class="f"><span>Porchside password</span><input id="lr-pw" type="password" autocomplete="current-password" placeholder="The one you set in Vercel"></label></div>
+  : `<div class="grid2" style="margin-top:8px"><label class="f"><span>Relay address</span><input id="lr-url" value="${esc(c.url || RELAY_DEFAULT)}" placeholder="https://your-relay.vercel.app"></label><label class="f"><span>Porchside password</span><input id="lr-pw" type="password" autocomplete="current-password" placeholder="The one you set in Vercel"></label></div>
   <div class="inline" style="margin-top:8px"><button class="btn pri" data-act="lr-connect">Connect Lofty</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`}</div>`;
 }
 
@@ -145,7 +156,7 @@ document.addEventListener('click', async e => {
   const d = a.dataset, out = $('#lr-out');
   switch (d.act) {
     case 'lr-connect': {
-      const url = ($('#lr-url') ? $('#lr-url').value : relayCfg().url || RELAY_DEFAULT).trim(), pw = $('#lr-pw') ? $('#lr-pw').value : relayCfg().pw;
+      const url = ($('#lr-url') ? $('#lr-url').value : relayCfg().url || '').trim(), pw = $('#lr-pw') ? $('#lr-pw').value : relayCfg().pw;
       if (!/^https:\/\//.test(url)) { toast('The relay address starts with https://'); break; }
       if (!pw || pw.length < 8) { toast('Enter the Porchside password you set in Vercel'); break; }
       setRelayCfg({ ...relayCfg(), url, pw }); if (out) out.textContent = 'Connecting your Lofty webhooks…'; a.disabled = true;

@@ -280,7 +280,7 @@ function sampleData() {
   const ST = ['Maple Ridge Dr', 'Cherry Hill Rd', 'Ford Rd', 'Sheldon Rd', 'Haggerty Rd', 'Lilley Rd', 'Beck Rd', 'Warren Rd', 'Joy Rd', 'Ann Arbor Trl', 'Hines Dr', 'Main St', 'Penniman Ave', 'Six Mile Rd', 'Newburgh Rd', 'Farmington Rd', 'Wayne Rd', 'Palmer Rd', 'Cranbrook Ct', 'Willow Creek Ln', 'Briarwood Dr', 'Saddlebrook Ct'];
   const TOWNS = [['Canton', 42.3087, -83.4822, '48187'], ['Plymouth', 42.3714, -83.4702, '48170'], ['Westland', 42.3242, -83.4002, '48185'], ['Livonia', 42.3684, -83.3527, '48154'], ['Northville', 42.4311, -83.4833, '48167'], ['Belleville', 42.2048, -83.4852, '48111']];
   const t0 = today(); const contacts = [];
-  const sources = ['Nate SOI', 'Facebook', 'Facebook', 'Instagram', 'Past client', 'Referral'];
+  const sources = ['Sphere list', 'Facebook', 'Facebook', 'Instagram', 'Past client', 'Referral'];
   for (let i = 0; i < 140; i++) {
     const tier = i < 14 ? '1st' : i < 58 ? '2nd' : '3rd+';
     const town = pick(TOWNS); const first = pick(F), last = pick(L);
