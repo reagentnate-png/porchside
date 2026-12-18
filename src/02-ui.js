@@ -241,6 +241,7 @@ views.today = (main) => {
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
     <div class="tile"><b>${T.bdays.length + T.annivs.length}</b><span>birthdays and home anniversaries this week</span></div>
   </div>
+  ${loftyTodaySection()}
   ${T.handoffs.length ? `<h2 id="handoffs">Hand these to Lofty</h2><ul class="rows">${T.handoffs.map(c => `<li class="row sev-3"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</div><div class="row-s">${esc(NEXT_MOVE[c.timeline] || '')}. Apply in Lofty: ${loftyTags(c).filter(x => /^(Path-|Seller-|Buyer-|Investor-|Timeline-)/.test(x)).map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</div></div><div class="row-act"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy tags</button><button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button></div></li>`).join('')}</ul>` : ''}
   <div class="split" style="margin-top:4px"><div>
   <h2>Your 30-minute relationship block</h2>
