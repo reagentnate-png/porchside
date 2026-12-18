@@ -108,14 +108,13 @@ function openContact(id) {
   ${c.paused ? `<div class="callout warn" style="margin-bottom:12px"><b>Check-ins paused</b> since ${niceDate(c.paused.since)}${c.paused.reason ? ': ' + esc(c.paused.reason) : ''}<div class="small muted">No calls, videos, pop-bys or plan steps come due for them. They come back automatically when they save a home, search or ask for something in Lofty, book an appointment, change stage, or you log a conversation.</div><div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="resume-contact" data-id="${c.id}">Resume check-ins</button></div></div>` : ''}
   ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : 'In Lofty since ' + niceDate(c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
-  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} from you${tY.lofty ? ' + about ' + tY.lofty + ' automated in Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
-  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points this month</h3><div class="script">${callScript(c)}</div>` : ''}
+  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} logged here${tY.lofty ? ', ' + tY.lofty + ' reported by Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
+  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points</h3><div class="script">${callScript(c)}</div>` : ''}
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
   <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
   <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
   <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
-  <label class="f"><span>On Lofty's Insider Year plan</span><select data-field="lofty" data-id="${c.id}" data-list="contacts"><option value="1"${c.lofty !== false ? ' selected' : ''}>Yes</option><option value="0"${c.lofty === false ? ' selected' : ''}>No</option></select></label>
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
   <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
@@ -207,15 +206,20 @@ function todayItems() {
 function actionBtns(type, id, phone, kind = 'call') {
   return `${phone ? `<a class="btn sm${kind === 'call' ? ' pri' : ''}" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
 }
-function insiderCard(compact) {
-  const M = insiderNow(), wk = insiderWeek(), d = new Date();
-  return `<section class="card insider"><div class="inline" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">This month in Lofty: ${esc(M.theme)}</h3><a class="small linkb" href="#/plans/insider">All 12 months</a></div>
-  <p class="small muted" style="margin:4px 0 10px">Your Insider Year plan is sending these to your sphere. Bring the same question into your calls.</p>
-  <ol class="weeks">${M.w.map((s, i) => `<li class="${i === wk ? 'now' : i < wk ? 'past' : ''}"><span>${esc(d.toLocaleDateString(undefined, { month: 'short' }))} ${1 + INSIDER_DAYS[i]}</span><div><b>${esc(fromLofty(s).replace(/\{first\}/g, 'Sarah').replace(/\{city\}/g, 'Canton'))}</b><small>${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol>
-  ${compact ? '' : `<div class="cols2" style="margin-top:10px"><div><div class="small muted">Postcard, around the 3rd</div><div class="script small-script">${esc(M.letter)}</div></div><div><div class="small muted">Text, around the 9th</div><div class="script small-script">${esc(mergeText(M.text, 'contact', (activeSOI()[0] || {}).id))}</div></div></div>`}</section>`;
-}
+/* Talking points come from what you know about the person, never from a planned campaign */
 function callScript(c) {
-  const M = insiderNow(); return `<b>${esc(M.theme)}</b>\n` + M.call.map(x => '• ' + x).join('\n');
+  const t = today(), pts = [];
+  const nb = nextBirthday(c.birthday); if (nb && daysBetween(t, nb) <= 30) pts.push(`Their birthday is ${daysBetween(t, nb) === 0 ? 'today' : niceDate(nb)}.`);
+  const na = nextAnniversary(c.purchaseDate); if (na && daysBetween(t, na) <= 45) pts.push(`${(yearsOwned(c) || 0) + 1} years in their home on ${niceDate(na)}: offer a home value update.`);
+  else if (c.homeowner === true && (yearsOwned(c) || 0) >= 5) pts.push(`They've owned for ${yearsOwned(c)} years. Ask whether the house still fits how they live.`);
+  if (c.pastClient) pts.push('Past client: ask how the house is treating them, and whether anything needs fixing.');
+  if (c.homeowner === false) pts.push('They rent: ask how they feel about the lease and the rent this year.');
+  const last = S.acts.find(a => a.type === 'contact' && a.tid === c.id && a.note && !NOT_TOUCH.has(a.kind));
+  if (last) pts.push(`Last note (${niceDate(last.at)}): "${last.note.slice(0, 140)}"`);
+  if (c.notes) pts.push(`From your notes: ${String(c.notes).slice(0, 140)}`);
+  if (!pts.length) pts.push("Ask what's new with them and their family. Listen for moves, new jobs, babies, retirements.");
+  pts.push('Before you hang up: is there anyone you know thinking about buying or selling?');
+  return pts.map(x => '• ' + esc(x)).join('\n');
 }
 views.today = (main) => {
   const T = todayItems(); const t = today();
@@ -248,7 +252,7 @@ views.today = (main) => {
   <div class="split" style="margin-top:4px"><div>
   <h2>Your 30-minute relationship block</h2>
   ${blockHtml.length ? blockHtml.map(([b, title, items, n]) => `<h3>${title} <span class="muted small">${n > items.length ? items.length + ' of ' + n + ' due' : n + ' due'}</span></h3><ul class="rows">${items.join('')}</ul>${b === 'popby' && n ? '<p style="margin-top:6px"><button class="btn sm" data-act="route-popbys">Plan a pop-by route</button></p>' : ''}`).join('') : '<div class="rows"><p class="empty">Every relationship is on rhythm today. Nice work.</p></div>'}
-  </div><div>${insiderCard()}
+  </div><div>
   ${T.bdays.length || T.annivs.length || T.tails.length ? `<section class="card" style="margin-top:14px"><h3 style="margin-top:0">Dates this week</h3><ul class="datelist">${T.bdays.map(c => { const n = nextBirthday(c.birthday), d = daysBetween(t, n); return `<li><span class="kind k-bday">Birthday</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : niceDate(n)}</small></div>${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}</li>`; }).join('')}
   ${T.annivs.map(c => { const n = nextAnniversary(c.purchaseDate); return `<li><span class="kind k-soi">Home anniversary</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${niceDate(n)} · ${yearsOwned(c) + 1} years in the home. Send a home value update.</small></div></li>`; }).join('')}
   ${T.tails.map(c => `<li><span class="kind k-deal">Fee ends</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>Referral fee period ends ${niceDate(c.tailEnd)}. Their next deal is fully yours: move them to 1st tier.</small></div><button class="btn sm" data-act="make-first" data-id="${c.id}">Make 1st tier</button></li>`).join('')}</ul></section>` : ''}

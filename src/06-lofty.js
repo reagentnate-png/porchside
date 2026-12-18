@@ -21,8 +21,8 @@ function setRelayCfg(c) { try { localStorage.setItem(relayKey(), JSON.stringify(
 /* With accounts on, Lofty activity is only collected for a signed-in account, never into a signed-out browser */
 const relayOn = () => { if (typeof cloudOn === 'function' && cloudOn() && !(typeof me !== 'undefined' && me)) return false; const c = relayCfg(); return !!(c.url && c.pw); };
 
-Object.assign(ACT_KINDS, { lsave: 'Saved a home in Lofty', lsearch: 'Searched homes in Lofty', lview: 'Looked at homes in Lofty', lrequest: 'Asked for something in Lofty', lappt: 'Lofty appointment', lstage: 'Lofty stage change' });
-['lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].forEach(k => NOT_TOUCH.add(k));
+Object.assign(ACT_KINDS, { lopen: 'Opened a Lofty email', lsave: 'Saved a home in Lofty', lsearch: 'Searched homes in Lofty', lview: 'Looked at homes in Lofty', lrequest: 'Asked for something in Lofty', lappt: 'Lofty appointment', lstage: 'Lofty stage change' });
+['lopen', 'lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].forEach(k => NOT_TOUCH.add(k));
 const LOFTY_SIGNAL = new Set(['lrequest', 'lsave']);
 
 async function relayFetch(path, opts = {}) {
@@ -65,9 +65,7 @@ function eventToActs(ev) {
     const acts = ev.activities && ev.activities.length ? ev.activities : [{ type: 'Activity' }];
     for (const a of acts) out.push({ kind: siteKind(a.type), note: describe(a) || String(a.type || ''), link: a.link || '', at: a.created ? iso(new Date(a.created)) : at });
   } else if (['call', 'email', 'text'].includes(ev.kind)) {
-    const a = (ev.activities || [])[0] || {};
-    const outcome = ev.kind === 'call' ? (/answer|connect|talk/i.test(a.outcome || '') ? 'conv' : /voice|vm/i.test(a.outcome || '') ? 'vm' : /no/i.test(a.outcome || '') ? 'noans' : '') : 'sent';
-    out.push({ kind: ev.kind, outcome, note: ['Logged in Lofty', a.subject].filter(Boolean).join(': '), at });
+    histWanted = true; /* calls, texts and emails come in through Lofty's history, below */
   } else if (ev.kind === 'appointment') out.push({ kind: 'lappt', note: 'Appointment in Lofty', at });
   else if (ev.kind === 'pipeline') { const ch = ev.change || {}; out.push({ kind: 'lstage', note: [ch.oldstage, ch.newstage].filter(Boolean).join(' → ') || 'Stage changed', at, stage: ch.newstage }); }
   return out;
@@ -101,6 +99,78 @@ function applyEvents(events) {
   return { filed, waiting };
 }
 
+/* ---------- Lofty's real communication history ----------
+   Every call, text and email Lofty actually sent or received (automated and manual), pulled from your linked
+   Lofty account. Sent emails, texts and calls count as touches. Opens are engagement, not touches. Anything the
+   person sent you is a conversation. Each item is stored once, keyed by Lofty's own id. */
+let histWanted = false;
+const HIST_EVERY = 30 * 60 * 1000, YEAR = 365 * 864e5, WINDOW = 89 * 864e5;
+const loftyTime = s => { if (!s) return null; const d = new Date(String(s).replace(/GMT$/, 'Z').replace(' ', 'T')); return isNaN(d) ? null : d; };
+function histToAct(x) {
+  const ev = String(x.event || '').toLowerCase(), dir = String(x.direction || '').toLowerCase(), auto = /auto/i.test(x.type || '');
+  const inbound = dir === 'inbound', how = auto ? 'automated' : /logged/i.test(x.type || '') ? 'logged' : 'sent';
+  if (/bounce/.test(ev)) return null;
+  if (/open/.test(ev)) return { kind: 'lopen', outcome: '', note: 'Opened an email from Lofty' };
+  if (/email/.test(ev)) return inbound ? { kind: 'email', outcome: 'conv', note: 'Emailed you (Lofty)' } : { kind: 'email', outcome: 'sent', note: `Email from Lofty (${how})` };
+  if (/text|sms/.test(ev)) return inbound ? { kind: 'text', outcome: 'conv', note: 'Texted you (Lofty)' } : { kind: 'text', outcome: 'sent', note: `Text from Lofty (${how})` };
+  if (/call/.test(ev)) {
+    const o = String(x.outcome || '').toLowerCase();
+    const outcome = inbound || /talk|connect|answer(ed)?$/.test(o) && !/no answer/.test(o) ? 'conv' : /voice|vm/.test(o) ? 'vm' : /no answer|no-answer|busy|missed/.test(o) ? 'noans' : '';
+    return { kind: 'call', outcome, note: inbound ? 'Called you (Lofty)' : `Call in Lofty (${how})${x.outcome ? ': ' + x.outcome : ''}` };
+  }
+  return null;
+}
+async function matchLoftyLeads(ids) {
+  S.loftyLeadMap = S.loftyLeadMap || {};
+  const todo = ids.filter(id => !(id in S.loftyLeadMap) && !S.contacts.some(c => String(c.loftyId || '') === id));
+  for (let i = 0; i < todo.length; i += 25) {
+    const r = await relayFetch('/api/leads?ids=' + todo.slice(i, i + 25).join(','));
+    for (const L of r.leads || []) { const c = L.missing ? null : matchLead({ leadId: L.id, lead: L }); S.loftyLeadMap[L.id] = c ? c.id : ''; }
+  }
+}
+async function syncLoftyHistory(force) {
+  if (!relayOn()) return { added: 0 };
+  S.loftyHist = S.loftyHist || {};
+  const now = Date.now();
+  if (!force && !histWanted && S.loftyHist.checked && now - S.loftyHist.checked < HIST_EVERY) return { added: 0 };
+  histWanted = false;
+  /* First time: drop touches the old webhook path created, so this history is the single source */
+  if (!S.loftyHist.syncedTo) S.acts = S.acts.filter(a => !(a.src === 'lofty' && ['call', 'email', 'text'].includes(a.kind) && !a.lcid));
+  let from = S.loftyHist.syncedTo ? S.loftyHist.syncedTo - 2 * 864e5 : now - YEAR;
+  const seen = new Set(S.acts.filter(a => a.lcid).map(a => a.lcid));
+  const items = [];
+  while (from < now) {
+    const to = Math.min(from + WINDOW, now); let cursor = null, pages = 0;
+    do {
+      const r = await relayFetch(`/api/history?start=${from}&end=${to}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`);
+      (r.items || []).forEach(x => items.push(x)); cursor = r.hasMore ? r.nextCursor : null; pages++;
+    } while (cursor && pages < 50);
+    from = to + 1;
+  }
+  const leadIds = [...new Set(items.map(x => x.leadId).filter(Boolean))];
+  await matchLoftyLeads(leadIds);
+  const byLead = id => S.contacts.find(c => String(c.loftyId || '') === id) || (S.loftyLeadMap[id] ? byId('contacts', S.loftyLeadMap[id]) : null);
+  let added = 0; const touched = new Set();
+  for (const x of items) {
+    if (seen.has(x.id)) continue; seen.add(x.id);
+    const c = x.leadId && byLead(x.leadId); if (!c) continue;
+    if (!c.loftyId) c.loftyId = x.leadId;
+    const m = histToAct(x); if (!m) continue;
+    const d = loftyTime(x.time) || new Date(); const at = iso(d);
+    S.acts.push({ id: uid(), at, ts: +d, type: 'contact', tid: c.id, kind: m.kind, outcome: m.outcome, note: m.note, src: 'lofty', lcid: x.id });
+    added++; touched.add(c.id);
+    if (m.kind === 'lopen' && (!c.engaged || c.engaged < at)) c.engaged = at;
+    if (!NOT_TOUCH.has(m.kind) && (!c.lastTouch || c.lastTouch < at)) c.lastTouch = at;
+    /* Opening an email or writing back is a sign of life for a paused contact */
+    if (c.paused && (m.kind === 'lopen' || m.outcome === 'conv') && at >= c.paused.since) wakeContact(c, m.note);
+  }
+  S.loftyHist.syncedTo = now; S.loftyHist.checked = now;
+  S.loftyHist.last = { at: now, items: items.length, added, people: touched.size, leads: leadIds.length };
+  if (added) { S.acts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); bumpRhythm(); }
+  save();
+  return { added };
+}
+
 let relayBusy = false, relayLast = null, relayErr = '';
 async function pullLofty(manual) {
   if (!relayOn() || relayBusy) return; relayBusy = true;
@@ -113,6 +183,7 @@ async function pullLofty(manual) {
       await relayFetch('/api/events', { method: 'POST', body: JSON.stringify({ paths: evs.map(e => e._path) }) });
       more = r.more; rounds++;
     }
+    const h = await syncLoftyHistory(manual); total.filed += h.added;
     relayLast = new Date(); relayErr = '';
     const c = relayCfg(); c.last = relayLast.toISOString(); setRelayCfg(c);
     if (total.filed || total.waiting) { toast(`From Lofty: ${total.filed} filed${total.waiting ? `, ${total.waiting} need a match` : ''}`); rerender(); renderNav(); }
@@ -126,7 +197,7 @@ function loftyRelayCard() {
   const c = relayCfg();
   return `<div class="card" id="lofty-connect"><h3>Mirror Lofty activity</h3>
   <p class="small muted">When your Lofty leads save a home, search, ask for a home value or a showing, or when you log a call, text or email in Lofty, it shows up here on the right person. Your private relay holds each item until Porchside collects it, then deletes it.</p>
-  ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span></div>
+  ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span>${S.loftyHist && S.loftyHist.last ? `<div class="small muted" style="margin-top:4px">Lofty history: ${S.acts.filter(a => a.lcid).length.toLocaleString()} calls, texts, emails and opens on ${new Set(S.acts.filter(a => a.lcid).map(a => a.tid)).size.toLocaleString()} people in your sphere. Leads in Lofty who aren't in your sphere are left out.</div>` : ''}</div>
   <div class="inline"><button class="btn pri" data-act="lr-pull">Check Lofty now</button><button class="btn" data-act="lr-status">Relay status</button><button class="btn" data-act="lr-connect">Reconnect webhooks</button><button class="btn ghost" data-act="lr-forget">Disconnect this browser</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`
   : `<div class="grid2" style="margin-top:8px"><label class="f"><span>Relay address</span><input id="lr-url" value="${esc(c.url || RELAY_DEFAULT)}" placeholder="https://your-relay.vercel.app"></label><label class="f"><span>Porchside password</span><input id="lr-pw" type="password" autocomplete="current-password" placeholder="The one you set in Vercel"></label></div>
   <div class="inline" style="margin-top:8px"><button class="btn pri" data-act="lr-connect">Connect Lofty</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`}</div>`;

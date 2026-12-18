@@ -123,10 +123,8 @@ async function geocodeMissing() {
 /* ---------- Outreach plans ---------- */
 let planSel = null;
 views.plans = (main, arg) => {
-  if (arg === 'insider') return insiderLibrary(main);
   if (arg) { const p = byId('plans', arg); if (p) return planBuilder(main, p); }
   main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Touch plans</div><h1>A rhythm for every relationship</h1><p class="lede">Your tier rhythm (calls, notes, pop-bys, social, coffee) runs on its own from Goals. Plans here are extra sequences you start on someone: a welcome for a new contact, the 14-day expired blitz, or anything you build.</p></div><button class="btn pri" data-act="new-plan">New touch plan</button></div>
-  <a class="card insider-link" href="#/plans/insider"><div><b>SOI Insider Year</b><span>Runs in Lofty. This month: ${esc(insiderNow().theme)}. See all 12 months of emails, postcards, texts and call points.</span></div><span class="btn sm">Open</span></a>
   <div class="planlist">${S.plans.map(p => { const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length; return `<article class="plancard"><div class="inline"><b class="grow" style="flex:1">${esc(p.name)}</b><span class="tag${p.audience === 'expired' ? ' acc' : ''}">${p.audience === 'expired' ? 'Expireds' : p.audience === 'any' ? 'Anyone' : 'Sphere'}</span></div><span class="small muted">${p.steps.length} steps over ${p.steps.length ? Math.max(...p.steps.map(s => s.day)) : 0} days${p.repeat ? ' · repeats' : ''} · ${n} active</span><ol>${p.steps.slice(0, 5).map(s => `<li>Day ${s.day}: ${esc(s.title)}</li>`).join('')}${p.steps.length > 5 ? `<li>…and ${p.steps.length - 5} more</li>` : ''}</ol><div class="inline" style="margin-top:auto"><a class="btn sm" href="#/plans/${p.id}">Edit</a>${p.audience !== 'expired' ? `<button class="btn sm" data-act="plan-tier" data-id="${p.id}">Start for a tier…</button>` : `<button class="btn sm" data-act="plan-newexp" data-id="${p.id}">Start for all new expireds</button>`}</div></article>`; }).join('')}</div></div>`;
 };
 function planBuilder(main, p) {
@@ -197,7 +195,7 @@ views.goals = (main) => {
     ...Object.entries(BUCKETS).map(([b, v]) => [v.label, a => isC(a) && KIND_BUCKET[a.kind] === b && !(v.skip || []).includes(a.outcome), wkTarget(b), ''])
   ];
   const handedIn = w => { const end = addDays(today(), -w * 7), start = addDays(end, -6); return S.contacts.filter(c => c.handoff === 'done' && c.handoffDone >= start && c.handoffDone <= end).length; };
-  const tierRows = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const mine = list.length ? list.reduce((a, c) => a + touchesThisYear(c).mine, 0) / list.length : 0; return { t, n: list.length, mine: Math.round(mine), plan: Math.round(plannedManual(t)), lofty: s.loftyBaseline }; });
+  const tierRows = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const avg = k => list.length ? Math.round(list.reduce((a, c) => a + touchesThisYear(c)[k], 0) / list.length) : 0; return { t, n: list.length, mine: avg('mine'), plan: Math.round(plannedManual(t)), lofty: avg('lofty') }; });
   const num = (path, v, step, label) => `<label class="f"><span>${label}</span><input type="number" step="${step}" data-set="${path}" value="${v}"></label>`;
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Goals & accountability</div><h1>${fmtK(s.goal.gci)} this year</h1><p class="lede">Two legs carry the business: a sphere big enough to feed you, and listings won from expireds. Inspections cover the gaps between closings.</p></div></div>
@@ -207,10 +205,10 @@ views.goals = (main) => {
   ${SC.map(([label, fn, target, why]) => `<tr><td><b>${label}</b></td>${[3, 2, 1, 0].map(w => { const v = fn ? weekly(fn, w) : handedIn(w); return `<td class="n${target != null && w === 0 ? (v >= target ? ' good-t' : ' warn-t') : ''}">${v}</td>`; }).join('')}<td class="n muted">${target != null ? target : ''}</td><td class="wrap small muted">${why}</td></tr>`).join('')}
   </tbody></table></div>
   <h2>Touches a year, by tier</h2>
-  <div class="tablewrap"><table class="tbl"><thead><tr><th>Tier</th><th class="n">People</th><th class="n">Your plan</th><th class="n">You, last 12 months</th><th class="n">Lofty automated</th><th class="n">Total</th><th style="width:28%">Toward ${s.touchGoal}</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="tbl"><thead><tr><th>Tier</th><th class="n">People</th><th class="n">Your plan</th><th class="n">Logged here, last 12 months</th><th class="n">Reported by Lofty</th><th class="n">Total</th><th style="width:28%">Toward ${s.touchGoal}</th></tr></thead><tbody>
   ${tierRows.map(r => { const tot = r.mine + r.lofty; return `<tr><td><span class="tier ${tierCls(r.t)}">${r.t}</span></td><td class="n">${r.n}</td><td class="n">${r.plan}</td><td class="n">${r.mine}</td><td class="n">${r.lofty}</td><td class="n"><b>${tot}</b></td><td><div class="bar${tot >= s.touchGoal ? ' good' : ''}"><i style="width:${clamp(tot / s.touchGoal * 100, 0, 100)}%"></i></div></td></tr>`; }).join('')}
   </tbody></table></div>
-  <p class="small muted" style="margin-top:6px">Your playbook's targets: about 266 a year for A, 217 for B, 194 for C, and anyone in a Lofty sales path clears 250. Count your Lofty automated touches below if they change.</p>
+  <p class="small muted" style="margin-top:6px">Averages per person, from history only. "Your plan" is the rhythm you set below for touches you make yourself.</p>
   <h2>Where the money comes from</h2>
   <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
   <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
@@ -224,7 +222,7 @@ views.goals = (main) => {
   <h2>Assumptions</h2><p class="lede" style="margin-bottom:10px">Change any number and everything above updates.</p>
   <div class="card"><h3 style="margin-top:0">Relationship rhythm: days between touches</h3><p class="small muted" style="margin-bottom:8px">Leave a box empty to skip that touch for a tier. Defaults come from your Sphere 250+ playbook.</p>
   <div class="tablewrap" style="box-shadow:none"><table class="tbl"><thead><tr><th>Tier</th>${Object.values(BUCKETS).map(b => `<th>${b.label}</th>`).join('')}</tr></thead><tbody>${TIERS.map(t => `<tr><td><span class="tier ${tierCls(t)}">${t}</span></td>${Object.keys(BUCKETS).map(b => `<td><input type="number" min="1" style="width:84px" data-rh="${t}|${b}" value="${(s.rhythm[t] || {})[b] || ''}" aria-label="${t} ${BUCKETS[b].label} days"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="grid3" style="margin-top:10px">${num('loftyBaseline', s.loftyBaseline, 1, 'Lofty automated touches a year')}${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
+  <div class="grid3" style="margin-top:10px">${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
   <div class="cols3" style="margin-top:14px">
    <div class="card calc"><h3 style="margin-top:0">Goal & inspections</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}${num('goal.inspFee', s.goal.inspFee, 5, 'Average inspection fee ($)')}${num('goal.inspPerMonth', s.goal.inspPerMonth, 1, 'Inspections a month')}</div>
    <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
@@ -233,15 +231,3 @@ views.goals = (main) => {
   $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });
   $$('[data-rh]').forEach(inp => inp.onchange = () => { const [t, b] = inp.dataset.rh.split('|'); const r = S.settings.rhythm[t] = S.settings.rhythm[t] || {}; const v = Math.round(+inp.value); if (v > 0) r[b] = v; else delete r[b]; bumpRhythm(); save(); rerender(); });
 };
-/* ---------- the 12-month Insider library (what Lofty sends) ---------- */
-let insiderSel = new Date().getMonth();
-function insiderLibrary(main) {
-  const M = INSIDER[insiderSel];
-  main.innerHTML = `<div class="pad"><a class="small muted" href="#/plans">← All touch plans</a>
-  <div class="head" style="margin-top:6px"><div><div class="eyebrow">Runs in Lofty</div><h1>SOI Insider Year</h1><p class="lede">One plan a month, auto-applied to everyone tagged SOI: four emails (owners, buyers, investors, community), a postcard, a text, and a call task for Tier-A. Use it to know what your sphere just heard from you.</p></div></div>
-  <div class="chips" style="margin-bottom:16px">${INSIDER.map((x, i) => `<button class="chip${i === insiderSel ? ' on' : ''}" data-act="insider-month" data-i="${i}">${x.m}</button>`).join('')}</div>
-  <div class="split"><div><section class="card"><h2 style="margin-top:0">${esc(new Date(2000, insiderSel, 1).toLocaleDateString(undefined, { month: 'long' }))}: ${esc(M.theme)}</h2>
-  <ol class="weeks">${M.w.map((s, i) => `<li><span>Day ${INSIDER_DAYS[i] + 1}</span><div><b>${esc(s)}</b><small>Week ${i + 1} · ${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol></section>
-  <section class="card" style="margin-top:14px"><h3 style="margin-top:0">Call task talking points (Tier-A)</h3><div class="script">${esc(M.call.map(x => '• ' + x).join('\n'))}</div></section></div>
-  <div><section class="card"><h3 style="margin-top:0">Postcard front</h3><div class="script">${esc(M.letter)}</div><h3>Text</h3><div class="script">${esc(M.text)}</div><p class="small muted" style="margin-top:8px">Lofty variables like #lead_first_name# fill in when Lofty sends. The full email bodies live in your SOI Insider Smart Plans page.</p></section></div></div></div>`;
-}

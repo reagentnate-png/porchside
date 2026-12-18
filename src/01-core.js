@@ -48,7 +48,7 @@ const DEFAULT_SETTINGS = () => ({
   soi: { target: 201, yieldPct: 6.6, price: 300000, commPct: 2.5, cadence: { '1st': 30, '2nd': 60, '3rd+': 90 } },
   /* Manual relationship touches by tier, in days between touches (from the Sphere 250+ playbook) */
   rhythm: { '1st': { call: 30, video: 30, popby: 91, social: 7, f2f: 91 }, '2nd': { call: 91, video: 91, popby: 365, social: 14 }, '3rd+': { social: 30 } },
-  loftyBaseline: 182, touchGoal: 250, rhythmStart: '',
+  touchGoal: 250, rhythmStart: '',
   exp: { perMonth: 40, contactPct: 45, apptPct: 12, listPct: 50, soldPct: 75, price: 300000, commPct: 2.5 },
   goal: { gci: 200000, inspFee: 425, inspPerMonth: 6 },
   home: { label: 'Office', lat: 42.3087, lng: -83.4822 }
@@ -143,12 +143,12 @@ function sphereHealth() {
   const list = activeSOI().filter(c => !c.paused); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
-/* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
+/* Touches in the last 12 months, from history only: ones you logged here, and ones Lofty reported through your linked account */
 function touchesThisYear(c) {
   const from = addDays(today(), -365);
-  const mine = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind)).length;
-  const lofty = c.lofty === false || !TIERS.includes(c.tier) ? 0 : S.settings.loftyBaseline;
-  return { mine, lofty, total: mine + lofty };
+  const acts = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind));
+  const lofty = acts.filter(a => a.src === 'lofty').length;
+  return { mine: acts.length - lofty, lofty, total: acts.length };
 }
 /* Manual touches a year each tier is planned to get */
 function plannedManual(t) { return Object.values(S.settings.rhythm[t] || {}).reduce((a, d) => a + 365 / d, 0); }
