@@ -61,14 +61,16 @@ function confirmBox(msg, yesLabel, onYes) {
 
 /* ---------- quick log ---------- */
 const QUICK = [['call', 'conv', 'Called · talked'], ['call', 'noans', 'Called · no answer'], ['call', 'vm', 'Left voicemail'], ['text', 'sent', 'Texted'], ['email', 'sent', 'Emailed'], ['doorknock', 'conv', 'Door knock · talked'], ['doorknock', 'noans', 'Door knock · no one home'], ['popby', 'sent', 'Pop-by'], ['mailer', 'sent', 'Mailed'], ['social', 'sent', 'Social touch'], ['meeting', 'appt', 'Appointment set']];
+const QUICK_C = [['call', 'conv', 'Called · talked'], ['call', 'vm', 'Left voicemail'], ['call', 'noans', 'No answer'], ['text', 'sent', 'Texted'], ['video', 'sent', 'Sent a personal video'], ['handnote', 'sent', 'Mailed a handwritten note'], ['popby', 'sent', 'Pop-by'], ['social', 'sent', 'Engaged on social'], ['meeting', 'conv', 'Coffee or face-to-face'], ['referral', '', 'They sent me a referral'], ['review', '', 'They left a review']];
 function logButtons(type, id) {
-  const list = type === 'contact' ? QUICK.filter(q => !['doorknock'].includes(q[0])) : QUICK.filter(q => !['popby', 'social'].includes(q[0]));
+  const list = type === 'contact' ? QUICK_C : QUICK.filter(q => !['popby', 'social'].includes(q[0]));
   return `<div class="logbtns">${list.map(q => `<button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="${q[0]}" data-out="${q[1]}">${q[2]}</button>`).join('')}</div>
   <div class="inline" style="margin-top:8px"><input class="grow" id="lognote" placeholder="Add a note (optional), then pick what happened"><button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="note" data-out="">Save note</button></div>`;
 }
 function doQuickLog(el) {
   const { type, id, kind, out } = el.dataset; const note = ($('#lognote') || {}).value || '';
   if (kind === 'note' && !note.trim()) { toast('Type a note first'); return; }
+  if (kind === 'referral' || kind === 'review') { logAct(type, id, kind, '', note.trim()); toast(ACT_KINDS[kind] + ': logged. Thank them!'); reopenDetail(); rerender(); return; }
   logAct(type, id, kind, out, note.trim());
   toast((kind === 'note' ? 'Note saved' : 'Logged: ' + (ACT_KINDS[kind] || kind) + (out ? ' · ' + (OUTCOMES[out] || out) : '')));
   if (out === 'appt' && type === 'contact') { const c = target(type, id); offerDeal(c); }
@@ -96,20 +98,48 @@ let detailOpen = null;
 function reopenDetail() { if (detailOpen && $('#drawer')) (detailOpen.type === 'contact' ? openContact : openExpired)(detailOpen.id); }
 function openContact(id) {
   const c = byId('contacts', id); if (!c) return; detailOpen = { type: 'contact', id };
-  const nb = nextBirthday(c.birthday); const od = overdueDays(c);
+  const nb = nextBirthday(c.birthday); const od = overdueDays(c); const tY = touchesThisYear(c); const goal = S.settings.touchGoal;
+  const lt = lastTouches().get(c.id) || {};
   const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const rh = rhythmFor(c);
   drawer(`<div class="eyebrow">In your sphere</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
-  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${isPartner(c) ? '<span class="tag acc">Referral partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
+  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
-  <div class="callout${od > 0 ? ' warn' : ' good'}" style="margin-bottom:12px"><b>${c.tier ? (od > 0 ? `Touch is ${od} day${od === 1 ? '' : 's'} overdue` : `Next touch due ${niceDate(dueDate(c))}`) : 'Give them a tier to set a touch rhythm'}</b><div class="small muted">Last touch: ${ago(c.lastTouch)}${c.tier ? ` · ${c.tier} tier = every ${cadenceFor(c)} days` : ''}${nb ? ` · Birthday ${niceDate(nb)}` : ''}</div></div>
+  ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : 'In Lofty since ' + niceDate(c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
+  ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
+  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} from you${tY.lofty ? ' + about ' + tY.lofty + ' automated in Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
+  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points this month</h3><div class="script">${callScript(c)}</div>` : ''}
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
-  <h3>Outreach plan</h3>${planPicker('contact', c.id)}
+  <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
-  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags'], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : c[k])}"></label>`).join('')}
-  <label class="f wide check"><span>Homeowner?</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
+  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
+  <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
+  <label class="f"><span>On Lofty's Insider Year plan</span><select data-field="lofty" data-id="${c.id}" data-list="contacts"><option value="1"${c.lofty !== false ? ' selected' : ''}>Yes</option><option value="0"${c.lofty === false ? ' selected' : ''}>No</option></select></label>
+  <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
+  <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
-  <div class="inline"><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
   <h3>History</h3>${timeline('contact', c.id)}`);
+}
+function handRaiseForm(id) {
+  const c = byId('contacts', id); const cur = c.paths || (c.path ? [c.path] : []);
+  const b = modal(`<h2>${esc(fullName(c))} raised a hand</h2><p class="muted">What did they say? Porchside works out the Lofty path, stage and timeline tags from your routing table, and Lofty takes the sales follow-up from there.</p>
+  <form id="hrf"><h3>They're thinking about</h3><div class="inline">${Object.entries(PATHS).map(([k, v]) => `<label class="chip-check"><input type="checkbox" name="path" value="${k}"${cur.includes(k) ? ' checked' : ''}> ${v === 'Seller' ? 'Selling' : v === 'Buyer' ? 'Buying' : 'Investing'}</label>`).join('')}</div>
+  <h3>Rough timing</h3><div class="inline">${Object.entries(TIMELINES).map(([k, v]) => `<label class="chip-check"><input type="radio" name="timeline" value="${k}"${(c.timeline || '12+') === k ? ' checked' : ''}> ${v}</label>`).join('')}</div>
+  <div id="hrunits" hidden><label class="f" style="margin-top:10px"><span>Rental units they own today</span><input name="units" type="number" min="0" value="${c.units || 0}"></label></div>
+  <label class="f" style="margin-top:10px"><span>What they said</span><input name="note" placeholder="e.g. Kids moving out, thinking about downsizing in spring"></label>
+  <label class="check small"><input type="checkbox" name="deal"> Add to my pipeline too</label>
+  <div class="callout" id="hrprev" style="margin-top:12px"></div>
+  <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save hand-raise</button></div></form>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  const f = $('#hrf');
+  const upd = () => { const fd = new FormData(f); const paths = fd.getAll('path'); const tl = fd.get('timeline'); $('#hrunits').hidden = !paths.includes('investor');
+    $('#hrprev').innerHTML = paths.length ? `<b>${esc(NEXT_MOVE[tl])}.</b><div class="small" style="margin-top:4px">${paths.map(p => { const r = routeFor(p, tl, fd.get('units')); return `${PATHS[p]}: Lofty plan <b>${esc(r[1])}</b>`; }).join('<br>')}</div><div class="inline" style="margin-top:6px">${[...paths.map(p => 'Path-' + PATHS[p]), ...paths.map(p => routeFor(p, tl, fd.get('units'))[0]), 'Timeline-' + tl].map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : '<span class="muted small">Pick at least one.</span>'; };
+  f.oninput = upd; upd();
+  f.onsubmit = e => { e.preventDefault(); const fd = new FormData(f); const paths = fd.getAll('path'); if (!paths.length) { toast('Pick selling, buying or investing'); return; }
+    handRaise(c, paths, fd.get('timeline'), fd.get('units'), String(fd.get('note') || '').trim());
+    if (fd.get('deal')) paths.filter(p => p !== 'investor').forEach(p => { const t = p === 'seller' ? 'listing' : 'buyer'; S.deals.push({ id: uid(), type: t, name: fullName(c), stage: STAGES[t][0], price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: 'SOI', created: today(), updated: today(), closeDate: '' }); });
+    save(); closeModal(); toast('Hand-raise saved. It\'s waiting on Today to go to Lofty.'); reopenDetail(); rerender(); };
 }
 const fmtBday = b => { if (!b) return ''; const m = b.match(/^(\d{4}|-)-?(\d{2})-(\d{2})$/) || b.match(/^--(\d{2})-(\d{2})$/); if (!m) return b; return b.startsWith('--') ? b.slice(2).replace('-', '/') : b.slice(5, 7) + '/' + b.slice(8, 10) + '/' + b.slice(0, 4); };
 function openExpired(id) {
@@ -141,58 +171,97 @@ document.addEventListener('change', e => {
   const el = e.target.closest('[data-field]'); if (!el || !el.dataset.list) return;
   const item = byId(el.dataset.list, el.dataset.id); if (!item) return;
   let v = el.value; const f = el.dataset.field;
-  if (f === 'birthday') v = normDate(v); if (f === 'expDate') v = normDate(v); if (f === 'phone' || f === 'phone2') v = normPhone(v);
+  if (['birthday', 'expDate', 'purchaseDate', 'closeDate', 'tailEnd'].includes(f)) v = normDate(v);
+  if (f === 'lofty') v = v !== '0';
+  if (f === 'closeDate' && v) item.pastClient = true; if (f === 'phone' || f === 'phone2') v = normPhone(v);
   if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
   if (f === 'homeowner') v = v === '' ? null : v === '1';
   if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
   item[f] = v; if (el.dataset.list === 'deals') item.updated = today(); save(); toast('Saved');
-  if (['tier', 'status', 'stage'].includes(f)) { rerender(); reopenDetail(); }
+  if (f === 'tier' || f === 'lofty') bumpRhythm();
+  if (['tier', 'status', 'stage', 'lofty', 'closeDate', 'tailEnd'].includes(f)) { rerender(); reopenDetail(); }
 });
 
 /* ---------- Today ---------- */
+const BLOCK_LIMIT = { call: 12, video: 8, social: 5, popby: 8, f2f: 6 };
+function dueBucket(b) {
+  const t = today();
+  return activeSOI().filter(c => { const d = bucketDue(c, b); return d && d <= t; })
+    .sort((a, b2) => (b === 'video' ? (b2.engaged || '').localeCompare(a.engaged || '') : 0) || TIERS.indexOf(a.tier) - TIERS.indexOf(b2.tier) || bucketDue(a, b).localeCompare(bucketDue(b2, b)));
+}
 function todayItems() {
   const t = today();
   const steps = dueSteps();
   const inPlan = new Set(steps.map(s => s.en.tid));
   const freshExp = S.expireds.filter(e => e.status === 'new' && !inPlan.has(e.id)).sort((a, b) => expScore(b) - expScore(a));
-  const sphere = activeSOI().filter(c => overdueDays(c) > 0 && !inPlan.has(c.id) && !S.enroll.some(en => en.tid === c.id && en.status === 'active'))
-    .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || overdueDays(b) - overdueDays(a));
+  const block = {}; for (const b of Object.keys(BUCKETS)) block[b] = dueBucket(b);
+  const handoffs = S.contacts.filter(c => c.handoff === 'pending');
   const bdays = S.contacts.filter(c => { const n = nextBirthday(c.birthday); return n && daysBetween(t, n) <= 7 && !c.dnc; }).sort((a, b) => nextBirthday(a.birthday).localeCompare(nextBirthday(b.birthday)));
+  const annivs = S.contacts.filter(c => { const n = nextAnniversary(c.purchaseDate); return n && daysBetween(t, n) <= 7 && !c.dnc; });
+  const tails = S.contacts.filter(c => c.tailEnd && daysBetween(t, c.tailEnd) <= 7 && c.tier !== '1st');
   const stalled = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost' && daysBetween(d.updated || d.created, t) >= 10);
-  return { steps, freshExp, sphere, bdays, stalled, total: steps.length + freshExp.length + Math.min(sphere.length, 15) + bdays.length + stalled.length };
+  const blockCount = Object.entries(block).reduce((a, [b, l]) => a + Math.min(l.length, BLOCK_LIMIT[b]), 0);
+  return { steps, freshExp, block, handoffs, bdays, annivs, tails, stalled, total: handoffs.length + steps.length + freshExp.length + blockCount + bdays.length + annivs.length + tails.length + stalled.length };
 }
-function actionBtns(type, id, phone) {
-  return `${phone ? `<a class="btn sm pri" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
+function actionBtns(type, id, phone, kind = 'call') {
+  return `${phone ? `<a class="btn sm${kind === 'call' ? ' pri' : ''}" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
+}
+function insiderCard(compact) {
+  const M = insiderNow(), wk = insiderWeek(), d = new Date();
+  return `<section class="card insider"><div class="inline" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">This month in Lofty: ${esc(M.theme)}</h3><a class="small linkb" href="#/plans/insider">All 12 months</a></div>
+  <p class="small muted" style="margin:4px 0 10px">Your Insider Year plan is sending these to your sphere. Bring the same question into your calls.</p>
+  <ol class="weeks">${M.w.map((s, i) => `<li class="${i === wk ? 'now' : i < wk ? 'past' : ''}"><span>${esc(d.toLocaleDateString(undefined, { month: 'short' }))} ${1 + INSIDER_DAYS[i]}</span><div><b>${esc(fromLofty(s).replace(/\{first\}/g, 'Sarah').replace(/\{city\}/g, 'Canton'))}</b><small>${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol>
+  ${compact ? '' : `<div class="cols2" style="margin-top:10px"><div><div class="small muted">Postcard, around the 3rd</div><div class="script small-script">${esc(M.letter)}</div></div><div><div class="small muted">Text, around the 9th</div><div class="script small-script">${esc(mergeText(M.text, 'contact', (activeSOI()[0] || {}).id))}</div></div></div>`}</section>`;
+}
+function callScript(c) {
+  const M = insiderNow(); return `<b>${esc(M.theme)}</b>\n` + M.call.map(x => '• ' + x).join('\n');
 }
 views.today = (main) => {
   const T = todayItems(); const t = today();
-  const doneToday = S.acts.filter(a => a.at === t && a.kind !== 'note');
-  const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length;
-  const g = dailyTargets();
-  const SOI = activeSOI(); const h = sphereHealth();
-  const sphereShow = T.sphere.slice(0, 15);
+  const doneToday = S.acts.filter(a => a.at === t && !NOT_TOUCH.has(a.kind));
+  const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt' || a.outcome === 'attended').length;
+  const g = dailyTargets(); const h = sphereHealth();
+  const B = T.block;
+  const row = (c, sub, extra, sev) => `<li class="row${sev ? ' ' + sev : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' <span class="tag acc" title="Opened or clicked a Lofty email this week">Engaged in Lofty</span>' : ''}</div><div class="row-s">${sub}</div></div><div class="row-act">${extra}</div></li>`;
+  const late = (c, b) => { const n = daysBetween(bucketDue(c, b), t); return n > 0 ? `<span class="${n > 14 ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : 'due today'; };
+  const blockHtml = [
+    ['call', 'Calls', B.call.slice(0, BLOCK_LIMIT.call).map(c => row(c, `${late(c, 'call')} · last call ${ago((lastTouches().get(c.id) || {}).call)}`, `${c.phone ? `<a class="btn sm pri" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a>` : ''}<button class="btn sm" data-act="call-script" data-id="${c.id}">Talking points</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`, c.tier === '1st' ? 'sev-2' : '')), B.call.length],
+    ['video', 'Personal videos and handwritten notes', B.video.slice(0, BLOCK_LIMIT.video).map(c => row(c, `${late(c, 'video')}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' · opened your Lofty email this week: send a video while it\'s fresh' : ''}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="video">Sent a video</button><button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="handnote">Mailed a note</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.video.length],
+    ['social', 'Engage on 5 people\'s posts', B.social.slice(0, BLOCK_LIMIT.social).map(c => row(c, `last engaged ${ago((lastTouches().get(c.id) || {}).social)}`, `${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}${!c.fb && !c.ig ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.facebook.com/search/people/?q=${encodeURIComponent(fullName(c))}">Find on Facebook</a>` : ''}<button class="btn sm pri" data-act="log-now" data-id="${c.id}" data-kind="social">Engaged</button>`)), B.social.length],
+    ['popby', 'Pop-bys', B.popby.slice(0, BLOCK_LIMIT.popby).map(c => row(c, `${late(c, 'popby')}${c.address ? ' · ' + esc(c.address.split(',')[0]) : ' · <span class="warn-t">no address</span>'}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="popby">Dropped off</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.popby.length],
+    ['f2f', 'Coffee or face-to-face', B.f2f.slice(0, BLOCK_LIMIT.f2f).map(c => row(c, `${late(c, 'f2f')} · last saw them ${ago((lastTouches().get(c.id) || {}).f2f)}`, `${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Hey ' + c.first + '! Coffee on me sometime in the next couple weeks?')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text an invite</a>` : ''}<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="meeting" data-out="conv">Met up</button>`)), B.f2f.length]
+  ].filter(x => x[2].length);
   main.innerHTML = `<div class="pad">
-  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greeting()}</h1><p class="lede">Expireds first, while they're fresh. Then the people who already know, like and trust you.</p><div class="inline" style="margin-top:14px"><button class="btn" data-act="add-contact">Add a contact</button><button class="btn pri" data-act="add-expired">Add an expired</button></div></div>
+  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greeting()}</h1><p class="lede">Lofty handles the sales follow-up. This is where you keep relationships warm and notice when someone raises a hand.</p><div class="inline" style="margin-top:14px"><button class="btn" data-act="add-contact">Add a contact</button><button class="btn" data-act="add-expired">Add an expired</button></div></div>
   ${porchLamp(h)}</div>
   <div class="tiles">
     <div class="tile ${convToday >= g.convs ? 'good' : 'acc'}"><b>${convToday}<small style="font-size:1rem;color:var(--muted)"> / ${g.convs}</small></b><span>conversations today</span></div>
-    <div class="tile"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>touches logged today</span></div>
+    <div class="tile ${doneToday.length >= g.touches ? 'good' : ''}"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>relationship touches today</span></div>
+    <button class="tile ${T.handoffs.length ? 'acc' : ''}" data-act="scroll-to" data-to="handoffs"><b>${T.handoffs.length}</b><span>hand-raises to give Lofty</span></button>
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
-    <div class="tile"><b>${T.bdays.length}</b><span>birthdays this week</span></div>
+    <div class="tile"><b>${T.bdays.length + T.annivs.length}</b><span>birthdays and home anniversaries this week</span></div>
   </div>
-  ${section('Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 20).map(e => {
+  ${T.handoffs.length ? `<h2 id="handoffs">Hand these to Lofty</h2><ul class="rows">${T.handoffs.map(c => `<li class="row sev-3"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</div><div class="row-s">${esc(NEXT_MOVE[c.timeline] || '')}. Apply in Lofty: ${loftyTags(c).filter(x => /^(Path-|Seller-|Buyer-|Investor-|Timeline-)/.test(x)).map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</div></div><div class="row-act"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy tags</button><button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button></div></li>`).join('')}</ul>` : ''}
+  <div class="split" style="margin-top:4px"><div>
+  <h2>Your 30-minute relationship block</h2>
+  ${blockHtml.length ? blockHtml.map(([b, title, items, n]) => `<h3>${title} <span class="muted small">${n > items.length ? items.length + ' of ' + n + ' due' : n + ' due'}</span></h3><ul class="rows">${items.join('')}</ul>${b === 'popby' && n ? '<p style="margin-top:6px"><button class="btn sm" data-act="route-popbys">Plan a pop-by route</button></p>' : ''}`).join('') : '<div class="rows"><p class="empty">Every relationship is on rhythm today. Nice work.</p></div>'}
+  </div><div>${insiderCard()}
+  ${T.bdays.length || T.annivs.length || T.tails.length ? `<section class="card" style="margin-top:14px"><h3 style="margin-top:0">Dates this week</h3><ul class="datelist">${T.bdays.map(c => { const n = nextBirthday(c.birthday), d = daysBetween(t, n); return `<li><span class="kind k-bday">Birthday</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : niceDate(n)}</small></div>${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}</li>`; }).join('')}
+  ${T.annivs.map(c => { const n = nextAnniversary(c.purchaseDate); return `<li><span class="kind k-soi">Home anniversary</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${niceDate(n)} · ${yearsOwned(c) + 1} years in the home. Send a home value update.</small></div></li>`; }).join('')}
+  ${T.tails.map(c => `<li><span class="kind k-deal">Fee ends</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>Referral fee period ends ${niceDate(c.tailEnd)}. Their next deal is fully yours: move them to 1st tier.</small></div><button class="btn sm" data-act="make-first" data-id="${c.id}">Make 1st tier</button></li>`).join('')}</ul></section>` : ''}
+  </div></div>
+  ${T.freshExp.length ? section('Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 8).map(e => {
     const d = e.expDate ? daysBetween(e.expDate, t) : null; const sc = expScore(e);
     return `<li class="row ${d != null && d <= 1 ? 'sev-3' : ''}"><span class="score ${scoreCls(sc)}">${sc}</span><div class="row-main"><div class="row-t">${esc(e.address)} <span class="muted small">${esc(e.city || '')}</span></div><div class="row-s">${esc(e.owner || 'Owner unknown')} · was ${e.price ? fmtK(e.price) : '—'} · ${e.dom || '?'} DOM · ${d == null ? '' : d <= 0 ? 'expired today' : 'expired ' + d + 'd ago'}${e.phone ? '' : ' · <span class="warn-t">no phone</span>'}</div></div><div class="row-act">${actionBtns('expired', e.id, e.phone)}<button class="btn sm" data-act="start-blitz" data-id="${e.id}">Start blitz</button></div></li>`;
-  }), T.freshExp.length > 20 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', 'No new expireds. Import today\'s MLS expired list in Settings & import.')}
-  ${section('Touch plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => (a.en.type === 'expired' ? 0 : 1) - (b.en.type === 'expired' ? 0 : 1) || b.late - a.late).slice(0, 30).map(({ en, plan, step, late }) => {
+  }), T.freshExp.length > 8 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', '') : ''}
+  ${T.steps.length ? section('Touch plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => b.late - a.late).slice(0, 20).map(({ en, plan, step, late }) => {
     const tg = target(en.type, en.tid);
     return `<li class="row ${late > 2 ? 'sev-2' : ''}">${sico(step.kind)}<div class="row-main"><div class="row-t">${esc(step.title)}</div><div class="row-s"><button class="linkb" data-act="open-${en.type}" data-id="${en.tid}">${esc(targetName(en.type, en.tid))}</button> · ${esc(plan.name)}${late > 0 ? ` · <span class="warn-t">${late}d late</span>` : ''}</div></div><div class="row-act">${tg && tg.phone && ['call', 'text'].includes(step.kind) ? `<a class="btn sm" href="${step.kind === 'call' ? telHref(tg.phone) : smsHref(tg.phone, mergeText(step.body, en.type, en.tid))}">${step.kind === 'call' ? 'Call' : 'Text'}</a>` : ''}<button class="btn sm" data-act="show-step" data-id="${en.id}">Script</button><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Done</button></div></li>`;
-  }), '', 'Nothing due from your plans. Start a plan on a contact or expired to build a rhythm.')}
-  ${section(`Sphere touches due (${T.sphere.length})`, 'k-soi', 'Sphere', sphereShow.map(c => `<li class="row ${c.tier === '1st' ? 'sev-2' : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">Last touch ${ago(c.lastTouch)} · ${overdueDays(c)}d overdue${c.homeowner ? ' · homeowner' : ''}</div></div><div class="row-act">${actionBtns('contact', c.id, c.phone)}</div></li>`), T.sphere.length > 15 ? `<a class="linkb" href="#/soi">See all ${T.sphere.length} in Sphere</a>` : '', SOI.length ? 'Everyone in your sphere is touched on time.' : 'Import your SOI spreadsheet in Settings & import.')}
-  ${section('Birthdays this week', 'k-bday', 'Birthday', T.bdays.map(c => { const n = nextBirthday(c.birthday); const d = daysBetween(t, n); return `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${d === 0 ? '<b class="crit-t">Today!</b>' : d === 1 ? 'Tomorrow' : niceDate(n)}</div></div><div class="row-act">${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text happy birthday</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button></div></li>`; }), '', 'No birthdays in the next 7 days.')}
+  }), '', '') : ''}
   ${T.stalled.length ? section('Deals with no update in 10+ days', 'k-deal', 'Deal', T.stalled.map(d => `<li class="row sev-2"><span class="kind k-deal">${DEAL_TYPES[d.type]}</span><div class="row-main"><div class="row-t">${esc(d.name)}</div><div class="row-s">${esc(d.stage)} · last update ${ago(d.updated || d.created)}</div></div><div class="row-act"><button class="btn sm" data-act="edit-deal" data-id="${d.id}">Update</button></div></li>`), '', '') : ''}
   </div>`;
 };
+
 function greeting() { const hr = new Date().getHours(); const first = (S.settings.agent || '').trim().split(/\s+/)[0]; return (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (first && first !== 'Your' ? ', ' + first : ''); }
 /* The porch light: it burns brighter the more of your sphere you've touched on time */
 function porchLamp(h) {

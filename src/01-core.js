@@ -46,6 +46,9 @@ let S;
 const DEFAULT_SETTINGS = () => ({
   agent: 'Your Name', brokerage: 'Your Brokerage', phone: '', theme: 'light',
   soi: { target: 201, yieldPct: 6.6, price: 300000, commPct: 2.5, cadence: { '1st': 30, '2nd': 60, '3rd+': 90 } },
+  /* Manual relationship touches by tier, in days between touches (from the Sphere 250+ playbook) */
+  rhythm: { '1st': { call: 30, video: 30, popby: 91, social: 7, f2f: 91 }, '2nd': { call: 91, video: 91, popby: 365, social: 14 }, '3rd+': { social: 30 } },
+  loftyBaseline: 182, touchGoal: 250, rhythmStart: '',
   exp: { perMonth: 40, contactPct: 45, apptPct: 12, listPct: 50, soldPct: 75, price: 300000, commPct: 2.5 },
   goal: { gci: 200000, inspFee: 425, inspPerMonth: 6 },
   home: { label: 'Office', lat: 42.3087, lng: -83.4822 }
@@ -56,7 +59,8 @@ function load() {
   if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
   if (!S || !S.v) { S = sampleData(); save(); }
   S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
-  for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts']) S[k] = S[k] || [];
+  for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
+  if (!S.settings.rhythmStart) { S.settings.rhythmStart = today(); save(); }
 }
 function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') a[k] = deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
@@ -67,13 +71,15 @@ const target = (type, id) => type === 'contact' ? byId('contacts', id) : type ==
 const targetName = (type, id) => { const t = target(type, id); if (!t) return '(removed)'; return type === 'contact' ? fullName(t) : type === 'expired' ? (t.address || '(no address)') : t.name; };
 
 /* ---------- activity ---------- */
-const ACT_KINDS = { call: 'Call', text: 'Text', email: 'Email', popby: 'Pop-by', mailer: 'Mailer', doorknock: 'Door knock', social: 'Social touch', meeting: 'Meeting', note: 'Note' };
-const OUTCOMES = { conv: 'Talked', noans: 'No answer', vm: 'Left voicemail', appt: 'Appointment set', sent: 'Sent', bad: 'Bad number', dnc: 'Do not contact' };
+const ACT_KINDS = { call: 'Call', text: 'Text', email: 'Email', video: 'Personal video', handnote: 'Handwritten note', popby: 'Pop-by', mailer: 'Mailer', doorknock: 'Door knock', social: 'Social engagement', meeting: 'Coffee or meeting', f2f: 'Face-to-face', event: 'Event', referral: 'Referral received', review: 'Review received', handraise: 'Hand-raise', note: 'Note' };
+const OUTCOMES = { conv: 'Talked', noans: 'No answer', vm: 'Left voicemail', appt: 'Appointment set', sent: 'Sent', bad: 'Bad number', dnc: 'Do not contact', attended: 'Attended', seller: 'Seller', buyer: 'Buyer', investor: 'Investor' };
+const NOT_TOUCH = new Set(['note', 'referral', 'review', 'handraise']);
 function logAct(type, id, kind, outcome, note) {
   const a = { id: uid(), at: today(), ts: Date.now(), type, tid: id, kind, outcome: outcome || '', note: note || '' };
   S.acts.unshift(a);
   const t = target(type, id);
-  if (t && kind !== 'note') t.lastTouch = today();
+  if (t && !NOT_TOUCH.has(kind)) t.lastTouch = today();
+  bumpRhythm();
   if (type === 'expired' && t) {
     t.attempts = (t.attempts || 0) + (['call', 'text', 'doorknock', 'email', 'mailer'].includes(kind) ? 1 : 0);
     if (t.status === 'new') t.status = 'working';
@@ -88,18 +94,96 @@ function logAct(type, id, kind, outcome, note) {
 /* ---------- SOI math: 201 people -> $100K ---------- */
 const TIERS = ['1st', '2nd', '3rd+'];
 const tierCls = t => t === '1st' ? 't1' : t === '2nd' ? 't2' : t === '3rd+' ? 't3' : 't0';
-const isPartner = c => /referral partner/i.test(c.tags || '');
+const isPartner = c => /referral partner|vendor partner/i.test(c.tags || '');
 function soiGCI(size, s = S.settings.soi) { return size * (s.yieldPct / 100) * s.price * (s.commPct / 100); }
 function soiPeopleFor(gci, s = S.settings.soi) { const per = (s.yieldPct / 100) * s.price * (s.commPct / 100); return per ? Math.ceil(gci / per) : 0; }
 /* The SOI that counts: tiered people who are not referral partners and not do-not-contact */
 const activeSOI = () => S.contacts.filter(c => TIERS.includes(c.tier) && !c.dnc && !isPartner(c));
-function cadenceFor(c) { return S.settings.soi.cadence[c.tier] || 90; }
-function dueDate(c) { return c.lastTouch ? addDays(c.lastTouch, cadenceFor(c)) : today(); }
+/* ---------- relationship rhythm: which touches each tier gets, and when each is due ---------- */
+const BUCKETS = {
+  call: { label: 'Call', kinds: ['call'], skip: ['noans', 'bad'] },
+  video: { label: 'Personal video or note', kinds: ['video', 'handnote'] },
+  popby: { label: 'Pop-by', kinds: ['popby'] },
+  social: { label: 'Social engagement', kinds: ['social'] },
+  f2f: { label: 'Face-to-face', kinds: ['meeting', 'f2f', 'event'], skip: ['noans'] }
+};
+const KIND_BUCKET = {}; for (const [b, v] of Object.entries(BUCKETS)) v.kinds.forEach(k => KIND_BUCKET[k] = b);
+let rhythmRev = 0, rhythmCache = null, rhythmCacheRev = -1;
+function bumpRhythm() { rhythmRev++; }
+/* last date of each touch type per contact, built once per change */
+function lastTouches() {
+  if (rhythmCache && rhythmCacheRev === rhythmRev && rhythmCache.n === S.acts.length) return rhythmCache.map;
+  const map = new Map();
+  for (const a of S.acts) {
+    if (a.type !== 'contact') continue; const b = KIND_BUCKET[a.kind]; if (!b) continue;
+    if (BUCKETS[b].skip && BUCKETS[b].skip.includes(a.outcome)) continue;
+    let m = map.get(a.tid); if (!m) { m = {}; map.set(a.tid, m); }
+    if (!m[b] || a.at > m[b]) m[b] = a.at;
+  }
+  rhythmCache = { map, n: S.acts.length }; rhythmCacheRev = rhythmRev; return map;
+}
+const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
+function rhythmFor(c) { return S.settings.rhythm[c.tier] || {}; }
+function cadenceFor(c) { const r = rhythmFor(c); return Math.min(...Object.values(r), 365); }
+/* When a touch type has never happened, spread first touches across one interval so nobody starts buried */
+function bucketDue(c, b) {
+  const iv = rhythmFor(c)[b]; if (!iv) return null;
+  const last = (lastTouches().get(c.id) || {})[b];
+  return last ? addDays(last, iv) : addDays(S.settings.rhythmStart || today(), hashStr(c.id + b) % iv);
+}
+/* Touch types that decide whether a relationship is "on rhythm" (social is a daily batch habit, so it only counts where it's the only touch) */
+function healthBuckets(c) { const r = Object.keys(rhythmFor(c)); return r.length > 1 ? r.filter(b => b !== 'social') : r; }
+function dueList(c) { return Object.keys(rhythmFor(c)).map(b => ({ b, due: bucketDue(c, b) })).sort((x, y) => x.due.localeCompare(y.due)); }
+function nextDue(c) { const hb = healthBuckets(c); const l = dueList(c).filter(x => hb.includes(x.b)); return l[0] || null; }
+function dueDate(c) { const n = nextDue(c); return n ? n.due : today(); }
 function overdueDays(c) { return daysBetween(dueDate(c), today()); }
 function sphereHealth() {
   const list = activeSOI(); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
+/* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
+function touchesThisYear(c) {
+  const from = addDays(today(), -365);
+  const mine = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind)).length;
+  const lofty = c.lofty === false || !TIERS.includes(c.tier) ? 0 : S.settings.loftyBaseline;
+  return { mine, lofty, total: mine + lofty };
+}
+/* Manual touches a year each tier is planned to get */
+function plannedManual(t) { return Object.values(S.settings.rhythm[t] || {}).reduce((a, d) => a + 365 / d, 0); }
+
+/* ---------- hand-raises: Porchside finds them, Lofty runs the sales path ---------- */
+const PATHS = { seller: 'Seller', buyer: 'Buyer', investor: 'Investor' };
+const TIMELINES = { '0-3': '0–3 months', '3-6': '3–6 months', '6-12': '6–12 months', '12+': '12+ months or just curious' };
+const ROUTE = {
+  seller: { '0-3': ['Seller-Ready', 'S3 Pre-Listing Countdown'], '3-6': ['Seller-Planning', 'S2 Seller Runway'], '6-12': ['Seller-Planning', 'S2 Seller Runway'], '12+': ['Seller-Curious', 'S1 Equity Insider'] },
+  buyer: { '0-3': ['Buyer-Active', 'B3 Offer-Ready Sprint'], '3-6': ['Buyer-Preparing', 'B2 Search Concierge'], '6-12': ['Buyer-Dreamer', 'B1 First-Home Roadmap'], '12+': ['Buyer-Dreamer', 'B1 First-Home Roadmap'] }
+};
+const NEXT_MOVE = { '0-3': 'Call them today and aim to book within 7 days', '3-6': 'Call within 48 hours and offer a consult', '6-12': 'Lofty sets a monthly call task', '12+': 'Lofty nurtures them; no calls until they engage' };
+function routeFor(path, timeline, units) {
+  if (path === 'investor') return +units > 0 ? ['Investor-Seasoned', 'I3 Buy Box Deal Flow'] : ['Investor-Aspiring', 'I1 Investor Academy'];
+  return (ROUTE[path] || {})[timeline] || ['', ''];
+}
+function handRaise(c, paths, timeline, units, note) {
+  c.paths = paths; c.path = paths[0]; c.timeline = timeline; c.units = +units || 0;
+  c.stages = paths.map(p => routeFor(p, timeline, units)[0]); c.stage = c.stages[0];
+  c.handoff = 'pending'; c.handoffAt = today();
+  logAct('contact', c.id, 'handraise', paths[0], [paths.map(p => PATHS[p]).join(' + '), TIMELINES[timeline], note].filter(Boolean).join(' · '));
+  save();
+}
+function loftyTags(c) {
+  const t = [];
+  if (TIERS.includes(c.tier)) t.push('SOI', 'Tier-' + ({ '1st': 'A', '2nd': 'B', '3rd+': 'C' })[c.tier]);
+  if (c.homeowner === true) t.push('Homeowner'); if (c.homeowner === false) t.push('Renter');
+  if (c.pastClient) t.push('Past Client'); if (isPartner(c)) t.push('Vendor Partner');
+  (c.paths || (c.path ? [c.path] : [])).forEach(p => t.push('Path-' + PATHS[p]));
+  (c.stages || (c.stage ? [c.stage] : [])).forEach(s => s && t.push(s));
+  if (c.timeline) t.push('Timeline-' + c.timeline);
+  if (c.dnc) t.push('Nurture-Paused');
+  return [...new Set(t)];
+}
+/* Next home anniversary / tail-end helpers */
+function nextAnniversary(d) { if (!d || d.startsWith('--')) return null; return nextBirthday(d); }
+function yearsOwned(c) { const d = parseD(c.purchaseDate); return d ? Math.floor((new Date() - d) / (365.25 * 864e5)) : null; }
 
 /* ---------- Expired math ---------- */
 const EXP_STATUS = { new: 'New', working: 'Working', talked: 'Talked', appt: 'Appt set', listed: 'Listed', relisted: 'Relisted w/ other', dead: 'Dead' };
@@ -137,7 +221,8 @@ const STEP_KINDS = { call: 'Call', text: 'Text', email: 'Email', mailer: 'Mailer
 function mergeText(t, type, id) {
   const x = target(type, id) || {}; const me = S.settings;
   const first = type === 'contact' ? (x.first || 'there') : (String(x.owner || '').split(/[ ,&]/)[0] || 'there');
-  return String(t || '').replace(/\{first\}/g, first).replace(/\{address\}/g, x.address || 'your home').replace(/\{agent\}/g, me.agent).replace(/\{brokerage\}/g, me.brokerage).replace(/\{price\}/g, x.price ? fmt$(x.price) : 'your price').replace(/\{dom\}/g, x.dom || 'a number of');
+  const city = (String(x.address || '').match(/,\s*([^,]+),\s*[A-Z]{2}\b/) || [])[1] || x.city || 'town';
+  return fromLofty(t).replace(/\{agentfirst\}/g, String(me.agent || '').split(' ')[0]).replace(/\{city\}/g, city).replace(/\{street\}/g, String(x.address || 'your street').split(',')[0]).replace(/\{first\}/g, first).replace(/\{address\}/g, x.address || 'your home').replace(/\{agent\}/g, me.agent).replace(/\{brokerage\}/g, me.brokerage).replace(/\{price\}/g, x.price ? fmt$(x.price) : 'your price').replace(/\{dom\}/g, x.dom || 'a number of');
 }
 /* Steps due today or overdue for active enrollments */
 function dueSteps() {
@@ -246,40 +331,43 @@ function sampleData() {
       { day: 10, kind: 'call', title: 'Fourth call', body: 'Ask for the appointment: "Do you have 20 minutes Thursday or Saturday?"' },
       { day: 14, kind: 'text', title: 'Final check-in, then move to monthly nurture', body: 'Hi {first}, last note from me for now. If you decide to try again in the spring, I\'d love to help. {agent}' }
     ] },
-    { name: '1st tier: monthly call', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'call', title: 'Catch-up call (FORD: family, occupation, recreation, dreams)', body: 'No ask. Ask about their family, work, plans. Note one thing to follow up on.' },
-      { day: 14, kind: 'text', title: 'Value text: something useful or personal', body: 'Hey {first}! Saw this and thought of you...' },
-      { day: 30, kind: 'popby', title: 'Quarterly pop-by (every 3rd cycle)', body: 'Small seasonal gift. Ask: "Who do you know thinking about moving this year?"' }
-    ] },
-    { name: '2nd tier: every 60 days', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'text', title: 'Personal text', body: 'Hey {first}, it\'s {agent}! How have you been?' },
-      { day: 30, kind: 'social', title: 'Comment on a recent post or send a DM', body: 'Genuine comment. No pitch.' },
-      { day: 60, kind: 'call', title: 'Check-in call', body: 'Catch up. Mention one market stat for their neighborhood.' }
-    ] },
-    { name: '3rd+: quarterly reminders', audience: 'contact', repeat: true, steps: [
-      { day: 0, kind: 'email', title: 'Market update email', body: 'Subject: What your home is worth this quarter\n\nHi {first}, quick update on home values in your area...' },
-      { day: 45, kind: 'social', title: 'Engage on social', body: 'Like or comment on something they posted.' },
-      { day: 90, kind: 'mailer', title: 'Just-sold or market postcard', body: 'Postcard with a recent sale and your face. Keeps "real estate person" top of mind.' }
-    ] },
     { name: 'New contact: welcome to my sphere', audience: 'contact', repeat: false, steps: [
       { day: 0, kind: 'text', title: 'Say hi and let them know what you do', body: 'Hey {first}! Adding you to my contacts. I help people buy and sell homes around here, so if real estate ever comes up, I\'m your person.' },
       { day: 3, kind: 'call', title: 'Ask the 3 questions', body: 'Confirm address, birthday, and whether they own or rent.' },
       { day: 10, kind: 'mailer', title: 'Handwritten note', body: 'Great catching up, {first}. Here if you ever need anything.' }
     ] }
   ].map(p => ({ id: uid(), ...p, steps: p.steps.map(s => ({ id: uid(), ...s })) }));
-  const s = { v: 1, contacts, expireds, deals, plans, enroll: [], acts: [], settings: DEFAULT_SETTINGS(), sample: true };
-  // a few enrollments and a month of activity so the dashboards have something to show
+  const s = { v: 1, contacts, expireds, deals, plans, enroll: [], acts: [], events: [], settings: DEFAULT_SETTINGS(), sample: true };
+  s.settings.rhythmStart = addDays(t0, -60);
+  // a few enrollments and a few months of touches so the dashboards have something to show
   const blitz = plans[0];
   expireds.filter(e => ['new', 'working'].includes(e.status)).slice(0, 12).forEach((e, i) => s.enroll.push({ id: uid(), planId: blitz.id, type: 'expired', tid: e.id, start: addDays(t0, -int(0, 6)), next: i % 3, status: 'active' }));
-  contacts.filter(c => c.tier === '1st').forEach(c => s.enroll.push({ id: uid(), planId: plans[1].id, type: 'contact', tid: c.id, start: addDays(t0, -int(0, 35)), next: 0, status: 'active' }));
-  for (let d = 0; d < 30; d++) {
-    const n = int(3, 14);
+  contacts.forEach((c, i) => {
+    c.lofty = true;
+    if (c.homeowner) c.purchaseDate = addDays(t0, -int(300, 5800));
+    if (i % 17 === 3) { c.pastClient = true; c.closeDate = addDays(t0, -int(120, 900)); }
+    if (i % 31 === 5) c.engaged = addDays(t0, -int(0, 5));
+  });
+  const pc = contacts.find(c => c.tier === '2nd' && c.pastClient) || contacts[20]; pc.pastClient = true; pc.tailEnd = addDays(t0, 4); pc.tags = 'PAC-Redfin';
+  const rhythmTouch = { '1st': ['call', 'call', 'video', 'handnote', 'social', 'social', 'social', 'popby', 'meeting'], '2nd': ['call', 'video', 'social', 'social', 'text'], '3rd+': ['social', 'social', 'email'] };
+  for (let d = 0; d < 75; d++) {
+    const n = int(3, 12);
     for (let k = 0; k < n; k++) {
-      const isExp = r() < .55; const kind = isExp ? pick(['call', 'call', 'call', 'text', 'doorknock']) : pick(['call', 'text', 'text', 'email', 'popby', 'social']);
-      const t = isExp ? pick(expireds) : pick(contacts);
-      s.acts.push({ id: uid(), at: addDays(t0, -d), ts: Date.now() - d * 864e5 - k * 6e4, type: isExp ? 'expired' : 'contact', tid: t.id, kind, outcome: kind === 'call' ? pick(['noans', 'noans', 'vm', 'conv', 'conv', 'appt']) : 'sent', note: '' });
+      const isExp = d < 30 && r() < .45; const t = isExp ? pick(expireds) : pick(contacts);
+      const kind = isExp ? pick(['call', 'call', 'call', 'text', 'doorknock']) : pick(rhythmTouch[t.tier] || ['text']);
+      s.acts.push({ id: uid(), at: addDays(t0, -d), ts: Date.now() - d * 864e5 - k * 6e4, type: isExp ? 'expired' : 'contact', tid: t.id, kind, outcome: kind === 'call' ? pick(['noans', 'vm', 'conv', 'conv', 'conv', 'appt']) : kind === 'meeting' ? 'conv' : 'sent', note: '' });
+      if (!isExp && (!t.lastTouch || t.lastTouch < addDays(t0, -d))) t.lastTouch = addDays(t0, -d);
     }
   }
+  // a couple of hand-raises waiting to go to Lofty, and some referrals
+  const hr = contacts.filter(c => c.tier === '1st' && c.homeowner).slice(0, 2);
+  if (hr[0]) { hr[0].paths = ['seller']; hr[0].path = 'seller'; hr[0].timeline = '3-6'; hr[0].stages = ['Seller-Planning']; hr[0].stage = 'Seller-Planning'; hr[0].handoff = 'pending'; hr[0].handoffAt = addDays(t0, -1); s.acts.push({ id: uid(), at: addDays(t0, -1), ts: Date.now() - 864e5, type: 'contact', tid: hr[0].id, kind: 'handraise', outcome: 'seller', note: 'Seller · 3–6 months · Kids moving out, thinking about downsizing in spring' }); }
+  const by = contacts.find(c => c.tier === '2nd' && c.homeowner === false); if (by) { by.paths = ['buyer']; by.path = 'buyer'; by.timeline = '6-12'; by.stages = ['Buyer-Dreamer']; by.stage = 'Buyer-Dreamer'; by.handoff = 'done'; by.handoffAt = addDays(t0, -12); s.acts.push({ id: uid(), at: addDays(t0, -12), ts: Date.now() - 12 * 864e5, type: 'contact', tid: by.id, kind: 'handraise', outcome: 'buyer', note: 'Buyer · 6–12 months' }); }
+  contacts.filter(c => c.tier === '1st').slice(3, 6).forEach((c, i) => s.acts.push({ id: uid(), at: addDays(t0, -int(2, 50)), ts: Date.now() - (i + 3) * 864e5, type: 'contact', tid: c.id, kind: 'referral', outcome: '', note: 'Sent a friend who is relocating' }));
+  const e1 = { id: uid(), name: 'Winter coat & food drive', date: addDays(t0, 16), kind: 'Winter charity drive', invited: contacts.filter(c => c.tier !== '3rd+').map(c => c.id), rsvp: contacts.filter(c => c.tier === '1st').slice(0, 6).map(c => c.id), attended: [] };
+  const e0 = { id: uid(), name: 'Fall client party', date: addDays(t0, -48), kind: 'Fall client party', invited: contacts.filter(c => c.tier !== '3rd+').map(c => c.id), rsvp: [], attended: contacts.filter(c => c.tier === '1st').slice(0, 9).map(c => c.id) };
+  e0.attended.forEach(id => s.acts.push({ id: uid(), at: e0.date, ts: Date.now() - 48 * 864e5, type: 'contact', tid: id, kind: 'event', outcome: 'attended', note: e0.name }));
+  s.events.push(e1, e0);
   s.acts.sort((a, b) => b.ts - a.ts);
   return s;
 }

@@ -7,6 +7,7 @@ views.settings = (main) => {
   ${S.sample ? `<div class="callout warn"><b>You're looking at sample data.</b> Every name, address and phone number here is invented. When you're ready, clear it and import your own.<div class="inline" style="margin-top:8px"><button class="btn sm danger" data-act="clear-sample">Clear sample data and start fresh</button></div></div>` : ''}
   <div class="cols2" style="margin-top:14px">
    <div class="card"><h3>Import your sphere</h3><p class="small muted">A CSV export of your SOI spreadsheet (in Google Sheets: File → Download → CSV). Columns like First Name, Last Name, Phone Number, Birthday, Source, Tags, Facebook Profile, Instagram Profile and Connection Tier are matched automatically.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="soi">Import SOI CSV</button><button class="btn" data-act="export-contacts">Export contacts CSV</button></div></div>
+   <div class="card"><h3>Lofty</h3><p class="small muted">Lofty runs your automated Insider Year plan and the seller, buyer and investor paths. Export your sphere with Lofty tags (SOI, Tier-A/B/C, Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. Importing a Lofty export here reads those tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
    <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
    <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
     <h3>Route start point</h3><div class="grid3"><label class="f"><span>Label</span><input data-home="label" value="${esc(s.home.label)}"></label><label class="f"><span>Latitude</span><input data-home="lat" value="${s.home.lat}"></label><label class="f"><span>Longitude</span><input data-home="lng" value="${s.home.lng}"></label></div><p class="small muted">Tip: right-click your office in Google Maps to copy its coordinates.</p></div>
@@ -22,12 +23,12 @@ views.settings = (main) => {
 
 /* ---------- import with column matching ---------- */
 const FIELDS = {
-  soi: { first: 'First name', last: 'Last name', name: 'Full name (split it)', phone: 'Phone', email: 'Email', address: 'Address', birthday: 'Birthday', tier: 'Connection tier', source: 'Source', tags: 'Tags', segment: 'Segment', fb: 'Facebook link', ig: 'Instagram link', notes: 'Notes', homeowner: 'Lead type / owns or rents' },
+  soi: { first: 'First name', last: 'Last name', name: 'Full name (split it)', purchaseDate: 'Home purchase date', closeDate: 'Closed with me (date)', phone: 'Phone', email: 'Email', address: 'Address', birthday: 'Birthday', tier: 'Connection tier', source: 'Source', tags: 'Tags', segment: 'Segment', fb: 'Facebook link', ig: 'Instagram link', notes: 'Notes', homeowner: 'Lead type / owns or rents' },
   expired: { address: 'Address (several columns are joined)', city: 'City', zip: 'ZIP', mls: 'MLS #', owner: 'Owner name', phone: 'Phone (a 2nd becomes alt phone)', email: 'Email', price: 'List price', dom: 'Days on market', expDate: 'Expiration date', beds: 'Beds', baths: 'Baths', sqft: 'Square feet', listAgent: 'Listing brokerage / agent', lat: 'Latitude', lng: 'Longitude', notes: 'Notes' }
 };
 function guessField(kind, h) {
   h = h.toLowerCase().trim();
-  const rules = kind === 'soi' ? [[/^first/, 'first'], [/^last/, 'last'], [/^(full )?name$|^contact$/, 'name'], [/connection tier|^tier/, 'tier'], [/facebook/, 'fb'], [/instagram/, 'ig'], [/e-?mail/, 'email'], [/phone|mobile|cell/, 'phone'], [/birth/, 'birthday'], [/mailing address|^address|street|property address/, 'address'], [/source/, 'source'], [/tag/, 'tags'], [/segment/, 'segment'], [/lead type/, 'homeowner'], [/note/, 'notes']]
+  const rules = kind === 'soi' ? [[/purchase|bought/, 'purchaseDate'], [/clos(e|ed|ing) date/, 'closeDate'], [/^first/, 'first'], [/^last/, 'last'], [/^(full )?name$|^contact$/, 'name'], [/connection tier|^tier/, 'tier'], [/facebook/, 'fb'], [/instagram/, 'ig'], [/e-?mail/, 'email'], [/phone|mobile|cell/, 'phone'], [/birth/, 'birthday'], [/mailing address|^address|street|property address/, 'address'], [/source/, 'source'], [/tag/, 'tags'], [/segment/, 'segment'], [/lead type/, 'homeowner'], [/note/, 'notes']]
     : [[/^(full |property |street )?address$|^street( number| no\.?| #)?$|street (name|suffix|dir)|^unit|addr/, 'address'], [/^city|municipality/, 'city'], [/zip|postal/, 'zip'], [/mls|listing ?(id|#|num)/, 'mls'], [/owner|seller|first name|last name|^name/, 'owner'], [/phone|mobile|cell|landline/, 'phone'], [/e-?mail/, 'email'], [/(list|original|current).*price|^price/, 'price'], [/^c?dom$|days on/, 'dom'], [/expir|off.?market|status date|withdrawn|cancel/, 'expDate'], [/bed/, 'beds'], [/bath/, 'baths'], [/sq.?f|square/, 'sqft'], [/list(ing)? ?(agent|office)|brokerage/, 'listAgent'], [/^lat/, 'lat'], [/^(lng|lon)/, 'lng'], [/remark|note/, 'notes']];
   for (const [re, f] of rules) if (re.test(h)) return f;
   return '';
@@ -80,6 +81,8 @@ function importSOI(data, cols, defTier, defSrc) {
     if (o.birthday) o.birthday = normDate(o.birthday); if (o.phone) o.phone = normPhone(o.phone);
     if (o.homeowner) { const h = o.homeowner.toLowerCase(); o.homeowner = /homeowner|owner|seller|landlord/.test(h) ? true : /rent/.test(h) ? false : null; }
     if (!o.source) o.source = defSrc;
+    if (o.purchaseDate) o.purchaseDate = normDate(o.purchaseDate); if (o.closeDate) { o.closeDate = normDate(o.closeDate); o.pastClient = true; }
+    applyLoftyTags(o);
     const c = { id: uid(), first: '', last: '', phone: '', email: '', address: '', tier: '', source: '', tags: '', segment: '', fb: '', ig: '', notes: '', birthday: '', lastTouch: '', homeowner: null, lat: null, lng: null, created: today(), ...o };
     c.first = String(c.first).trim(); c.last = String(c.last || '').trim(); delete c.name; delete c.phone2;
     const k = keyOf(c); const ex = idx.get(k);
@@ -105,8 +108,23 @@ function importExpired(data, cols, defExp, planId) {
   if (planId && newIds.length) enroll(planId, 'expired', newIds);
   return { added, updated, skipped };
 }
+/* Read Lofty tags (from a Lofty export) into Porchside fields */
+function applyLoftyTags(o) {
+  const tags = String(o.tags || '').split(/[,;|]/).map(x => x.trim()).filter(Boolean); if (!tags.length) return;
+  const has = t => tags.some(x => x.toLowerCase() === t.toLowerCase());
+  if (!o.tier) { if (has('Tier-A')) o.tier = '1st'; else if (has('Tier-B')) o.tier = '2nd'; else if (has('Tier-C')) o.tier = '3rd+'; }
+  if (has('Homeowner')) o.homeowner = true; else if (has('Renter')) o.homeowner = false;
+  if (has('Past Client')) o.pastClient = true; if (has('Nurture-Paused')) o.dnc = true;
+  const paths = Object.keys(PATHS).filter(p => has('Path-' + PATHS[p])); if (paths.length) { o.paths = paths; o.path = paths[0]; o.handoff = 'done'; o.handoffAt = today(); }
+  const st = tags.filter(x => /^(Seller|Buyer|Investor)-/i.test(x)); if (st.length) { o.stages = st; o.stage = st[0]; }
+  const tl = tags.find(x => /^Timeline-/i.test(x)); if (tl) o.timeline = tl.replace(/^Timeline-/i, '');
+  o.tags = tags.filter(x => !/^(SOI|Tier-[ABC]|Homeowner|Renter|Path-.*|(Seller|Buyer|Investor)-.*|Timeline-.*)$/i.test(x)).join(', ');
+}
+function exportLofty(list) {
+  download('lofty-import-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Email', 'Phone', 'Mailing Address', 'Birthday', 'Home Purchase Date', 'Source', 'Tags'], ...list.map(c => [c.first, c.last, c.email, c.phone, c.address, fmtBday(c.birthday), fmtBday(c.purchaseDate), c.source, [...loftyTags(c), ...String(c.tags || '').split(',').map(x => x.trim()).filter(Boolean)].join(', ')])]));
+}
 function wipeSample() {
-  const keepPlans = S.plans; S.contacts = []; S.expireds = []; S.deals = []; S.acts = []; S.enroll = []; S.plans = keepPlans; S.sample = false; save();
+  const keepPlans = S.plans; S.contacts = []; S.expireds = []; S.deals = []; S.acts = []; S.enroll = []; S.events = []; S.plans = keepPlans; S.sample = false; S.settings.rhythmStart = today(); bumpRhythm(); save();
 }
 
 /* ---------- click handling ---------- */
@@ -167,6 +185,19 @@ document.addEventListener('click', e => {
     case 'plan-tier': { const p = byId('plans', d.id); const m = modal(`<h2>Start "${esc(p.name)}"</h2><p class="muted">For everyone in a tier who isn't already on a plan.</p><div class="inline" style="margin-top:10px">${TIERS.map(t => `<button class="btn" data-t="${t}">${t} (${activeSOI().filter(c => c.tier === t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).length})</button>`).join('')}</div><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`); m.querySelector('[data-x]').onclick = closeModal; $$('[data-t]', m).forEach(b => b.onclick = () => { const ids = activeSOI().filter(c => c.tier === b.dataset.t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).map(c => c.id); const n = enroll(p.id, 'contact', ids); closeModal(); toast(n + ' people started'); rerender(); }); break; }
     case 'plan-newexp': { const ids = S.expireds.filter(x => x.status === 'new').map(x => x.id); const n = enroll(d.id, 'expired', ids); toast(n + ' expireds started'); rerender(); break; }
     case 'export-contacts': exportContacts(S.contacts); break;
+    case 'export-lofty': exportLofty(S.contacts.filter(c => TIERS.includes(c.tier) || c.pastClient || isPartner(c))); break;
+    case 'call-script': { const c = byId('contacts', d.id); const m = modal(`<div class="eyebrow">${esc(c.tier)} tier · last call ${ago((lastTouches().get(c.id) || {}).call)}</div><h2>Call ${esc(fullName(c))}</h2><div class="script">${callScript(c)}</div><p class="small muted" style="margin-top:8px">Lofty sent them "${esc(fromLofty(insiderNow().w[insiderWeek()]).replace(/\{first\}/g, c.first || '').replace(/\{city\}/g, 'your town'))}" this week.</p><div class="mf"><button class="btn" data-o>Open record</button>${c.phone ? `<a class="btn pri" href="${telHref(c.phone)}" data-c>Call ${esc(c.phone)}</a>` : ''}</div>`); m.querySelector('[data-o]').onclick = () => { closeModal(); openContact(c.id); }; const cl = m.querySelector('[data-c]'); if (cl) cl.onclick = () => { closeModal(); setTimeout(() => openLogModal('contact', c.id, 'call'), 400); }; break; }
+    case 'log-now': { logAct('contact', d.id, d.kind, d.out || 'sent', ''); toast('Logged: ' + ACT_KINDS[d.kind]); rerender(); break; }
+    case 'scroll-to': { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+    case 'copy-tags': { const c = byId('contacts', d.id); const t = loftyTags(c).join(', '); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: ' + t), () => modal(`<h2>Lofty tags</h2><div class="script">${esc(t)}</div><div class="mf"><button class="btn pri" onclick="document.getElementById('modal').remove()">Done</button></div>`)); break; }
+    case 'handoff-done': { const c = byId('contacts', d.id); c.handoff = 'done'; c.handoffDone = today(); save(); toast(fullName(c) + ' is in Lofty'); reopenDetail(); rerender(); break; }
+    case 'make-first': { const c = byId('contacts', d.id); c.tier = '1st'; bumpRhythm(); save(); toast(fullName(c) + ' is now 1st tier'); rerender(); break; }
+    case 'hand-raise': handRaiseForm(d.id); break;
+    case 'flag-engaged': { const c = byId('contacts', d.id); c.engaged = c.engaged && daysBetween(c.engaged, today()) < 8 ? '' : today(); save(); toast(c.engaged ? 'Flagged: send them a personal video' : 'Cleared'); reopenDetail(); rerender(); break; }
+    case 'route-popbys': { addStops('contact', dueBucket('popby').filter(c => c.lat).slice(0, 15).map(c => c.id)); go('map'); break; }
+    case 'new-event': eventForm(); break;
+    case 'open-event': openEvent(d.id); break;
+    case 'insider-month': insiderSel = +d.i; rerender(); break;
     case 'export-expireds': exportExpireds(S.expireds); break;
     case 'backup': download('porchside-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
     case 'clear-sample': confirmBox('Remove all sample contacts, expireds, deals and activity? Your outreach plans stay.', 'Clear sample data', () => { wipeSample(); toast('Sample data cleared'); render(); }); break;
