@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stakeout Residential</title>
+<meta name="description" content="A residential real estate CRM built on two legs: a 201-person sphere of influence and listings won from expired listing outreach.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28'%3E%3Cpath d='M11 1L3 9v18h16V9z' fill='%2313261f'/%3E%3Cpath d='M3 12h16v5H3z' fill='%23c8116a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800&family=Overpass+Mono:wght@500;700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer></script>
+<style>
+/* Stakeout Residential. Layout: dark survey-stake rail beside a working sheet; map runs edge to edge. */
+:root {
+  --bg: #eef1ef; --surface: #fff; --sunk: #e4e9e6; --ink: #16211d; --muted: #566660; --line: #d3dbd7;
+  --rail: #13261f; --rail-ink: #d7e3dd; --rail-dim: #8fa69c; --accent: #c8116a; --accent-ink: #fff; --accent-soft: #fbe3ef;
+  --good: #1a8352; --warn: #b5730a; --crit: #c8322b;
+  --t1: #c8116a; --t2: #5148b8; --t3: #2496d6; --idle: #8a9791;
+  --disp: "Overpass", "Arial Narrow", system-ui, sans-serif; --body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Overpass Mono", ui-monospace, Menlo, monospace;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1714; --surface: #18221e; --sunk: #111a17; --ink: #e6ece8; --muted: #9db0a8; --line: #2c3a34;
+  --rail: #0b1310; --accent: #ff5ba6; --accent-ink: #1c0410; --accent-soft: #3a1527;
+  --good: #49c58d; --warn: #e6a93d; --crit: #f0695f; --t1: #ff5ba6; --t2: #8a80ee; --t3: #5cb8e8; --idle: #7d8c85;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--body); overflow: hidden; }
+a { color: inherit; }
+h1, h2, h3 { font-family: var(--disp); margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -.01em; }
+h2 { font-size: 1.1rem; font-weight: 800; margin: 1.5rem 0 .55rem; }
+h3 { font-size: .96rem; font-weight: 700; margin: 1rem 0 .4rem; }
+p { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.muted { color: var(--muted); } .small { font-size: .84rem; } .mono { font-family: var(--mono); font-size: .86em; }
+.crit-t { color: var(--crit); font-weight: 700; } .warn-t { color: var(--warn); font-weight: 600; } .good-t { color: var(--good); font-weight: 600; }
+.eyebrow { font: 700 .72rem/1.2 var(--disp); text-transform: uppercase; letter-spacing: .09em; color: var(--accent); margin-bottom: .3rem; }
+.lede { max-width: 72ch; color: var(--muted); margin-top: .35rem; } .lede b { color: var(--ink); }
+
+/* Shell */
+.app { display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 100%; }
+.rail { background: var(--rail); color: var(--rail-ink); display: flex; flex-direction: column; padding: 14px 10px; gap: 12px; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 2px 6px; text-decoration: none; }
+.brand svg { width: 22px; height: 28px; flex: none; }
+.brand b { font: 800 1.18rem/1 var(--disp); color: #fff; } .brand small { display: block; font: 700 .62rem/1.2 var(--disp); letter-spacing: .14em; text-transform: uppercase; color: var(--rail-dim); }
+#nav { display: flex; flex-direction: column; gap: 1px; }
+.nav-i { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 5px; text-decoration: none; color: var(--rail-ink); font: 500 .92rem var(--body); background: none; border: 0; cursor: pointer; }
+.nav-i svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; opacity: .85; }
+.nav-i span { flex: 1; text-align: left; } .nav-i b { font: 700 .72rem var(--mono); background: #2a4037; color: #fff; padding: 1px 6px; border-radius: 9px; }
+.nav-i:hover { background: #1d352c; } .nav-i.on { background: #fff; color: #13261f; font-weight: 700; } .nav-i.on b { background: #c8116a; }
+.rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding: 6px; font-size: .78rem; color: var(--rail-dim); }
+.rail-foot button { background: none; border: 1px dashed #4b6659; color: var(--rail-ink); padding: 6px 7px; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; } .rail-foot button:hover { border-color: #fff; }
+.main { overflow-y: auto; min-width: 0; height: 100%; position: relative; } .main.full { overflow: hidden; }
+.pad { padding: 22px 24px 48px; max-width: 1320px; }
+#bottom { display: none; }
+
+/* Building blocks */
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tile { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; border: 0; text-align: left; font: inherit; color: inherit; cursor: default; }
+button.tile { cursor: pointer; } button.tile:hover { background: var(--sunk); }
+.tile b { font: 800 1.85rem/1 var(--disp); font-variant-numeric: tabular-nums; } .tile span { color: var(--muted); font-size: .84rem; }
+.tile .tier { color: #fff; } .tile .tier.t1 { background: var(--t1); }
+.tile.crit b { color: var(--crit); } .tile.warn b { color: var(--warn); } .tile.acc b { color: var(--accent); } .tile.good b { color: var(--good); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 26px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+.card > h2:first-child, .card > h3:first-child { margin-top: 0; }
+.rows { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.row { display: flex; gap: 11px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+.row:last-child { border-bottom: 0; } .row.sev-3 { border-left-color: var(--crit); } .row.sev-2 { border-left-color: var(--warn); }
+.row-main { flex: 1; min-width: 0; } .row-t { font-weight: 600; } .row-s { color: var(--muted); font-size: .84rem; } .row-act { display: flex; gap: 5px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.kind { align-self: flex-start; font: 700 .66rem/1 var(--disp); text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px 3px; border-radius: 3px; background: var(--sunk); color: var(--muted); flex: none; min-width: 62px; text-align: center; }
+.k-exp { background: var(--accent-soft); color: var(--accent); } .k-soi { background: color-mix(in srgb, var(--t2) 16%, transparent); color: var(--t2); } .k-bday { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); } .k-plan { background: color-mix(in srgb, var(--t3) 16%, transparent); color: var(--t3); } .k-deal { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.btn { font: 600 .86rem/1.1 var(--body); padding: 8px 12px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); } .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .btn.pri:hover { filter: brightness(1.08); }
+.btn.sm { padding: 5px 9px; font-size: .79rem; } .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); } .btn.danger { background: var(--crit); border-color: var(--crit); color: #fff; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--surface); flex: none; }
+.seg button { border: 0; background: transparent; padding: 7px 11px; font: 600 .84rem var(--body); color: var(--muted); cursor: pointer; border-left: 1px solid var(--line); } .seg button:first-child { border-left: 0; } .seg button.on { background: var(--ink); color: var(--bg); }
+input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; max-width: 100%; min-width: 0; }
+textarea { width: 100%; resize: vertical; }
+.f { display: flex; flex-direction: column; gap: 3px; margin-bottom: 9px; } .f > span { font-size: .77rem; font-weight: 600; color: var(--muted); } .f input, .f select, .f textarea { width: 100%; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; } .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; } .wide { grid-column: 1 / -1; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; } .tools .grow { flex: 1 1 200px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; } .chip { font: 600 .79rem var(--body); padding: 4px 9px; border-radius: 12px; background: var(--sunk); border: 1px solid var(--line); color: var(--ink); cursor: pointer; } .chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tier { display: inline-flex; align-items: center; justify-content: center; font: 800 .7rem/1 var(--disp); padding: 4px 6px 3px; border-radius: 3px; color: #fff; min-width: 34px; }
+.tier.t1 { background: var(--t1); } .tier.t2 { background: var(--t2); } .tier.t3 { background: var(--t3); } .tier.t0 { background: var(--idle); }
+.tag { font: 700 .66rem/1 var(--disp); text-transform: uppercase; letter-spacing: .04em; padding: 3px 5px 2px; border-radius: 3px; background: var(--sunk); color: var(--muted); white-space: nowrap; display: inline-block; }
+.tag.acc { background: var(--accent-soft); color: var(--accent); } .tag.good { background: var(--good); color: #fff; } .tag.warn { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); } .tag.crit { background: var(--crit); color: #fff; }
+.score { font: 800 .84rem/1 var(--disp); width: 32px; height: 26px; padding-top: 2px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; flex: none; font-variant-numeric: tabular-nums; }
+.score.hot { background: var(--crit); color: #fff; } .score.warm { background: color-mix(in srgb, var(--warn) 24%, transparent); color: var(--warn); } .score.cold { background: var(--sunk); color: var(--muted); }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.tbl { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.tbl th { text-align: left; font: 700 .72rem/1.2 var(--disp); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 9px 10px 7px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--surface); position: sticky; top: 0; cursor: pointer; }
+.tbl td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; } .tbl tr:last-child td { border-bottom: 0; } .tbl .n { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl tr.click { cursor: pointer; } .tbl tr.click:hover td { background: var(--sunk); }
+.tbl td.wrap { white-space: normal; min-width: 200px; }
+.linkb { background: none; border: 0; padding: 0; font: 600 inherit var(--body); color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.empty { color: var(--muted); padding: 16px; text-align: center; }
+.progress { height: 8px; background: var(--sunk); border-radius: 4px; overflow: hidden; } .progress i { display: block; height: 100%; background: var(--good); }
+.progress.acc i { background: var(--accent); }
+.bigmeter { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+.bigmeter > b { font: 800 2.6rem/1 var(--disp); font-variant-numeric: tabular-nums; } .bigmeter .progress { height: 12px; }
+.callout { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 6px; padding: 12px 16px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.callout.good { border-left-color: var(--good); } .callout.warn { border-left-color: var(--warn); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: .88rem; } .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.funnel { list-style: none; margin: 0; padding: 0; } .funnel li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px; gap: 10px; align-items: center; padding: 4px 0; font-size: .86rem; }
+.funnel b { text-align: right; font-variant-numeric: tabular-nums; } .bar { height: 14px; background: var(--sunk); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
+.bar.t2 i { background: var(--t2); } .bar.good i { background: var(--good); }
+.inline { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.calc input[type=number] { width: 100%; font-variant-numeric: tabular-nums; }
+.calc-out { background: var(--rail); color: #fff; border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.calc-out b { font: 800 2.6rem/1 var(--disp); color: #ff7bb8; font-variant-numeric: tabular-nums; } .calc-out span { color: #cddbd4; font-size: .88rem; }
+.timeline { list-style: none; margin: 0; padding: 0; } .timeline li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .86rem; } .timeline time { font: 600 .74rem var(--mono); color: var(--muted); width: 74px; flex: none; padding-top: 2px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+
+/* Board */
+.board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
+.bcol { flex: 0 0 220px; background: var(--sunk); border-radius: 6px; padding: 8px; min-height: 120px; } .bcol.over { outline: 2px solid var(--accent); }
+.bcol h3 { display: flex; justify-content: space-between; margin: 2px 2px 8px; font-family: var(--body); font-size: .84rem; } .bcol h3 small { color: var(--muted); font-weight: 600; }
+.bcard { display: flex; flex-direction: column; gap: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 8px 9px; margin-bottom: 6px; cursor: grab; font-size: .86rem; }
+.bcard b { font-weight: 650; } .bcard small { color: var(--muted); } .bcard .inline { justify-content: space-between; }
+
+/* Map */
+.mapview { display: grid; grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.mtools { grid-column: 1 / -1; display: flex; gap: 6px; padding: 9px 12px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+.mtools select, .mtools input { padding: 5px 7px; font-size: .84rem; }
+#map { min-height: 0; min-width: 0; background: var(--sunk); z-index: 0; }
+.mside { background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; min-height: 0; padding: 12px 14px; }
+.stops { list-style: none; margin: 0; padding: 0; } .stops li { display: flex; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: flex-start; font-size: .86rem; } .stops small { display: block; color: var(--muted); }
+.num-b { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); font: 800 .7rem/22px var(--disp); text-align: center; flex: none; }
+.mk { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0/.45); }
+.mk.exp { border-radius: 3px; } .mk.sel { outline: 3px solid #111; outline-offset: 1px; }
+.mk-num { width: 22px; height: 22px; border-radius: 50%; background: #13261f; color: #fff; font: 800 11px/22px var(--disp); text-align: center; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0/.45); }
+.leaflet-container { font: inherit; }
+
+/* Plans builder */
+.planlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.plancard { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.plancard ol { margin: 0; padding-left: 18px; font-size: .82rem; color: var(--muted); }
+.builder { display: grid; grid-template-columns: 200px minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.palette { display: flex; flex-direction: column; gap: 5px; position: sticky; top: 0; }
+.pal { display: flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); padding: 7px 9px; border-radius: 5px; font: 600 .84rem var(--body); color: var(--ink); cursor: grab; text-align: left; } .pal:hover { border-color: var(--accent); }
+.ni { width: 24px; height: 24px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--sunk); color: var(--muted); }
+.ni svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.n-call { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); } .n-text { background: color-mix(in srgb, var(--t2) 16%, transparent); color: var(--t2); } .n-email, .n-mailer { background: color-mix(in srgb, var(--t3) 16%, transparent); color: var(--t3); } .n-popby, .n-doorknock { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); } .n-task, .n-social { background: var(--accent-soft); color: var(--accent); }
+.steps { list-style: none; margin: 0; padding: 0; position: relative; }
+.step { display: flex; gap: 10px; align-items: center; background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; cursor: pointer; position: relative; }
+.step:hover { border-color: var(--muted); } .step.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); } .step.dragging { opacity: .4; }
+.step .day { font: 700 .74rem var(--mono); color: var(--muted); width: 54px; flex: none; } .step b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropline { height: 4px; background: var(--accent); border-radius: 2px; margin: -6px 0 4px; }
+.steps-empty { border: 2px dashed var(--line); border-radius: 8px; padding: 28px; text-align: center; color: var(--muted); }
+.inspector { position: sticky; top: 0; }
+.prev { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; margin-top: 6px; font-size: .84rem; white-space: pre-wrap; }
+
+/* Modal, drawer, toast */
+.modal { position: fixed; inset: 0; background: rgb(8 16 13/.55); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal-box { background: var(--surface); border-radius: 8px; padding: 18px 20px; width: min(600px, 100%); max-height: 100%; overflow-y: auto; box-shadow: 0 12px 40px rgb(0 0 0/.3); }
+.modal-box.wide { width: min(880px, 100%); } .modal-box h2 { margin-top: 0; } .mf { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; justify-content: flex-end; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); background: var(--surface); border-left: 1px solid var(--line); z-index: 900; overflow-y: auto; padding: 18px 20px 40px; box-shadow: -10px 0 30px rgb(0 0 0/.18); }
+.drawer .x { position: absolute; top: 12px; right: 12px; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 22px; background: var(--ink); color: var(--bg); padding: 9px 15px; border-radius: 6px; z-index: 1100; font-weight: 600; font-size: .875rem; max-width: calc(100vw - 32px); box-shadow: 0 6px 20px rgb(0 0 0/.3); }
+.drop { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 22px; border: 1.5px dashed var(--muted); border-radius: 6px; cursor: pointer; text-align: center; position: relative; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); } .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.maprow { display: grid; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: .84rem; }
+.maprow select { padding: 4px; font-size: .82rem; }
+.script { background: var(--bg); border-radius: 6px; padding: 10px 12px; font-size: .86rem; white-space: pre-wrap; border: 1px solid var(--line); }
+.logbtns { display: flex; flex-wrap: wrap; gap: 5px; }
+
+@media (max-width: 1100px) { .split, .builder { grid-template-columns: minmax(0, 1fr); } .palette { position: static; flex-direction: row; flex-wrap: wrap; } .inspector { position: static; } .mapview { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(320px, 58%) minmax(0, 1fr); } .mside { border-left: 0; border-top: 1px solid var(--line); } .cols3 { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .app { display: flex; flex-direction: column; } .rail { flex-direction: row; align-items: center; padding: 8px 14px; overflow: visible; flex: none; } #nav, .rail-foot { display: none; }
+  .main { flex: 1; min-height: 0; }
+  #bottom { display: flex; flex: none; background: var(--rail); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); overflow-x: auto; }
+  #bottom .nav-i { flex: 1; flex-direction: column; gap: 1px; font-size: .66rem; padding: 4px 3px; min-width: 56px; } #bottom .nav-i span { text-align: center; } #bottom .nav-i b { display: none; }
+  .pad { padding: 16px 14px 28px; } h1 { font-size: 1.45rem; } .cols2, .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .row { flex-wrap: wrap; } .row-act { width: 100%; justify-content: flex-start; padding-left: 73px; }
+  .funnel li { grid-template-columns: 110px minmax(0, 1fr) 54px; } .maprow { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.chart { max-width: 760px; }
+
+.check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.dangerl { color: var(--crit); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <a class="brand" href="#/today"><svg viewBox="0 0 22 28" aria-hidden="true"><path d="M11 1L3 9v18h16V9z" fill="#fff"/><path d="M3 12h16v5H3z" fill="#c8116a"/></svg><span><b>Stakeout</b><small>Residential</small></span></a>
+    <div id="nav"></div>
+    <div class="rail-foot"><span>Sample data is invented. Your own data stays in this browser.</span></div>
+  </nav>
+  <main class="main" id="main"></main>
+  <nav id="bottom" aria-label="Main (mobile)"></nav>
+</div>
+<script>
+window.addEventListener('DOMContentLoaded', function () {
+'use strict';
+/* ============================================================
+   Stakeout Residential: core (state, storage, math, sample data)
+   Everything lives in this browser (localStorage). Nothing is sent
+   anywhere except optional address lookups you start yourself.
+   ============================================================ */
+const KEY = 'stakeout-res-v1';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const fmt$ = n => '$' + Math.round(n || 0).toLocaleString();
+const fmtK = n => { n = Math.round(n || 0); return Math.abs(n) >= 1e6 ? '$' + (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : Math.abs(n) >= 1000 ? '$' + (n / 1000).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'K' : '$' + n; };
+const pct = n => (Math.round(n * 10) / 10) + '%';
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+/* ---------- dates (local, YYYY-MM-DD) ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const today = () => iso(new Date());
+const parseD = s => { if (!s) return null; const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+const addDays = (s, n) => { const d = parseD(s) || new Date(); d.setDate(d.getDate() + n); return iso(d); };
+const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
+const ago = s => { if (!s) return 'never'; const n = daysBetween(s, today()); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 60 ? n + 'd ago' : Math.round(n / 30) + 'mo ago'; };
+const niceDate = s => { const d = parseD(s); return d ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''; };
+/* Normalise many date spellings (12/18/2024, 2024-12-18, 12/18, Dec 18 2024) to YYYY-MM-DD or MM-DD */
+function normDate(v) {
+  v = String(v || '').trim(); if (!v) return '';
+  let m;
+  if ((m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+  if ((m = v.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/))) { let y = +m[3]; if (y < 100) y += y > 40 ? 1900 : 2000; return y + '-' + pad2(m[1]) + '-' + pad2(m[2]); }
+  if ((m = v.match(/^(\d{1,2})[/-](\d{1,2})$/))) return '--' + pad2(m[1]) + '-' + pad2(m[2]);
+  const d = new Date(v); return isNaN(d) ? '' : iso(d);
+}
+/* Next birthday date (YYYY-MM-DD) from a stored birthday (YYYY-MM-DD or --MM-DD) */
+function nextBirthday(b) {
+  if (!b) return null; const m = b.match(/(\d{2})-(\d{2})$/); if (!m) return null;
+  const t = new Date(); const y = t.getFullYear();
+  let d = new Date(y, m[1] - 1, +m[2]); if (iso(d) < today()) d = new Date(y + 1, m[1] - 1, +m[2]);
+  return iso(d);
+}
+
+/* ---------- state ---------- */
+let S;
+const DEFAULT_SETTINGS = () => ({
+  agent: 'Your Name', brokerage: 'Your Brokerage', phone: '', theme: 'light',
+  soi: { target: 201, yieldPct: 6.6, price: 300000, commPct: 2.5, cadence: { '1st': 30, '2nd': 60, '3rd+': 90 } },
+  exp: { perMonth: 40, contactPct: 45, apptPct: 12, listPct: 50, soldPct: 75, price: 300000, commPct: 2.5 },
+  goal: { gci: 200000, inspFee: 425, inspPerMonth: 6 },
+  home: { label: 'Office', lat: 42.3087, lng: -83.4822 }
+});
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: browser storage is full or blocked'); } }
+function load() {
+  let raw = null; try { raw = localStorage.getItem(KEY); } catch (e) {}
+  if (raw) { try { S = JSON.parse(raw); } catch (e) { S = null; } }
+  if (!S || !S.v) { S = sampleData(); save(); }
+  S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
+  for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts']) S[k] = S[k] || [];
+}
+function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') a[k] = deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
+
+/* ---------- lookups ---------- */
+const byId = (list, id) => S[list].find(x => x.id === id);
+const fullName = c => [c.first, c.last].filter(Boolean).join(' ').trim() || '(no name)';
+const target = (type, id) => type === 'contact' ? byId('contacts', id) : type === 'expired' ? byId('expireds', id) : type === 'deal' ? byId('deals', id) : null;
+const targetName = (type, id) => { const t = target(type, id); if (!t) return '(removed)'; return type === 'contact' ? fullName(t) : type === 'expired' ? (t.address || '(no address)') : t.name; };
+
+/* ---------- activity ---------- */
+const ACT_KINDS = { call: 'Call', text: 'Text', email: 'Email', popby: 'Pop-by', mailer: 'Mailer', doorknock: 'Door knock', social: 'Social touch', meeting: 'Meeting', note: 'Note' };
+const OUTCOMES = { conv: 'Talked', noans: 'No answer', vm: 'Left voicemail', appt: 'Appointment set', sent: 'Sent', bad: 'Bad number', dnc: 'Do not contact' };
+function logAct(type, id, kind, outcome, note) {
+  const a = { id: uid(), at: today(), ts: Date.now(), type, tid: id, kind, outcome: outcome || '', note: note || '' };
+  S.acts.unshift(a);
+  const t = target(type, id);
+  if (t && kind !== 'note') t.lastTouch = today();
+  if (type === 'expired' && t) {
+    t.attempts = (t.attempts || 0) + (['call', 'text', 'doorknock', 'email', 'mailer'].includes(kind) ? 1 : 0);
+    if (t.status === 'new') t.status = 'working';
+    if (outcome === 'conv' && ['new', 'working'].includes(t.status)) t.status = 'talked';
+    if (outcome === 'appt') { t.status = 'appt'; ensureDealFromExpired(t); }
+    if (outcome === 'dnc') t.status = 'dead';
+  }
+  if (type === 'contact' && t && outcome === 'dnc') t.dnc = true;
+  save(); return a;
+}
+
+/* ---------- SOI math: 201 people -> $100K ---------- */
+const TIERS = ['1st', '2nd', '3rd+'];
+const tierCls = t => t === '1st' ? 't1' : t === '2nd' ? 't2' : t === '3rd+' ? 't3' : 't0';
+const isPartner = c => /referral partner/i.test(c.tags || '');
+function soiGCI(size, s = S.settings.soi) { return size * (s.yieldPct / 100) * s.price * (s.commPct / 100); }
+function soiPeopleFor(gci, s = S.settings.soi) { const per = (s.yieldPct / 100) * s.price * (s.commPct / 100); return per ? Math.ceil(gci / per) : 0; }
+/* The SOI that counts: tiered people who are not referral partners and not do-not-contact */
+const activeSOI = () => S.contacts.filter(c => TIERS.includes(c.tier) && !c.dnc && !isPartner(c));
+function cadenceFor(c) { return S.settings.soi.cadence[c.tier] || 90; }
+function dueDate(c) { return c.lastTouch ? addDays(c.lastTouch, cadenceFor(c)) : today(); }
+function overdueDays(c) { return daysBetween(dueDate(c), today()); }
+function sphereHealth() {
+  const list = activeSOI(); if (!list.length) return { pct: 0, ok: 0, n: 0 };
+  const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
+}
+
+/* ---------- Expired math ---------- */
+const EXP_STATUS = { new: 'New', working: 'Working', talked: 'Talked', appt: 'Appt set', listed: 'Listed', relisted: 'Relisted w/ other', dead: 'Dead' };
+function expScore(e) {
+  let s = 0; const d = e.expDate ? daysBetween(e.expDate, today()) : 99;
+  s += d <= 1 ? 40 : d <= 3 ? 34 : d <= 7 ? 26 : d <= 14 ? 18 : d <= 30 ? 10 : 4;
+  if (e.phone) s += 20; if (e.email) s += 5;
+  const dom = +e.dom || 0; s += dom >= 120 ? 12 : dom >= 60 ? 8 : 4;
+  const p = +e.price || 0, target = S.settings.exp.price; if (p && target) s += Math.abs(p - target) / target < .35 ? 10 : 5;
+  if ((e.attempts || 0) === 0) s += 8; if (e.status === 'talked') s += 5; if (['dead', 'listed', 'relisted'].includes(e.status)) s = 0;
+  return clamp(Math.round(s), 0, 99);
+}
+const scoreCls = n => n >= 65 ? 'hot' : n >= 40 ? 'warm' : 'cold';
+function expFunnel(s = S.settings.exp) {
+  const leads = s.perMonth * 12, convs = leads * s.contactPct / 100, appts = convs * s.apptPct / 100, listings = appts * s.listPct / 100, sold = listings * s.soldPct / 100;
+  return { leads, convs, appts, listings, sold, gci: sold * s.price * s.commPct / 100 };
+}
+
+/* ---------- deals ---------- */
+const DEAL_TYPES = { listing: 'Listing', buyer: 'Buyer', inspection: 'Inspection' };
+const STAGES = {
+  listing: ['Appointment', 'Signed', 'Active', 'Under contract', 'Closed'],
+  buyer: ['Consult', 'Signed', 'Showing', 'Under contract', 'Closed'],
+  inspection: ['Booked', 'Inspected', 'Report sent', 'Paid']
+};
+const isClosed = d => d.stage === 'Closed' || d.stage === 'Paid';
+function dealGCI(d) { return d.type === 'inspection' ? (+d.fee || S.settings.goal.inspFee) : (+d.price || 0) * (+d.commPct || 2.5) / 100; }
+function ensureDealFromExpired(e) {
+  if (S.deals.some(d => d.srcType === 'expired' && d.srcId === e.id)) return;
+  S.deals.push({ id: uid(), type: 'listing', name: (e.owner || 'Owner') + ' · ' + (e.address || ''), stage: 'Appointment', price: e.price || 0, commPct: S.settings.exp.commPct, srcType: 'expired', srcId: e.id, source: 'Expired', created: today(), updated: today(), closeDate: '' });
+}
+
+/* ---------- plans (outreach sequences) ---------- */
+const STEP_KINDS = { call: 'Call', text: 'Text', email: 'Email', mailer: 'Mailer', popby: 'Pop-by', doorknock: 'Door knock', social: 'Social touch', task: 'Task' };
+function mergeText(t, type, id) {
+  const x = target(type, id) || {}; const me = S.settings;
+  const first = type === 'contact' ? (x.first || 'there') : (String(x.owner || '').split(/[ ,&]/)[0] || 'there');
+  return String(t || '').replace(/\{first\}/g, first).replace(/\{address\}/g, x.address || 'your home').replace(/\{agent\}/g, me.agent).replace(/\{brokerage\}/g, me.brokerage).replace(/\{price\}/g, x.price ? fmt$(x.price) : 'your price').replace(/\{dom\}/g, x.dom || 'a number of');
+}
+/* Steps due today or overdue for active enrollments */
+function dueSteps() {
+  const out = [];
+  for (const en of S.enroll) {
+    if (en.status !== 'active') continue;
+    const p = byId('plans', en.planId); if (!p) continue; const t = target(en.type, en.tid); if (!t) continue;
+    const i = en.next || 0; const st = p.steps[i]; if (!st) { en.status = 'done'; continue; }
+    const due = addDays(en.start, st.day);
+    if (due <= today()) out.push({ en, plan: p, step: st, due, late: daysBetween(due, today()) });
+  }
+  return out;
+}
+function completeStep(en, outcome) {
+  const p = byId('plans', en.planId); const st = p.steps[en.next || 0];
+  if (st && st.kind !== 'task') logAct(en.type, en.tid, st.kind, outcome || (['call', 'doorknock'].includes(st.kind) ? 'noans' : 'sent'), 'Plan: ' + p.name + ' · ' + st.title);
+  en.next = (en.next || 0) + 1; if (en.next >= p.steps.length) { en.status = 'done'; if (p.repeat) { en.start = today(); en.next = 0; en.status = 'active'; en.cycles = (en.cycles || 0) + 1; } }
+  save();
+}
+function enroll(planId, type, ids) {
+  let n = 0;
+  for (const id of ids) {
+    if (S.enroll.some(e => e.planId === planId && e.tid === id && e.status === 'active')) continue;
+    S.enroll.push({ id: uid(), planId, type, tid: id, start: today(), next: 0, status: 'active' }); n++;
+  }
+  save(); return n;
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false; text = String(text).replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',' || c === '\t') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim() !== ''));
+}
+function toCSV(rows) { return rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }
+function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const normPhone = p => { const d = String(p || '').replace(/\D/g, ''); const t = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return t.length === 10 ? '(' + t.slice(0, 3) + ') ' + t.slice(3, 6) + '-' + t.slice(6) : String(p || '').trim(); };
+const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
+const smsHref = (p, body) => 'sms:' + String(p || '').replace(/[^\d+]/g, '') + (body ? '?&body=' + encodeURIComponent(body) : '');
+const normAddr = a => String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/* ---------- sample data (all invented) ---------- */
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+function sampleData() {
+  const r = rng(20271), pick = a => a[Math.floor(r() * a.length)], int = (a, b) => a + Math.floor(r() * (b - a + 1));
+  const F = ['Avery', 'Jordan', 'Taylor', 'Morgan', 'Riley', 'Casey', 'Drew', 'Jamie', 'Quinn', 'Reese', 'Parker', 'Rowan', 'Skyler', 'Emerson', 'Hayden', 'Kendall', 'Logan', 'Peyton', 'Sawyer', 'Blake', 'Cameron', 'Dakota', 'Elliot', 'Finley', 'Harper', 'Jesse', 'Kai', 'Lane', 'Marley', 'Noel', 'Oakley', 'Phoenix', 'Remy', 'Sage', 'Tatum', 'Wren'];
+  const L = ['Abbott', 'Brennan', 'Castillo', 'Dunmore', 'Ellison', 'Fairbanks', 'Galloway', 'Hollis', 'Ivers', 'Jessup', 'Kowalczyk', 'Larkin', 'Mercer', 'Novak', 'Ortega', 'Pruitt', 'Quayle', 'Rourke', 'Saltzman', 'Thibodeaux', 'Underhill', 'Vasquez', 'Whitlock', 'Yarbrough', 'Zielinski', 'Ashby', 'Bramwell', 'Corrigan', 'Delacroix', 'Eastwood'];
+  const ST = ['Maple Ridge Dr', 'Cherry Hill Rd', 'Ford Rd', 'Sheldon Rd', 'Haggerty Rd', 'Lilley Rd', 'Beck Rd', 'Warren Rd', 'Joy Rd', 'Ann Arbor Trl', 'Hines Dr', 'Main St', 'Penniman Ave', 'Six Mile Rd', 'Newburgh Rd', 'Farmington Rd', 'Wayne Rd', 'Palmer Rd', 'Cranbrook Ct', 'Willow Creek Ln', 'Briarwood Dr', 'Saddlebrook Ct'];
+  const TOWNS = [['Canton', 42.3087, -83.4822, '48187'], ['Plymouth', 42.3714, -83.4702, '48170'], ['Westland', 42.3242, -83.4002, '48185'], ['Livonia', 42.3684, -83.3527, '48154'], ['Northville', 42.4311, -83.4833, '48167'], ['Belleville', 42.2048, -83.4852, '48111']];
+  const t0 = today(); const contacts = [];
+  const sources = ['Nate SOI', 'Facebook', 'Facebook', 'Instagram', 'Past client', 'Referral'];
+  for (let i = 0; i < 140; i++) {
+    const tier = i < 14 ? '1st' : i < 58 ? '2nd' : '3rd+';
+    const town = pick(TOWNS); const first = pick(F), last = pick(L);
+    const hasAddr = r() < .7;
+    const bm = int(1, 12), bd = int(1, 28);
+    const c = {
+      id: uid(), first, last, tier, source: pick(sources), phone: r() < .8 ? normPhone('734' + int(2000000, 9999999)) : '', email: r() < .6 ? (first + '.' + last).toLowerCase() + '@example.com' : '',
+      address: hasAddr ? int(100, 49999) + ' ' + pick(ST) + ', ' + town[0] + ', MI ' + town[3] : '', lat: hasAddr ? town[1] + (r() - .5) * .05 : null, lng: hasAddr ? town[2] + (r() - .5) * .06 : null,
+      birthday: r() < .75 ? (r() < .3 ? int(1965, 2002) + '-' : '--') + pad2(bm) + '-' + pad2(bd) : '',
+      lastTouch: r() < .85 ? addDays(t0, -int(1, tier === '1st' ? 45 : tier === '2nd' ? 90 : 200)) : '',
+      homeowner: r() < .55, tags: i % 23 === 7 ? 'Referral Partner' : '', fb: '', ig: '', notes: '', segment: tier === '1st' ? pick(['Friends/Family', 'Past Client', 'SOI']) : 'SOI', created: addDays(t0, -int(30, 400))
+    };
+    contacts.push(c);
+  }
+  const owners = ['Robert & Linda', 'Michael', 'Susan', 'David & Karen', 'James', 'Patricia', 'Thomas & Mary', 'Richard', 'Barbara', 'Daniel & Lisa', 'Joseph', 'Nancy', 'Mark & Sandra', 'Steven', 'Donna'];
+  const agents = ['Brookside Realty', 'Northpoint Homes', 'Keyline Properties', 'Harbor & Main Realty', 'Summit Real Estate Group', 'Lakeshore Partners'];
+  const expireds = []; const stat = ['new', 'new', 'new', 'working', 'working', 'talked', 'appt', 'dead', 'relisted'];
+  for (let i = 0; i < 34; i++) {
+    const town = pick(TOWNS); const price = int(17, 65) * 10000 + int(0, 9) * 1000;
+    const status = i < 9 ? 'new' : pick(stat);
+    expireds.push({
+      id: uid(), address: int(100, 49999) + ' ' + pick(ST), city: town[0], zip: town[3], mls: '2024' + int(10000, 99999), owner: pick(owners) + ' ' + pick(L),
+      phone: r() < .62 ? normPhone('734' + int(2000000, 9999999)) : '', phone2: r() < .25 ? normPhone('313' + int(2000000, 9999999)) : '', email: r() < .2 ? 'owner' + i + '@example.com' : '',
+      price, dom: int(21, 260), expDate: addDays(t0, -int(0, i < 9 ? 3 : 45)), beds: int(2, 5), baths: int(1, 4), sqft: int(950, 3400), listAgent: pick(agents),
+      lat: town[1] + (r() - .5) * .05, lng: town[2] + (r() - .5) * .06, status, attempts: status === 'new' ? 0 : int(1, 7), lastTouch: status === 'new' ? '' : addDays(t0, -int(0, 10)), notes: '', created: t0
+    });
+  }
+  const deals = [
+    { type: 'listing', name: 'Larkin · 4410 Beck Rd', stage: 'Active', price: 389000, commPct: 2.5, source: 'Expired' },
+    { type: 'listing', name: 'Mercer · 1182 Penniman Ave', stage: 'Signed', price: 274900, commPct: 2.5, source: 'SOI' },
+    { type: 'listing', name: 'Hollis · 27760 Joy Rd', stage: 'Appointment', price: 315000, commPct: 2.5, source: 'Expired' },
+    { type: 'buyer', name: 'Novak family', stage: 'Showing', price: 340000, commPct: 2.5, source: 'SOI' },
+    { type: 'buyer', name: 'Ortega · first home', stage: 'Under contract', price: 229000, commPct: 2.5, source: 'Instagram' },
+    { type: 'listing', name: 'Ellison · 9021 Haggerty Rd', stage: 'Closed', price: 412000, commPct: 2.5, source: 'SOI', closeDate: addDays(t0, -40) },
+    { type: 'inspection', name: 'Inspection · 553 Wayne Rd', stage: 'Booked', fee: 425, source: 'Agent referral' },
+    { type: 'inspection', name: 'Inspection · 18240 Six Mile Rd', stage: 'Paid', fee: 450, source: 'Agent referral', closeDate: addDays(t0, -9) },
+    { type: 'inspection', name: 'Inspection · 7712 Lilley Rd', stage: 'Report sent', fee: 400, source: 'SOI' }
+  ].map(d => ({ id: uid(), created: addDays(t0, -int(5, 60)), updated: addDays(t0, -int(0, 14)), closeDate: '', ...d }));
+  const plans = [
+    { name: 'Expired: 14-day blitz', audience: 'expired', repeat: false, steps: [
+      { day: 0, kind: 'call', title: 'Call the day it expires', body: 'Hi {first}, this is {agent} with {brokerage}. I saw {address} came off the market today. Are you still thinking about selling, or have you decided to stay put?' },
+      { day: 0, kind: 'text', title: 'Text if no answer', body: 'Hi {first}, {agent} here, local agent. Saw {address} came off the market. I have a few ideas on why it didn\'t sell in {dom} days. Open to a 10 minute chat?' },
+      { day: 1, kind: 'doorknock', title: 'Door knock with a market sheet', body: 'Bring a 1-page sheet: comparable solds in the last 90 days, and your 3-point plan.' },
+      { day: 2, kind: 'call', title: 'Second call, different time of day', body: 'Try early evening. Lead with a question: "What do you think got in the way of selling?"' },
+      { day: 3, kind: 'mailer', title: 'Mail the "why it didn\'t sell" letter', body: 'Dear {first},\n\nYour home at {address} was on the market for {dom} days. Most homes that don\'t sell have one of three problems: price, presentation or exposure. I\'d like to show you which one it was, at no cost.\n\n{agent}, {brokerage}' },
+      { day: 5, kind: 'call', title: 'Third call', body: 'Short and helpful: "I pulled the solds near you this week. Want me to drop them off?"' },
+      { day: 7, kind: 'email', title: 'Email the pricing breakdown', body: 'Subject: What homes near {address} actually sold for\n\nHi {first}, here are the last 5 sales near you and what they had in common...' },
+      { day: 10, kind: 'call', title: 'Fourth call', body: 'Ask for the appointment: "Do you have 20 minutes Thursday or Saturday?"' },
+      { day: 14, kind: 'text', title: 'Final check-in, then move to monthly nurture', body: 'Hi {first}, last note from me for now. If you decide to try again in the spring, I\'d love to help. {agent}' }
+    ] },
+    { name: '1st tier: monthly call', audience: 'contact', repeat: true, steps: [
+      { day: 0, kind: 'call', title: 'Catch-up call (FORD: family, occupation, recreation, dreams)', body: 'No ask. Ask about their family, work, plans. Note one thing to follow up on.' },
+      { day: 14, kind: 'text', title: 'Value text: something useful or personal', body: 'Hey {first}! Saw this and thought of you...' },
+      { day: 30, kind: 'popby', title: 'Quarterly pop-by (every 3rd cycle)', body: 'Small seasonal gift. Ask: "Who do you know thinking about moving this year?"' }
+    ] },
+    { name: '2nd tier: every 60 days', audience: 'contact', repeat: true, steps: [
+      { day: 0, kind: 'text', title: 'Personal text', body: 'Hey {first}, it\'s {agent}! How have you been?' },
+      { day: 30, kind: 'social', title: 'Comment on a recent post or send a DM', body: 'Genuine comment. No pitch.' },
+      { day: 60, kind: 'call', title: 'Check-in call', body: 'Catch up. Mention one market stat for their neighborhood.' }
+    ] },
+    { name: '3rd+: quarterly reminders', audience: 'contact', repeat: true, steps: [
+      { day: 0, kind: 'email', title: 'Market update email', body: 'Subject: What your home is worth this quarter\n\nHi {first}, quick update on home values in your area...' },
+      { day: 45, kind: 'social', title: 'Engage on social', body: 'Like or comment on something they posted.' },
+      { day: 90, kind: 'mailer', title: 'Just-sold or market postcard', body: 'Postcard with a recent sale and your face. Keeps "real estate person" top of mind.' }
+    ] },
+    { name: 'New contact: welcome to my sphere', audience: 'contact', repeat: false, steps: [
+      { day: 0, kind: 'text', title: 'Say hi and let them know what you do', body: 'Hey {first}! Adding you to my contacts. I help people buy and sell homes around here, so if real estate ever comes up, I\'m your person.' },
+      { day: 3, kind: 'call', title: 'Ask the 3 questions', body: 'Confirm address, birthday, and whether they own or rent.' },
+      { day: 10, kind: 'mailer', title: 'Handwritten note', body: 'Great catching up, {first}. Here if you ever need anything.' }
+    ] }
+  ].map(p => ({ id: uid(), ...p, steps: p.steps.map(s => ({ id: uid(), ...s })) }));
+  const s = { v: 1, contacts, expireds, deals, plans, enroll: [], acts: [], settings: DEFAULT_SETTINGS(), sample: true };
+  // a few enrollments and a month of activity so the dashboards have something to show
+  const blitz = plans[0];
+  expireds.filter(e => ['new', 'working'].includes(e.status)).slice(0, 12).forEach((e, i) => s.enroll.push({ id: uid(), planId: blitz.id, type: 'expired', tid: e.id, start: addDays(t0, -int(0, 6)), next: i % 3, status: 'active' }));
+  contacts.filter(c => c.tier === '1st').forEach(c => s.enroll.push({ id: uid(), planId: plans[1].id, type: 'contact', tid: c.id, start: addDays(t0, -int(0, 35)), next: 0, status: 'active' }));
+  for (let d = 0; d < 30; d++) {
+    const n = int(3, 14);
+    for (let k = 0; k < n; k++) {
+      const isExp = r() < .55; const kind = isExp ? pick(['call', 'call', 'call', 'text', 'doorknock']) : pick(['call', 'text', 'text', 'email', 'popby', 'social']);
+      const t = isExp ? pick(expireds) : pick(contacts);
+      s.acts.push({ id: uid(), at: addDays(t0, -d), ts: Date.now() - d * 864e5 - k * 6e4, type: isExp ? 'expired' : 'contact', tid: t.id, kind, outcome: kind === 'call' ? pick(['noans', 'noans', 'vm', 'conv', 'conv', 'appt']) : 'sent', note: '' });
+    }
+  }
+  s.acts.sort((a, b) => b.ts - a.ts);
+  return s;
+}
+
+/* ============================================================
+   Shell, router, shared UI (toast, modal, drawers, logging), Today
+   ============================================================ */
+const ICONS = {
+  today: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>',
+  soi: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="10.5" stroke-dasharray="2 3"/>',
+  expireds: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M9 15l6 4M15 15l-6 4"/>',
+  pipeline: '<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/>',
+  map: '<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  plans: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="12" r="2"/><path d="M8 6h4a4 4 0 014 4v0M8 18h4a4 4 0 004-4"/>',
+  goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+};
+const NAV = [['today', 'Today'], ['soi', 'Sphere (SOI)'], ['expireds', 'Expireds'], ['pipeline', 'Pipeline'], ['map', 'Map & routes'], ['plans', 'Outreach plans'], ['goals', 'Goals'], ['settings', 'Settings & import']];
+const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
+const STEP_ICO = { call: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>', text: '<path d="M4 5h16v11H8l-4 4z"/>', email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', mailer: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M15 9h3v3h-3z"/>', popby: '<rect x="4" y="9" width="16" height="11" rx="1"/><path d="M12 9v11M4 13h16M12 9c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>', doorknock: '<path d="M6 21V3h12v18"/><circle cx="14.5" cy="12" r="1"/>', social: '<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10"/>', task: '<path d="M4 12l5 5L20 6"/>', meeting: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 3-6 6-6s6 2.5 6 6M15 14c3 0 6 2 6 5"/>', note: '<path d="M5 4h10l4 4v12H5z"/><path d="M8 12h8M8 16h5"/>' };
+const sico = k => `<span class="ni n-${k}"><svg viewBox="0 0 24 24">${STEP_ICO[k] || STEP_ICO.task}</svg></span>`;
+
+let route = 'today', routeArg = '';
+const views = {};
+function go(r, arg) { location.hash = '#/' + r + (arg ? '/' + encodeURIComponent(arg) : ''); }
+function readHash() { const p = location.hash.replace(/^#\/?/, '').split('/'); route = NAV.some(n => n[0] === p[0]) ? p[0] : 'today'; routeArg = p[1] ? decodeURIComponent(p[1]) : ''; }
+function navCounts() {
+  return { today: todayItems().total, expireds: S.expireds.filter(e => e.status === 'new').length, soi: activeSOI().filter(c => overdueDays(c) > 0).length };
+}
+function renderNav() {
+  const cnt = navCounts();
+  const html = NAV.map(([k, label]) => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${label}</span>${cnt[k] ? `<b>${cnt[k] > 999 ? '999+' : cnt[k]}</b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = html;
+  $('#bottom').innerHTML = NAV.filter(n => n[0] !== 'settings').map(([k, label]) => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${label.split(' ')[0]}</span></a>`).join('') + `<a class="nav-i${route === 'settings' ? ' on' : ''}" href="#/settings">${ico('settings')}<span>More</span></a>`;
+}
+function render() {
+  readHash(); document.documentElement.dataset.theme = S.settings.theme;
+  renderNav();
+  const main = $('#main'); main.className = 'main' + (route === 'map' ? ' full' : '');
+  if (window.__mapCleanup) { window.__mapCleanup(); window.__mapCleanup = null; }
+  try { views[route](main, routeArg); } catch (e) { console.error(e); main.innerHTML = `<div class="pad"><h1>Something went wrong</h1><p class="muted">${esc(e.message)}</p></div>`; }
+  if (route !== 'map') main.scrollTop = main.__keep && main.__keepRoute === route ? main.__keep : 0;
+  main.__keep = 0;
+}
+function rerender() { const m = $('#main'); m.__keep = m.scrollTop; m.__keepRoute = route; render(); }
+
+/* ---------- toast / modal / drawer ---------- */
+let toastT;
+function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+function modal(html, opts = {}) {
+  closeModal(); const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="modal-box${opts.wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+  m.addEventListener('mousedown', e => { if (e.target === m) closeModal(); });
+  document.body.appendChild(m); const f = m.querySelector('input,select,textarea,button'); if (f) f.focus(); return m.firstChild;
+}
+function closeModal() { const m = $('#modal'); if (m) m.remove(); }
+function drawer(html) { closeDrawer(); const d = document.createElement('aside'); d.className = 'drawer'; d.id = 'drawer'; d.innerHTML = `<button class="btn sm ghost x" data-act="close-drawer" aria-label="Close">✕</button>` + html; document.body.appendChild(d); return d; }
+function closeDrawer() { const d = $('#drawer'); if (d) d.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#modal')) closeModal(); else closeDrawer(); } });
+function confirmBox(msg, yesLabel, onYes) {
+  const b = modal(`<h2>Are you sure?</h2><p>${msg}</p><div class="mf"><button class="btn" data-x>Cancel</button><button class="btn danger" data-y>${esc(yesLabel)}</button></div>`);
+  b.querySelector('[data-x]').onclick = closeModal; b.querySelector('[data-y]').onclick = () => { closeModal(); onYes(); };
+}
+
+/* ---------- quick log ---------- */
+const QUICK = [['call', 'conv', 'Called · talked'], ['call', 'noans', 'Called · no answer'], ['call', 'vm', 'Left voicemail'], ['text', 'sent', 'Texted'], ['email', 'sent', 'Emailed'], ['doorknock', 'conv', 'Door knock · talked'], ['doorknock', 'noans', 'Door knock · no one home'], ['popby', 'sent', 'Pop-by'], ['mailer', 'sent', 'Mailed'], ['social', 'sent', 'Social touch'], ['meeting', 'appt', 'Appointment set']];
+function logButtons(type, id) {
+  const list = type === 'contact' ? QUICK.filter(q => !['doorknock'].includes(q[0])) : QUICK.filter(q => !['popby', 'social'].includes(q[0]));
+  return `<div class="logbtns">${list.map(q => `<button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="${q[0]}" data-out="${q[1]}">${q[2]}</button>`).join('')}</div>
+  <div class="inline" style="margin-top:8px"><input class="grow" id="lognote" placeholder="Add a note (optional), then pick what happened"><button class="btn sm" data-act="quicklog" data-type="${type}" data-id="${id}" data-kind="note" data-out="">Save note</button></div>`;
+}
+function doQuickLog(el) {
+  const { type, id, kind, out } = el.dataset; const note = ($('#lognote') || {}).value || '';
+  if (kind === 'note' && !note.trim()) { toast('Type a note first'); return; }
+  logAct(type, id, kind, out, note.trim());
+  toast((kind === 'note' ? 'Note saved' : 'Logged: ' + (ACT_KINDS[kind] || kind) + (out ? ' · ' + (OUTCOMES[out] || out) : '')));
+  if (out === 'appt' && type === 'contact') { const c = target(type, id); offerDeal(c); }
+  reopenDetail(); rerender();
+}
+function offerDeal(c) {
+  const b = modal(`<h2>Appointment set with ${esc(fullName(c))}</h2><p>Add it to your pipeline?</p><div class="mf"><button class="btn" data-x>Not now</button><button class="btn" data-t="buyer">Buyer consult</button><button class="btn pri" data-t="listing">Listing appointment</button></div>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  $$('[data-t]', b).forEach(x => x.onclick = () => { const t = x.dataset.t; S.deals.push({ id: uid(), type: t, name: fullName(c), stage: STAGES[t][0], price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: 'SOI', created: today(), updated: today(), closeDate: '' }); save(); closeModal(); toast('Added to pipeline'); rerender(); });
+}
+function timeline(type, id) {
+  const list = S.acts.filter(a => a.type === type && a.tid === id).slice(0, 40);
+  if (!list.length) return '<p class="muted small">No activity yet.</p>';
+  return `<ul class="timeline">${list.map(a => `<li><time>${niceDate(a.at)}</time><div>${sico(a.kind)} <b>${esc(ACT_KINDS[a.kind] || a.kind)}</b>${a.outcome ? ' · ' + esc(OUTCOMES[a.outcome] || a.outcome) : ''}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}</div></li>`).join('')}</ul>`;
+}
+function planPicker(type, id) {
+  const plans = S.plans.filter(p => p.audience === (type === 'contact' ? 'contact' : 'expired') || p.audience === 'any');
+  const active = S.enroll.filter(e => e.tid === id && e.status === 'active');
+  return `${active.map(en => { const p = byId('plans', en.planId); if (!p) return ''; const st = p.steps[en.next || 0]; return `<div class="inline small" style="margin-bottom:6px">${sico(st ? st.kind : 'task')}<span class="grow"><b>${esc(p.name)}</b><br><span class="muted">Next: ${st ? esc(st.title) + ' · ' + niceDate(addDays(en.start, st.day)) : 'done'}</span></span><button class="btn sm ghost" data-act="unenroll" data-id="${en.id}">Stop</button></div>`; }).join('')}
+  <div class="inline"><select id="planpick" class="grow"><option value="">Start an outreach plan…</option>${plans.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><button class="btn sm" data-act="enroll-one" data-type="${type}" data-id="${id}">Start</button></div>`;
+}
+
+/* ---------- detail drawers ---------- */
+let detailOpen = null;
+function reopenDetail() { if (detailOpen && $('#drawer')) (detailOpen.type === 'contact' ? openContact : openExpired)(detailOpen.id); }
+function openContact(id) {
+  const c = byId('contacts', id); if (!c) return; detailOpen = { type: 'contact', id };
+  const nb = nextBirthday(c.birthday); const od = overdueDays(c);
+  const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  drawer(`<div class="eyebrow">Sphere contact</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
+  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${isPartner(c) ? '<span class="tag acc">Referral partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}</div>
+  <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
+  <div class="callout${od > 0 ? ' warn' : ' good'}" style="margin-bottom:12px"><b>${c.tier ? (od > 0 ? `Touch is ${od} day${od === 1 ? '' : 's'} overdue` : `Next touch due ${niceDate(dueDate(c))}`) : 'Give them a tier to set a touch rhythm'}</b><div class="small muted">Last touch: ${ago(c.lastTouch)}${c.tier ? ` · ${c.tier} tier = every ${cadenceFor(c)} days` : ''}${nb ? ` · Birthday ${niceDate(nb)}` : ''}</div></div>
+  <h3>Log a touch</h3>${logButtons('contact', c.id)}
+  <h3>Outreach plan</h3>${planPicker('contact', c.id)}
+  <h3>Details</h3>
+  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags'], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : c[k])}"></label>`).join('')}
+  <label class="f wide check"><span>Homeowner?</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
+  <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
+  <div class="inline"><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <h3>History</h3>${timeline('contact', c.id)}`);
+}
+const fmtBday = b => { if (!b) return ''; const m = b.match(/^(\d{4}|-)-?(\d{2})-(\d{2})$/) || b.match(/^--(\d{2})-(\d{2})$/); if (!m) return b; return b.startsWith('--') ? b.slice(2).replace('-', '/') : b.slice(5, 7) + '/' + b.slice(8, 10) + '/' + b.slice(0, 4); };
+function openExpired(id) {
+  const e = byId('expireds', id); if (!e) return; detailOpen = { type: 'expired', id };
+  const sc = expScore(e); const en = S.enroll.find(x => x.tid === e.id && x.status === 'active'); const p = en && byId('plans', en.planId); const st = p && p.steps[en.next || 0];
+  const daysOff = e.expDate ? daysBetween(e.expDate, today()) : null;
+  drawer(`<div class="eyebrow">Expired listing</div><h2 style="margin:0 0 2px">${esc(e.address || '(no address)')}</h2><p class="muted" style="margin-bottom:8px">${esc([e.city, e.zip].filter(Boolean).join(', '))}${e.mls ? ' · MLS ' + esc(e.mls) : ''}</p>
+  <div class="inline" style="margin-bottom:10px"><span class="score ${scoreCls(sc)}" title="Lead score">${sc}</span><select data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="small muted">${daysOff == null ? '' : daysOff <= 0 ? 'Expired today' : 'Expired ' + daysOff + ' day' + (daysOff === 1 ? '' : 's') + ' ago'} · ${e.attempts || 0} attempts</span></div>
+  <div class="inline" style="margin-bottom:12px">${e.phone ? `<a class="btn pri sm" href="${telHref(e.phone)}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">Call ${esc(e.phone)}</a><a class="btn sm" href="${smsHref(e.phone, st && st.kind === 'text' ? mergeText(st.body, 'expired', e.id) : '')}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="text">Text</a>` : '<span class="small warn-t">No phone yet: skip trace it or door knock</span>'}${e.phone2 ? `<a class="btn sm" href="${telHref(e.phone2)}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">Call alt</a>` : ''}${e.email ? `<a class="btn sm" href="mailto:${esc(e.email)}">Email</a>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.address, e.city, 'MI', e.zip].filter(Boolean).join(' '))}">Map</a></div>
+  <dl class="kv" style="margin-bottom:12px"><dt>Owner</dt><dd>${esc(e.owner || '—')}</dd><dt>Was listed at</dt><dd>${e.price ? fmt$(e.price) : '—'}</dd><dt>Days on market</dt><dd>${e.dom || '—'}</dd><dt>Home</dt><dd>${[e.beds && e.beds + ' bd', e.baths && e.baths + ' ba', e.sqft && (+e.sqft).toLocaleString() + ' sqft'].filter(Boolean).join(' · ') || '—'}</dd><dt>Listed with</dt><dd>${esc(e.listAgent || '—')}</dd></dl>
+  ${st ? `<h3>Next step: ${esc(st.title)}</h3><div class="script">${esc(mergeText(st.body, 'expired', e.id))}</div><div class="inline" style="margin-top:6px"><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Mark step done</button><span class="small muted">${esc(p.name)} · step ${(en.next || 0) + 1} of ${p.steps.length}</span></div>` : ''}
+  <h3>Log a touch</h3>${logButtons('expired', e.id)}
+  <h3>Outreach plan</h3>${planPicker('expired', e.id)}
+  <h3>Details</h3><div class="grid2">${[['owner', 'Owner', 1], ['phone', 'Phone'], ['phone2', 'Alt phone'], ['email', 'Email', 1], ['address', 'Address', 1], ['city', 'City'], ['zip', 'ZIP'], ['price', 'List price'], ['dom', 'Days on market'], ['expDate', 'Expired on (YYYY-MM-DD)'], ['listAgent', 'Listing brokerage']].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${e.id}" data-list="expireds" value="${esc(e[k])}"></label>`).join('')}
+  <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${e.id}" data-list="expireds">${esc(e.notes)}</textarea></label></div>
+  <div class="inline"><button class="btn sm" data-act="exp-to-deal" data-id="${e.id}">Add listing appointment to pipeline</button><button class="btn sm ghost" data-act="del-expired" data-id="${e.id}">Delete</button></div>
+  <h3>History</h3>${timeline('expired', e.id)}`);
+}
+function openLogModal(type, id, kind) {
+  const name = targetName(type, id);
+  const outs = kind === 'call' || kind === 'doorknock' ? ['conv', 'noans', 'vm', 'appt', 'bad', 'dnc'] : ['sent', 'conv', 'appt'];
+  const b = modal(`<h2>${esc(ACT_KINDS[kind])}: ${esc(name)}</h2><p class="muted">How did it go?</p><div class="logbtns" style="margin:10px 0">${outs.map(o => `<button class="btn${o === 'appt' ? ' pri' : ''}" data-o="${o}">${OUTCOMES[o]}</button>`).join('')}</div><label class="f"><span>Note</span><input id="mlnote" placeholder="Optional"></label><div class="mf"><button class="btn ghost" data-x>Skip</button></div>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  $$('[data-o]', b).forEach(x => x.onclick = () => { logAct(type, id, kind, x.dataset.o, $('#mlnote').value.trim()); closeModal(); toast('Logged'); if (x.dataset.o === 'appt' && type === 'contact') offerDeal(target(type, id)); reopenDetail(); rerender(); });
+}
+
+/* ---------- field editing (drawers, tables) ---------- */
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-field]'); if (!el || !el.dataset.list) return;
+  const item = byId(el.dataset.list, el.dataset.id); if (!item) return;
+  let v = el.value; const f = el.dataset.field;
+  if (f === 'birthday') v = normDate(v); if (f === 'expDate') v = normDate(v); if (f === 'phone' || f === 'phone2') v = normPhone(v);
+  if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
+  if (f === 'homeowner') v = v === '' ? null : v === '1';
+  if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
+  item[f] = v; if (el.dataset.list === 'deals') item.updated = today(); save(); toast('Saved');
+  if (['tier', 'status', 'stage'].includes(f)) { rerender(); reopenDetail(); }
+});
+
+/* ---------- Today ---------- */
+function todayItems() {
+  const t = today();
+  const steps = dueSteps();
+  const inPlan = new Set(steps.map(s => s.en.tid));
+  const freshExp = S.expireds.filter(e => e.status === 'new' && !inPlan.has(e.id)).sort((a, b) => expScore(b) - expScore(a));
+  const sphere = activeSOI().filter(c => overdueDays(c) > 0 && !inPlan.has(c.id) && !S.enroll.some(en => en.tid === c.id && en.status === 'active'))
+    .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || overdueDays(b) - overdueDays(a));
+  const bdays = S.contacts.filter(c => { const n = nextBirthday(c.birthday); return n && daysBetween(t, n) <= 7 && !c.dnc; }).sort((a, b) => nextBirthday(a.birthday).localeCompare(nextBirthday(b.birthday)));
+  const stalled = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost' && daysBetween(d.updated || d.created, t) >= 10);
+  return { steps, freshExp, sphere, bdays, stalled, total: steps.length + freshExp.length + Math.min(sphere.length, 15) + bdays.length + stalled.length };
+}
+function actionBtns(type, id, phone) {
+  return `${phone ? `<a class="btn sm pri" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
+}
+views.today = (main) => {
+  const T = todayItems(); const t = today();
+  const doneToday = S.acts.filter(a => a.at === t && a.kind !== 'note');
+  const convToday = doneToday.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length;
+  const g = dailyTargets();
+  const SOI = activeSOI(); const h = sphereHealth();
+  const sphereShow = T.sphere.slice(0, 15);
+  main.innerHTML = `<div class="pad">
+  <div class="head"><div><div class="eyebrow">${new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>Today</h1><p class="lede">Expireds first, while they're fresh. Then the people who already know, like and trust you.</p></div>
+  <div class="inline"><button class="btn" data-act="add-contact">+ Contact</button><button class="btn pri" data-act="add-expired">+ Expired</button></div></div>
+  <div class="tiles">
+    <div class="tile ${convToday >= g.convs ? 'good' : 'acc'}"><b>${convToday}<small style="font-size:1rem;color:var(--muted)"> / ${g.convs}</small></b><span>conversations today</span></div>
+    <div class="tile"><b>${doneToday.length}<small style="font-size:1rem;color:var(--muted)"> / ${g.touches}</small></b><span>touches logged today</span></div>
+    <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
+    <button class="tile ${h.pct < 60 ? 'warn' : 'good'}" data-act="go" data-to="soi"><b>${h.pct}%</b><span>sphere touched on time (${h.ok}/${h.n})</span></button>
+    <div class="tile"><b>${T.bdays.length}</b><span>birthdays this week</span></div>
+  </div>
+  ${section('1 · Fresh expireds: call before other agents do', 'k-exp', 'Expired', T.freshExp.slice(0, 20).map(e => {
+    const d = e.expDate ? daysBetween(e.expDate, t) : null; const sc = expScore(e);
+    return `<li class="row ${d != null && d <= 1 ? 'sev-3' : ''}"><span class="score ${scoreCls(sc)}">${sc}</span><div class="row-main"><div class="row-t">${esc(e.address)} <span class="muted small">${esc(e.city || '')}</span></div><div class="row-s">${esc(e.owner || 'Owner unknown')} · was ${e.price ? fmtK(e.price) : '—'} · ${e.dom || '?'} DOM · ${d == null ? '' : d <= 0 ? 'expired today' : 'expired ' + d + 'd ago'}${e.phone ? '' : ' · <span class="warn-t">no phone</span>'}</div></div><div class="row-act">${actionBtns('expired', e.id, e.phone)}<button class="btn sm" data-act="start-blitz" data-id="${e.id}">Start blitz</button></div></li>`;
+  }), T.freshExp.length > 20 ? `<a class="linkb" href="#/expireds">All ${T.freshExp.length} new expireds</a>` : '', 'No new expireds. Import today\'s MLS expired list in Settings & import.')}
+  ${section('2 · Outreach plan steps due', 'k-plan', 'Plan', T.steps.sort((a, b) => (a.en.type === 'expired' ? 0 : 1) - (b.en.type === 'expired' ? 0 : 1) || b.late - a.late).slice(0, 30).map(({ en, plan, step, late }) => {
+    const tg = target(en.type, en.tid);
+    return `<li class="row ${late > 2 ? 'sev-2' : ''}">${sico(step.kind)}<div class="row-main"><div class="row-t">${esc(step.title)}</div><div class="row-s"><button class="linkb" data-act="open-${en.type}" data-id="${en.tid}">${esc(targetName(en.type, en.tid))}</button> · ${esc(plan.name)}${late > 0 ? ` · <span class="warn-t">${late}d late</span>` : ''}</div></div><div class="row-act">${tg && tg.phone && ['call', 'text'].includes(step.kind) ? `<a class="btn sm" href="${step.kind === 'call' ? telHref(tg.phone) : smsHref(tg.phone, mergeText(step.body, en.type, en.tid))}">${step.kind === 'call' ? 'Call' : 'Text'}</a>` : ''}<button class="btn sm" data-act="show-step" data-id="${en.id}">Script</button><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Done</button></div></li>`;
+  }), '', 'Nothing due from your plans. Start a plan on a contact or expired to build a rhythm.')}
+  ${section(`3 · Sphere touches due (${T.sphere.length})`, 'k-soi', 'Sphere', sphereShow.map(c => `<li class="row ${c.tier === '1st' ? 'sev-2' : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">Last touch ${ago(c.lastTouch)} · ${overdueDays(c)}d overdue${c.homeowner ? ' · homeowner' : ''}</div></div><div class="row-act">${actionBtns('contact', c.id, c.phone)}</div></li>`), T.sphere.length > 15 ? `<a class="linkb" href="#/soi">See all ${T.sphere.length} in Sphere</a>` : '', SOI.length ? 'Everyone in your sphere is touched on time.' : 'Import your SOI spreadsheet in Settings & import.')}
+  ${section('4 · Birthdays this week', 'k-bday', 'Birthday', T.bdays.map(c => { const n = nextBirthday(c.birthday); const d = daysBetween(t, n); return `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${d === 0 ? '<b class="crit-t">Today!</b>' : d === 1 ? 'Tomorrow' : niceDate(n)}</div></div><div class="row-act">${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text happy birthday</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button></div></li>`; }), '', 'No birthdays in the next 7 days.')}
+  ${T.stalled.length ? section('5 · Deals with no update in 10+ days', 'k-deal', 'Deal', T.stalled.map(d => `<li class="row sev-2"><span class="kind k-deal">${DEAL_TYPES[d.type]}</span><div class="row-main"><div class="row-t">${esc(d.name)}</div><div class="row-s">${esc(d.stage)} · last update ${ago(d.updated || d.created)}</div></div><div class="row-act"><button class="btn sm" data-act="edit-deal" data-id="${d.id}">Update</button></div></li>`), '', '') : ''}
+  </div>`;
+};
+function section(title, kcls, klabel, items, foot, emptyMsg) {
+  return `<h2>${title}</h2>${items.length ? `<ul class="rows">${items.join('')}</ul>${foot ? `<p style="margin-top:6px">${foot}</p>` : ''}` : `<div class="rows"><p class="empty">${emptyMsg}</p></div>`}`;
+}
+
+/* ============================================================
+   The two legs: Sphere (201 people -> $100K) and Expireds (listings)
+   ============================================================ */
+const soiUI = { tier: 'all', q: '', due: false, src: '', sort: 'due', limit: 150, sel: new Set() };
+views.soi = (main) => {
+  const s = S.settings.soi; const SOI = activeSOI(); const n = SOI.length;
+  const gci = soiGCI(n); const need = Math.max(0, s.target - n); const h = sphereHealth();
+  const byTier = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const ok = list.filter(c => overdueDays(c) <= 0).length; return { t, n: list.length, ok, pct: list.length ? Math.round(ok / list.length * 100) : 0 }; });
+  const untiered = S.contacts.filter(c => !TIERS.includes(c.tier) && !c.dnc).length;
+  const partners = S.contacts.filter(isPartner).length;
+  const per = soiGCI(1);
+  main.innerHTML = `<div class="pad">
+  <div class="head"><div><div class="eyebrow">Leg 1 · Sphere of influence</div><h1>201 people who know, like and trust you</h1>
+  <p class="lede">Keep <b>${s.target}+ people</b> in a real relationship and touch them on rhythm, and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Every person you add is worth about <b>${fmt$(per)}</b> a year.</p></div>
+  <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">+ Contact</button></div></div>
+  <div class="split">
+   <div>
+    <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b> · counts 1st, 2nd and 3rd+ tiers, not referral partners or do-not-contacts</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
+    <div class="cols3" style="margin-top:12px">${byTier.map(b => `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">every ${s.cadence[b.t]} days</span></div><b style="font:800 1.7rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% touched on time</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div></button>`).join('')}</div>
+    ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>: they don't count toward your ${s.target} until they do.</p>` : ''}
+   </div>
+   <div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year · ${s.yieldPct}% of your sphere buys, sells or refers each year · ${fmtK(s.price)} average price · ${s.commPct}% commission</span><span><button class="linkb" style="color:#fff" data-act="go" data-to="goals">Change these assumptions</button></span></div>
+  </div>
+  <h2>Everyone in your sphere</h2>
+  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['partner', 'Referral partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
+  <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Overdue only</button>
+  <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
+  <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most overdue</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
+  <div id="soibulk"></div><div id="soitable"></div>
+  <p class="small muted" style="margin-top:8px">${partners} referral partners and ${S.contacts.filter(c => c.dnc).length} do-not-contacts are tracked but not counted. Change tier rhythms in Goals.</p>
+  </div>`;
+  $('#soiq').oninput = e => { soiUI.q = e.target.value; soiUI.limit = 150; drawSoiTable(); };
+  $('#soisort').onchange = e => { soiUI.sort = e.target.value; drawSoiTable(); };
+  drawSoiTable();
+};
+function soiFiltered() {
+  const q = soiUI.q.toLowerCase().trim();
+  let list = S.contacts.filter(c => {
+    if (soiUI.tier === 'none') { if (TIERS.includes(c.tier)) return false; } else if (soiUI.tier === 'partner') { if (!isPartner(c)) return false; } else if (soiUI.tier !== 'all' && c.tier !== soiUI.tier) return false;
+    if (soiUI.due && !(TIERS.includes(c.tier) && overdueDays(c) > 0)) return false;
+    if (q && ![fullName(c), c.phone, c.email, c.tags, c.source, c.segment, c.address].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const by = { due: (a, b) => (TIERS.includes(b.tier) ? overdueDays(b) : -999) - (TIERS.includes(a.tier) ? overdueDays(a) : -999), name: (a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''), tier: (a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9) || (a.last || '').localeCompare(b.last || ''), bday: (a, b) => (nextBirthday(a.birthday) || '9').localeCompare(nextBirthday(b.birthday) || '9') };
+  return list.sort(by[soiUI.sort]);
+}
+function drawSoiTable() {
+  const list = soiFiltered(); const shown = list.slice(0, soiUI.limit);
+  $('#soitable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="soiall" aria-label="Select all shown"></th><th>Tier</th><th>Name</th><th>Phone</th><th>Last touch</th><th>Next due</th><th>Birthday</th><th>Source</th><th>Plan</th></tr></thead><tbody>${shown.map(c => {
+    const od = TIERS.includes(c.tier) ? overdueDays(c) : null; const en = S.enroll.find(x => x.tid === c.id && x.status === 'active'); const p = en && byId('plans', en.planId);
+    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${ago(c.lastTouch)}</td><td>${od == null ? '<span class="muted">—</span>' : od > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${od}d overdue</span>` : niceDate(dueDate(c))}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td>${esc(c.source || '')}</td><td class="small">${p ? esc(p.name) : ''}</td></tr>`;
+  }).join('')}</tbody></table></div>${list.length > shown.length ? `<p style="margin-top:8px"><button class="btn sm" data-act="soi-more">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>` : `<p class="small muted" style="margin-top:6px">${list.length} contacts</p>`}` : '<div class="rows"><p class="empty">No contacts match.</p></div>';
+  const all = $('#soiall'); if (all) all.onchange = () => { shown.forEach(c => all.checked ? soiUI.sel.add(c.id) : soiUI.sel.delete(c.id)); drawSoiTable(); };
+  $$('.soisel').forEach(x => x.onchange = () => { x.checked ? soiUI.sel.add(x.value) : soiUI.sel.delete(x.value); drawSoiBulk(); });
+  drawSoiBulk();
+}
+function drawSoiBulk() {
+  const n = soiUI.sel.size; const el = $('#soibulk'); if (!el) return;
+  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="bulktier"><option value="">Set tier…</option>${TIERS.map(t => `<option>${t}</option>`).join('')}</select><select id="bulkplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'expired').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><button class="btn sm" data-act="soi-bulk-map">Show on map</button><button class="btn sm" data-act="soi-bulk-export">Export CSV</button><button class="btn sm ghost" data-act="soi-bulk-clear">Clear</button></div></div>` : '';
+  if (!n) return;
+  $('#bulktier').onchange = e => { const t = e.target.value; if (!t) return; S.contacts.forEach(c => { if (soiUI.sel.has(c.id)) c.tier = t; }); save(); toast(n + ' set to ' + t); rerender(); };
+  $('#bulkplan').onchange = e => { const p = e.target.value; if (!p) return; const k = enroll(p, 'contact', [...soiUI.sel]); toast(k + ' started on ' + byId('plans', p).name); rerender(); };
+}
+
+/* ---------- Expireds ---------- */
+const expUI = { st: 'open', q: '', phone: false, sort: 'score', sel: new Set() };
+views.expireds = (main) => {
+  const E = S.expireds; const by = k => E.filter(e => e.status === k).length; const yr = String(new Date().getFullYear());
+  const f = expFunnel(); const s = S.settings.exp;
+  const acts = S.acts.filter(a => a.type === 'expired' && daysBetween(a.at, today()) < 30);
+  const calls = acts.filter(a => a.kind === 'call').length, convs = acts.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length, appts = acts.filter(a => a.outcome === 'appt').length;
+  const listings = S.deals.filter(d => d.type === 'listing' && d.source === 'Expired' && ['Signed', 'Active', 'Under contract', 'Closed'].includes(d.stage) && (d.created || '').startsWith(yr)).length;
+  main.innerHTML = `<div class="pad">
+  <div class="head"><div><div class="eyebrow">Leg 2 · Listings from expireds</div><h1>Expired listing outreach</h1>
+  <p class="lede">These owners already raised their hand: they wanted to sell and it didn't happen. Call <b>the day it expires</b>, follow a 14-day plan, and win the listing. Listings keep you in business when the market slows.</p></div>
+  <div class="inline"><button class="btn" data-act="import" data-kind="expired">Import MLS expireds</button><button class="btn pri" data-act="add-expired">+ Expired</button></div></div>
+  <div class="tiles">${[['new', 'New: call today', 'crit'], ['working', 'Working'], ['talked', 'Talked to owner'], ['appt', 'Appointments set', 'acc']].map(([k, l, c]) => `<button class="tile ${c || ''}" data-act="exp-st" data-s="${k}"><b>${by(k)}</b><span>${l}</span></button>`).join('')}<div class="tile good"><b>${listings}</b><span>listings taken from expireds this year</span></div></div>
+  <div class="cols2" style="margin-top:14px">
+   <div class="card"><h3>Last 30 days</h3><ul class="funnel">${[['Calls made', calls, calls], ['Conversations', convs, calls], ['Appointments', appts, calls]].map(([l, v, mx]) => `<li><span>${l}</span><span class="bar"><i style="width:${mx ? v / mx * 100 : 0}%"></i></span><b>${v}</b></li>`).join('')}</ul><p class="small muted" style="margin-top:6px">${calls ? `${pct(convs / calls * 100)} of calls became conversations; ${convs ? pct(appts / convs * 100) : '0%'} of those became appointments.` : 'Log calls to see your conversion rates.'}</p></div>
+   <div class="card"><h3>Your annual expired plan</h3><ul class="funnel">${[['Expireds worked', f.leads], ['Conversations', f.convs], ['Appointments', f.appts], ['Listings taken', f.listings], ['Listings sold', f.sold]].map(([l, v]) => `<li><span>${l}</span><span class="bar t2"><i style="width:${f.leads ? v / f.leads * 100 : 0}%"></i></span><b>${Math.round(v)}</b></li>`).join('')}</ul><p class="small" style="margin-top:6px">= <b>${fmtK(f.gci)} GCI</b> from ${s.perMonth} expireds a month. <button class="linkb" data-act="go" data-to="goals">Change assumptions</button></p></div>
+  </div>
+  <h2>Expired listings</h2>
+  <div class="tools"><div class="chips">${[['open', 'Open'], ['new', 'New'], ['working', 'Working'], ['talked', 'Talked'], ['appt', 'Appt set'], ['listed', 'Listed'], ['dead', 'Dead / relisted'], ['all', 'All']].map(([k, l]) => `<button class="chip${expUI.st === k ? ' on' : ''}" data-act="exp-st" data-s="${k}">${l}</button>`).join('')}</div>
+  <button class="chip${expUI.phone ? ' on' : ''}" data-act="exp-phone">Has phone</button><input class="grow" type="search" id="expq" placeholder="Search address, owner, city, MLS #" value="${esc(expUI.q)}">
+  <select id="expsort"><option value="score"${expUI.sort === 'score' ? ' selected' : ''}>Best leads first</option><option value="date"${expUI.sort === 'date' ? ' selected' : ''}>Newest expired</option><option value="price"${expUI.sort === 'price' ? ' selected' : ''}>Highest price</option><option value="touch"${expUI.sort === 'touch' ? ' selected' : ''}>Longest since touched</option></select></div>
+  <div id="expbulk"></div><div id="exptable"></div></div>`;
+  $('#expq').oninput = e => { expUI.q = e.target.value; drawExpTable(); };
+  $('#expsort').onchange = e => { expUI.sort = e.target.value; drawExpTable(); };
+  drawExpTable();
+};
+function expFiltered() {
+  const q = expUI.q.toLowerCase().trim();
+  const list = S.expireds.filter(e => {
+    if (expUI.st === 'open' && !['new', 'working', 'talked', 'appt'].includes(e.status)) return false;
+    if (expUI.st === 'dead' && !['dead', 'relisted'].includes(e.status)) return false;
+    if (!['open', 'all', 'dead'].includes(expUI.st) && e.status !== expUI.st) return false;
+    if (expUI.phone && !e.phone) return false;
+    if (q && ![e.address, e.city, e.zip, e.owner, e.mls, e.listAgent].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const by = { score: (a, b) => expScore(b) - expScore(a), date: (a, b) => (b.expDate || '').localeCompare(a.expDate || ''), price: (a, b) => (+b.price || 0) - (+a.price || 0), touch: (a, b) => (a.lastTouch || '').localeCompare(b.lastTouch || '') };
+  return list.sort(by[expUI.sort]);
+}
+function drawExpTable() {
+  const list = expFiltered();
+  $('#exptable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="expall" aria-label="Select all"></th><th>Score</th><th>Address</th><th>Owner</th><th class="n">Was listed</th><th class="n">DOM</th><th>Expired</th><th>Phone</th><th>Status</th><th class="n">Tries</th><th>Last touch</th></tr></thead><tbody>${list.map(e => {
+    const sc = expScore(e); const d = e.expDate ? daysBetween(e.expDate, today()) : null;
+    return `<tr class="click" data-act="open-expired" data-id="${e.id}"><td data-stop><input type="checkbox" class="expsel" value="${e.id}"${expUI.sel.has(e.id) ? ' checked' : ''} aria-label="Select"></td><td><span class="score ${scoreCls(sc)}">${sc}</span></td><td><b>${esc(e.address)}</b><br><small class="muted">${esc([e.city, e.zip].filter(Boolean).join(' '))}</small></td><td>${esc(e.owner || '')}</td><td class="n">${e.price ? fmtK(e.price) : ''}</td><td class="n">${e.dom || ''}</td><td>${d == null ? '' : d <= 0 ? '<b class="crit-t">Today</b>' : d <= 3 ? `<b class="warn-t">${d}d ago</b>` : niceDate(e.expDate)}</td><td>${e.phone ? `<a href="${telHref(e.phone)}" data-stop data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">${esc(e.phone)}</a>` : '<span class="muted">—</span>'}</td><td data-stop><select class="sm" data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td class="n">${e.attempts || 0}</td><td>${ago(e.lastTouch)}</td></tr>`;
+  }).join('')}</tbody></table></div><p class="small muted" style="margin-top:6px">${list.length} expireds. Score: freshness, a phone number, long days on market and price near your sweet spot push a lead up.</p>` : `<div class="rows"><p class="empty">No expireds here. Import your MLS expired list in Settings & import.</p></div>`;
+  const all = $('#expall'); if (all) all.onchange = () => { list.forEach(e => all.checked ? expUI.sel.add(e.id) : expUI.sel.delete(e.id)); drawExpTable(); };
+  $$('.expsel').forEach(x => x.onchange = () => { x.checked ? expUI.sel.add(x.value) : expUI.sel.delete(x.value); drawExpBulk(); });
+  drawExpBulk();
+}
+function drawExpBulk() {
+  const n = expUI.sel.size; const el = $('#expbulk'); if (!el) return;
+  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="expbplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'contact').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><select id="expbst"><option value="">Set status…</option>${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm pri" data-act="exp-route">Build door-knock route</button><button class="btn sm" data-act="exp-export">Export CSV</button><button class="btn sm ghost" data-act="exp-del">Delete</button><button class="btn sm ghost" data-act="exp-clear">Clear</button></div></div>` : '';
+  if (!n) return;
+  $('#expbplan').onchange = e => { if (!e.target.value) return; const k = enroll(e.target.value, 'expired', [...expUI.sel]); toast(k + ' started'); rerender(); };
+  $('#expbst').onchange = e => { const v = e.target.value; if (!v) return; S.expireds.forEach(x => { if (expUI.sel.has(x.id)) x.status = v; }); save(); toast('Status updated'); rerender(); };
+}
+
+/* ---------- add forms ---------- */
+function addContactForm() {
+  const b = modal(`<h2>Add someone to your sphere</h2><form id="cf"><div class="grid2"><label class="f"><span>First name</span><input name="first" required></label><label class="f"><span>Last name</span><input name="last"></label><label class="f"><span>Phone</span><input name="phone" inputmode="tel"></label><label class="f"><span>Email</span><input name="email" type="email"></label><label class="f wide"><span>Address</span><input name="address"></label><label class="f"><span>Tier</span><select name="tier"><option>1st</option><option selected>2nd</option><option>3rd+</option></select></label><label class="f"><span>Birthday</span><input name="birthday" placeholder="MM/DD"></label><label class="f"><span>Source</span><input name="source" value="Nate SOI"></label><label class="f"><span>Start plan</span><select name="plan"><option value="">None</option>${S.plans.filter(p => p.audience !== 'expired').map(p => `<option value="${p.id}"${/welcome/i.test(p.name) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div><div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Add contact</button></div></form>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  $('#cf').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const c = { id: uid(), first: d.first.trim(), last: d.last.trim(), phone: normPhone(d.phone), email: d.email.trim(), address: d.address.trim(), tier: d.tier, birthday: normDate(d.birthday), source: d.source.trim(), tags: '', lastTouch: '', created: today(), lat: null, lng: null }; S.contacts.push(c); if (d.plan) enroll(d.plan, 'contact', [c.id]); save(); closeModal(); toast('Added ' + fullName(c)); rerender(); };
+}
+function addExpiredForm() {
+  const blitz = S.plans.find(p => p.audience === 'expired');
+  const b = modal(`<h2>Add an expired listing</h2><form id="ef"><div class="grid2"><label class="f wide"><span>Address</span><input name="address" required></label><label class="f"><span>City</span><input name="city"></label><label class="f"><span>ZIP</span><input name="zip"></label><label class="f wide"><span>Owner</span><input name="owner"></label><label class="f"><span>Phone</span><input name="phone"></label><label class="f"><span>List price</span><input name="price" inputmode="numeric"></label><label class="f"><span>Days on market</span><input name="dom" inputmode="numeric"></label><label class="f"><span>Expired on</span><input name="expDate" type="date" value="${today()}"></label></div><label class="check"><input type="checkbox" name="blitz" checked> Start ${esc(blitz ? blitz.name : 'the expired plan')}</label><div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Add expired</button></div></form>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+  $('#ef').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const x = { id: uid(), address: d.address.trim(), city: d.city.trim(), zip: d.zip.trim(), owner: d.owner.trim(), phone: normPhone(d.phone), price: +String(d.price).replace(/[^\d.]/g, '') || 0, dom: +d.dom || 0, expDate: d.expDate, status: 'new', attempts: 0, lastTouch: '', lat: null, lng: null, created: today() }; S.expireds.push(x); if (d.blitz && blitz) enroll(blitz.id, 'expired', [x.id]); save(); closeModal(); toast('Added ' + x.address); rerender(); };
+}
+
+/* ============================================================
+   Pipeline, Map & routes, Outreach plans, Goals
+   ============================================================ */
+
+/* ---------- Pipeline ---------- */
+let pipeType = 'listing';
+views.pipeline = (main) => {
+  const yr = String(new Date().getFullYear());
+  const open = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost');
+  const closedYTD = S.deals.filter(d => isClosed(d) && (d.closeDate || d.updated || '').startsWith(yr));
+  const listingsActive = S.deals.filter(d => d.type === 'listing' && ['Signed', 'Active'].includes(d.stage)).length;
+  const cols = [...STAGES[pipeType], 'Lost'];
+  const deals = S.deals.filter(d => d.type === pipeType);
+  main.innerHTML = `<div class="pad">
+  <div class="head"><div><div class="eyebrow">Pipeline</div><h1>Deals in motion</h1><p class="lede">Drag a card to move it. Inspections live here too, so the income that carries you between closings is in the same place.</p></div>
+  <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">+ Deal</button></div></div>
+  <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection').reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year (incl. inspections)</span></div><div class="tile"><b>${closedYTD.filter(d => d.type === 'inspection').length}</b><span>inspections paid this year</span></div></div>
+  <div class="board">${cols.map(st => { const list = deals.filter(d => d.stage === st); return `<section class="bcol" data-stage="${esc(st)}"><h3>${esc(st)} <small>${list.length}${list.length ? ' · ' + fmtK(list.reduce((a, d) => a + dealGCI(d), 0)) : ''}</small></h3>${list.map(d => `<article class="bcard" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}" tabindex="0"><b>${esc(d.name)}</b><small>${d.type === 'inspection' ? fmt$(dealGCI(d)) + ' fee' : (d.price ? fmtK(d.price) + ' · ' : '') + fmtK(dealGCI(d)) + ' GCI'}</small><div class="inline"><span class="tag${d.source === 'Expired' ? ' acc' : ''}">${esc(d.source || '—')}</span><small>${ago(d.updated || d.created)}</small></div></article>`).join('')}</section>`; }).join('')}</div>
+  </div>`;
+  let dragId = null;
+  $$('.bcard').forEach(c => { c.ondragstart = e => { dragId = c.dataset.deal; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); }; });
+  $$('.bcol').forEach(col => {
+    col.ondragover = e => { e.preventDefault(); col.classList.add('over'); };
+    col.ondragleave = () => col.classList.remove('over');
+    col.ondrop = e => { e.preventDefault(); col.classList.remove('over'); const d = byId('deals', dragId || e.dataTransfer.getData('text/plain')); if (!d) return; d.stage = col.dataset.stage; d.updated = today(); if (isClosed(d) && !d.closeDate) d.closeDate = today(); if (d.srcType === 'expired' && ['Signed', 'Active'].includes(d.stage)) { const x = byId('expireds', d.srcId); if (x) x.status = 'listed'; } save(); toast(d.name + ' → ' + d.stage); rerender(); };
+  });
+};
+function dealForm(id) {
+  const d = id ? byId('deals', id) : { type: pipeType, stage: STAGES[pipeType][0], name: '', price: '', commPct: 2.5, fee: S.settings.goal.inspFee, source: '', closeDate: '', notes: '' };
+  const b = modal(`<h2>${id ? 'Edit deal' : 'New deal'}</h2><form id="df"><div class="grid2"><label class="f wide"><span>Name</span><input name="name" required value="${esc(d.name)}" placeholder="Client · address"></label>
+  <label class="f"><span>Type</span><select name="type" id="dtype">${Object.entries(DEAL_TYPES).map(([k, v]) => `<option value="${k}"${d.type === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label><label class="f"><span>Stage</span><select name="stage" id="dstage"></select></label>
+  <label class="f"><span>Price</span><input name="price" inputmode="numeric" value="${esc(d.price)}"></label><label class="f"><span>Commission %</span><input name="commPct" inputmode="decimal" value="${esc(d.commPct)}"></label>
+  <label class="f"><span>Inspection fee</span><input name="fee" inputmode="numeric" value="${esc(d.fee)}"></label><label class="f"><span>Source</span><input name="source" list="srcs" value="${esc(d.source)}"><datalist id="srcs"><option>SOI</option><option>Expired</option><option>Facebook</option><option>Instagram</option><option>Agent referral</option><option>Open house</option></datalist></label>
+  <label class="f"><span>Close / paid date</span><input type="date" name="closeDate" value="${esc(d.closeDate)}"></label><label class="f wide"><span>Notes</span><textarea name="notes" rows="2">${esc(d.notes)}</textarea></label></div>
+  <div class="mf">${id ? '<button type="button" class="btn ghost" data-del>Delete</button>' : ''}<button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form>`);
+  const fillStages = () => { const t = $('#dtype').value; $('#dstage').innerHTML = [...STAGES[t], 'Lost'].map(s => `<option${s === d.stage ? ' selected' : ''}>${s}</option>`).join(''); };
+  fillStages(); $('#dtype').onchange = fillStages;
+  b.querySelector('[data-x]').onclick = closeModal;
+  const del = b.querySelector('[data-del]'); if (del) del.onclick = () => { S.deals = S.deals.filter(x => x.id !== id); save(); closeModal(); toast('Deal deleted'); rerender(); };
+  $('#df').onsubmit = e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const x = id ? d : { id: uid(), created: today() }; Object.assign(x, { name: f.name.trim(), type: f.type, stage: f.stage, price: +String(f.price).replace(/[^\d.]/g, '') || 0, commPct: +f.commPct || 0, fee: +String(f.fee).replace(/[^\d.]/g, '') || 0, source: f.source.trim(), closeDate: f.closeDate || (isClosed({ stage: f.stage }) ? today() : ''), notes: f.notes, updated: today() }); if (!id) S.deals.push(x); pipeType = x.type; save(); closeModal(); toast('Saved'); rerender(); };
+}
+
+/* ---------- Map & door-knock routes ---------- */
+const mapUI = { exp: true, soi: true, tier: 'all', stops: [], geocoding: false };
+const EXP_COLOR = { new: '#c8322b', working: '#b5730a', talked: '#5148b8', appt: '#c8116a', listed: '#1a8352', relisted: '#8a9791', dead: '#8a9791' };
+const TIER_COLOR = { '1st': '#c8116a', '2nd': '#5148b8', '3rd+': '#2496d6' };
+function addStops(type, ids) { for (const id of ids) if (!mapUI.stops.some(s => s.id === id)) mapUI.stops.push({ type, id }); }
+views.map = (main) => {
+  const noGeo = [...S.expireds.filter(e => !e.lat && e.address), ...S.contacts.filter(c => !c.lat && c.address && TIERS.includes(c.tier))].length;
+  main.innerHTML = `<div class="mapview"><div class="mtools"><b style="font-family:var(--disp)">Map & routes</b>
+  <label class="check small"><input type="checkbox" id="mexp"${mapUI.exp ? ' checked' : ''}> Open expireds</label>
+  <label class="check small"><input type="checkbox" id="msoi"${mapUI.soi ? ' checked' : ''}> Sphere</label>
+  <select id="mtier"><option value="all">All tiers</option>${TIERS.map(t => `<option${mapUI.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>
+  <span class="grow"></span>${noGeo ? `<button class="btn sm" data-act="geocode">Place ${noGeo} addresses on the map</button>` : ''}<span class="small muted">Click a pin to add it to your route.</span></div>
+  <div id="map"></div><aside class="mside" id="mside"></aside></div>`;
+  $('#mexp').onchange = e => { mapUI.exp = e.target.checked; drawPins(); };
+  $('#msoi').onchange = e => { mapUI.soi = e.target.checked; drawPins(); };
+  $('#mtier').onchange = e => { mapUI.tier = e.target.value; drawPins(); };
+  if (!window.L) { $('#map').innerHTML = '<p class="empty">The map needs an internet connection to load.</p>'; drawSide(); return; }
+  const home = S.settings.home;
+  const map = L.map('map', { zoomControl: true }).setView([home.lat, home.lng], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  window.__map = map; window.__pins = L.layerGroup().addTo(map); window.__route = L.layerGroup().addTo(map);
+  window.__mapCleanup = () => { map.remove(); window.__map = null; };
+  setTimeout(() => map.invalidateSize(), 50);
+  drawPins(true); drawSide();
+};
+function drawPins(fit) {
+  if (!window.__map) { drawSide(); return; }
+  const g = window.__pins; g.clearLayers(); const pts = [];
+  const stopIds = new Set(mapUI.stops.map(s => s.id));
+  if (mapUI.exp) S.expireds.filter(e => e.lat && ['new', 'working', 'talked', 'appt'].includes(e.status)).forEach(e => {
+    const m = L.marker([e.lat, e.lng], { icon: L.divIcon({ className: '', html: `<div class="mk exp${stopIds.has(e.id) ? ' sel' : ''}" style="background:${EXP_COLOR[e.status]}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }), title: e.address });
+    m.bindTooltip(`<b>${esc(e.address)}</b><br>${esc(EXP_STATUS[e.status])} · score ${expScore(e)}`); m.on('click', () => toggleStop('expired', e.id)); g.addLayer(m); pts.push([e.lat, e.lng]);
+  });
+  if (mapUI.soi) activeSOI().filter(c => c.lat && (mapUI.tier === 'all' || c.tier === mapUI.tier)).forEach(c => {
+    const m = L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', html: `<div class="mk${stopIds.has(c.id) ? ' sel' : ''}" style="background:${TIER_COLOR[c.tier]}"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] }), title: fullName(c) });
+    m.bindTooltip(`<b>${esc(fullName(c))}</b><br>${c.tier} tier · last touch ${ago(c.lastTouch)}`); m.on('click', () => toggleStop('contact', c.id)); g.addLayer(m); pts.push([c.lat, c.lng]);
+  });
+  const r = window.__route; r.clearLayers();
+  const sp = mapUI.stops.map(s => target(s.type, s.id)).filter(t => t && t.lat);
+  if (sp.length) { const h = S.settings.home; const line = [[h.lat, h.lng], ...sp.map(t => [t.lat, t.lng])]; r.addLayer(L.polyline(line, { color: '#c8116a', weight: 3, dashArray: '4 8' })); sp.forEach((t, i) => r.addLayer(L.marker([t.lat, t.lng], { icon: L.divIcon({ className: '', html: `<div class="mk-num">${i + 1}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, zIndexOffset: 1000 }))); r.addLayer(L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', html: '<div class="mk-num" style="background:#c8116a">★</div>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: h.label })); }
+  if (fit && pts.length) window.__map.fitBounds(pts, { padding: [30, 30], maxZoom: 14 });
+  drawSide();
+}
+function toggleStop(type, id) { const i = mapUI.stops.findIndex(s => s.id === id); if (i >= 0) mapUI.stops.splice(i, 1); else mapUI.stops.push({ type, id }); drawPins(); }
+function optimizeRoute() {
+  const h = S.settings.home; let cur = { lat: h.lat, lng: h.lng }; const left = mapUI.stops.filter(s => { const t = target(s.type, s.id); return t && t.lat; }); const out = [];
+  const dist = (a, b) => (a.lat - b.lat) ** 2 + ((a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) ** 2;
+  while (left.length) { let bi = 0, bd = Infinity; left.forEach((s, i) => { const d = dist(cur, target(s.type, s.id)); if (d < bd) { bd = d; bi = i; } }); const s = left.splice(bi, 1)[0]; out.push(s); cur = target(s.type, s.id); }
+  mapUI.stops = [...out, ...mapUI.stops.filter(s => !out.includes(s))]; drawPins();
+}
+function routeLinks() {
+  const h = S.settings.home; const addr = t => t.lat ? t.lat + ',' + t.lng : encodeURIComponent(t.address + (t.city ? ', ' + t.city : ''));
+  const stops = mapUI.stops.map(s => target(s.type, s.id)).filter(Boolean); const links = [];
+  for (let i = 0; i < stops.length; i += 9) { const chunk = stops.slice(i, i + 9); const origin = i === 0 ? h.lat + ',' + h.lng : addr(stops[i - 1]); const dest = addr(chunk[chunk.length - 1]); const wp = chunk.slice(0, -1).map(addr).join('|'); links.push(`https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${dest}${wp ? '&waypoints=' + wp : ''}&travelmode=driving`); }
+  return links;
+}
+function drawSide() {
+  const el = $('#mside'); if (!el) return; const stops = mapUI.stops.map(s => ({ s, t: target(s.type, s.id) })).filter(x => x.t);
+  const links = routeLinks();
+  el.innerHTML = `<h3 style="margin-top:0">Route · ${stops.length} stop${stops.length === 1 ? '' : 's'}</h3>
+  <p class="small muted">Starts at ${esc(S.settings.home.label)}. Click pins to add stops, or pick quick routes below.</p>
+  <div class="inline" style="margin:8px 0"><button class="btn sm" data-act="route-quick" data-q="newexp">New expireds</button><button class="btn sm" data-act="route-quick" data-q="t1">1st-tier pop-bys</button><button class="btn sm" data-act="route-quick" data-q="due">Overdue sphere</button></div>
+  ${stops.length ? `<ol class="stops">${stops.map(({ s, t }, i) => `<li><span class="num-b">${i + 1}</span><div class="grow" style="flex:1;min-width:0"><b>${esc(s.type === 'contact' ? fullName(t) : t.address)}</b><small>${esc(s.type === 'contact' ? (t.address || 'no address') : (t.owner || '') + (t.status ? ' · ' + EXP_STATUS[t.status] : ''))}${t.lat ? '' : ' · <span class="warn-t">not on map yet</span>'}</small></div><button class="ib btn sm ghost" data-act="stop-up" data-i="${i}" aria-label="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn sm ghost" data-act="stop-rm" data-i="${i}" aria-label="Remove">✕</button></li>`).join('')}</ol>
+  <div class="inline" style="margin-top:10px"><button class="btn sm" data-act="route-opt">Shortest order</button>${links.map((l, i) => `<a class="btn sm pri" href="${l}" target="_blank" rel="noopener">Open in Google Maps${links.length > 1 ? ' (' + (i + 1) + ')' : ''}</a>`).join('')}</div>
+  <div class="inline" style="margin-top:8px"><button class="btn sm" data-act="route-log" data-o="conv">Log all: talked</button><button class="btn sm" data-act="route-log" data-o="noans">Log all: no one home</button><button class="btn sm ghost" data-act="route-clear">Clear</button></div>` : '<p class="empty">No stops yet.</p>'}
+  <h3>Legend</h3><div class="small" style="display:grid;gap:4px">${Object.entries({ New: 'new', Working: 'working', Talked: 'talked', 'Appt set': 'appt' }).map(([l, k]) => `<span class="inline"><i class="dot" style="background:${EXP_COLOR[k]};border-radius:2px"></i>Expired · ${l}</span>`).join('')}${TIERS.map(t => `<span class="inline"><i class="dot" style="background:${TIER_COLOR[t]}"></i>Sphere · ${t}</span>`).join('')}</div>`;
+}
+async function geocodeMissing() {
+  if (mapUI.geocoding) return; const list = [...S.expireds.filter(e => !e.lat && e.address).map(x => ['expired', x]), ...S.contacts.filter(c => !c.lat && c.address && TIERS.includes(c.tier)).map(x => ['contact', x])];
+  if (!list.length) return; mapUI.geocoding = true; let ok = 0, i = 0;
+  toast(`Looking up ${list.length} addresses (about ${Math.ceil(list.length * 1.1 / 60)} min). Keep this tab open.`);
+  for (const [type, x] of list) {
+    i++; const q = type === 'expired' ? [x.address, x.city, 'MI', x.zip].filter(Boolean).join(', ') : x.address;
+    try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'en' } }); const j = await r.json(); if (j[0]) { x.lat = +j[0].lat; x.lng = +j[0].lon; ok++; } } catch (e) {}
+    if (i % 10 === 0) { save(); drawPins(); toast(`Placed ${ok} of ${i} so far…`); }
+    await new Promise(r => setTimeout(r, 1100));
+  }
+  mapUI.geocoding = false; save(); toast(`Placed ${ok} of ${list.length} addresses on the map`); if (route === 'map') rerender();
+}
+
+/* ---------- Outreach plans ---------- */
+let planSel = null;
+views.plans = (main, arg) => {
+  if (arg) { const p = byId('plans', arg); if (p) return planBuilder(main, p); }
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Outreach plans</div><h1>Touch sequences</h1><p class="lede">A plan is a list of touches on a schedule. Start one on a contact or expired and each step shows up on Today when it's due. Plans marked "repeats" start over when they finish, which is how your sphere stays on rhythm.</p></div><button class="btn pri" data-act="new-plan">+ New plan</button></div>
+  <div class="planlist">${S.plans.map(p => { const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length; return `<article class="plancard"><div class="inline"><b class="grow" style="flex:1">${esc(p.name)}</b><span class="tag${p.audience === 'expired' ? ' acc' : ''}">${p.audience === 'expired' ? 'Expireds' : p.audience === 'any' ? 'Anyone' : 'Sphere'}</span></div><span class="small muted">${p.steps.length} steps over ${p.steps.length ? Math.max(...p.steps.map(s => s.day)) : 0} days${p.repeat ? ' · repeats' : ''} · ${n} active</span><ol>${p.steps.slice(0, 5).map(s => `<li>Day ${s.day}: ${esc(s.title)}</li>`).join('')}${p.steps.length > 5 ? `<li>…and ${p.steps.length - 5} more</li>` : ''}</ol><div class="inline" style="margin-top:auto"><a class="btn sm" href="#/plans/${p.id}">Edit</a>${p.audience !== 'expired' ? `<button class="btn sm" data-act="plan-tier" data-id="${p.id}">Start for a tier…</button>` : `<button class="btn sm" data-act="plan-newexp" data-id="${p.id}">Start for all new expireds</button>`}</div></article>`; }).join('')}</div></div>`;
+};
+function planBuilder(main, p) {
+  p.steps.sort((a, b) => a.day - b.day); const sel = p.steps.find(s => s.id === planSel) || null;
+  const sample = p.audience === 'expired' ? S.expireds[0] : activeSOI()[0];
+  const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length;
+  main.innerHTML = `<div class="pad"><a class="small muted" href="#/plans">← All plans</a>
+  <div class="head" style="margin-top:6px"><div class="grow" style="flex:1"><input id="pname" value="${esc(p.name)}" style="font:800 1.4rem var(--disp);width:100%;border-color:transparent;padding:4px 0" aria-label="Plan name"></div>
+  <div class="inline"><select id="paud"><option value="contact"${p.audience === 'contact' ? ' selected' : ''}>For sphere contacts</option><option value="expired"${p.audience === 'expired' ? ' selected' : ''}>For expireds</option><option value="any"${p.audience === 'any' ? ' selected' : ''}>For anyone</option></select><label class="check small"><input type="checkbox" id="prep"${p.repeat ? ' checked' : ''}> Repeats when done</label><span class="small muted">${n} active</span><button class="btn sm ghost" data-act="del-plan" data-id="${p.id}">Delete plan</button></div></div>
+  <div class="builder">
+   <div class="palette"><span class="small muted" style="font-weight:700">Drag or click to add</span>${Object.entries(STEP_KINDS).map(([k, v]) => `<button class="pal" draggable="true" data-kind="${k}" data-act="add-step" data-id="${p.id}">${sico(k)}${v}</button>`).join('')}</div>
+   <div><ol class="steps" id="steps">${p.steps.length ? p.steps.map(s => `<li class="step${sel && sel.id === s.id ? ' sel' : ''}" draggable="true" data-step="${s.id}" data-act="sel-step" data-id="${s.id}"><span class="day">Day ${s.day}</span>${sico(s.kind)}<b>${esc(s.title)}</b><span class="small muted">${STEP_KINDS[s.kind]}</span></li>`).join('') : ''}</ol>${p.steps.length ? '' : '<div class="steps-empty" id="stepsempty">Drag a touch here to start the plan.</div>'}<p class="small muted">Drag steps to reorder. A step moved later takes the day of the step before it, so you can adjust the day on the right.</p></div>
+   <div class="inspector card">${sel ? `<h3 style="margin-top:0">Edit step</h3><div class="grid2"><label class="f"><span>Day</span><input type="number" min="0" id="sday" value="${sel.day}"></label><label class="f"><span>Touch</span><select id="skind">${Object.entries(STEP_KINDS).map(([k, v]) => `<option value="${k}"${sel.kind === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div><label class="f"><span>Title</span><input id="stitle" value="${esc(sel.title)}"></label><label class="f"><span>Script or message</span><textarea id="sbody" rows="7">${esc(sel.body)}</textarea></label><p class="small muted">Merge fields: {first} {address} {price} {dom} {agent} {brokerage}</p>${sample ? `<div class="small" style="margin-top:6px"><b>Preview</b> for ${esc(p.audience === 'expired' ? sample.address : fullName(sample))}</div><div class="prev" id="sprev">${esc(mergeText(sel.body, p.audience === 'expired' ? 'expired' : 'contact', sample.id))}</div>` : ''}<div class="mf"><button class="btn sm ghost" data-act="del-step" data-id="${sel.id}">Remove step</button></div>` : `<h3 style="margin-top:0">How plans work</h3><p class="small">Day 0 is the day you start the plan for someone. Each step lands on Today when its day arrives, with the script ready. Click a step to edit it.</p>`}</div>
+  </div></div>`;
+  $('#pname').onchange = e => { p.name = e.target.value.trim() || 'Untitled plan'; save(); toast('Saved'); };
+  $('#paud').onchange = e => { p.audience = e.target.value; save(); };
+  $('#prep').onchange = e => { p.repeat = e.target.checked; save(); };
+  if (sel) {
+    const up = () => { sel.day = Math.max(0, +$('#sday').value || 0); sel.kind = $('#skind').value; sel.title = $('#stitle').value; sel.body = $('#sbody').value; save(); const pv = $('#sprev'); if (pv && sample) pv.textContent = mergeText(sel.body, p.audience === 'expired' ? 'expired' : 'contact', sample.id); };
+    ['#sday', '#skind', '#stitle', '#sbody'].forEach(s => $(s).addEventListener('input', up));
+    ['#sday', '#skind'].forEach(s => $(s).addEventListener('change', () => { up(); rerender(); }));
+  }
+  // drag & drop: palette -> list, and reorder
+  const list = $('#steps'), emptyBox = $('#stepsempty'); let dragStep = null, line = null;
+  const clearLine = () => { if (line) { line.remove(); line = null; } };
+  const posIndex = y => { const items = $$('.step', list); for (let i = 0; i < items.length; i++) { const r = items[i].getBoundingClientRect(); if (y < r.top + r.height / 2) return i; } return items.length; };
+  const showLine = y => { clearLine(); line = document.createElement('div'); line.className = 'dropline'; const items = $$('.step', list); const i = posIndex(y); if (i < items.length) list.insertBefore(line, items[i]); else list.appendChild(line); };
+  $$('.pal').forEach(b => b.ondragstart = e => { e.dataTransfer.setData('text/kind', b.dataset.kind); dragStep = null; });
+  $$('.step', list).forEach(s => { s.ondragstart = e => { dragStep = s.dataset.step; s.classList.add('dragging'); e.dataTransfer.setData('text/step', dragStep); }; s.ondragend = () => { s.classList.remove('dragging'); clearLine(); }; });
+  const over = e => { e.preventDefault(); if (list.children.length) showLine(e.clientY); };
+  const drop = e => {
+    e.preventDefault(); const i = list.children.length ? posIndex(e.clientY) : 0; clearLine(); const kind = e.dataTransfer.getData('text/kind');
+    const prevDay = i > 0 ? p.steps[Math.min(i, p.steps.length) - 1].day : 0;
+    if (kind) { const s = { id: uid(), day: prevDay + (p.steps.length ? (i > 0 ? 2 : 0) : 0), kind, title: STEP_KINDS[kind], body: '' }; p.steps.splice(i, 0, s); planSel = s.id; }
+    else if (dragStep) { const from = p.steps.findIndex(s => s.id === dragStep); const s = p.steps.splice(from, 1)[0]; const to = from < i ? i - 1 : i; p.steps.splice(to, 0, s); const before = p.steps[to - 1], after = p.steps[to + 1]; if (before && s.day < before.day) s.day = before.day; if (after && s.day > after.day) s.day = before ? before.day : 0; planSel = s.id; }
+    save(); rerender();
+  };
+  [list, emptyBox].filter(Boolean).forEach(z => { z.ondragover = over; z.ondrop = drop; z.ondragleave = e => { if (!z.contains(e.relatedTarget)) clearLine(); }; });
+}
+
+/* ---------- Goals & accountability ---------- */
+function dailyTargets() {
+  const s = S.settings; const f = expFunnel(); const workdays = 250;
+  const soiTouches = TIERS.reduce((a, t) => a + activeSOI().filter(c => c.tier === t).length * 365 / (s.soi.cadence[t] || 90), 0);
+  const expTouches = s.exp.perMonth * 12 * 8;
+  return { convs: Math.max(1, Math.ceil((f.convs + soiTouches * .35) / workdays)), touches: Math.max(1, Math.ceil((soiTouches + expTouches) / workdays)) };
+}
+views.goals = (main) => {
+  const s = S.settings; const yr = String(new Date().getFullYear());
+  const soiN = activeSOI().length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = s.goal.inspFee * s.goal.inspPerMonth * 12;
+  const proj = soiG + f.gci + insG; const gap = s.goal.gci - proj; const tgt = dailyTargets();
+  const closed = S.deals.filter(d => isClosed(d) && (d.closeDate || d.updated || '').startsWith(yr));
+  const closedBy = src => closed.filter(src).reduce((a, d) => a + dealGCI(d), 0);
+  const cSOI = closedBy(d => d.type !== 'inspection' && d.source !== 'Expired'), cExp = closedBy(d => d.type !== 'inspection' && d.source === 'Expired'), cIns = closedBy(d => d.type === 'inspection');
+  // last 8 weeks of activity
+  const weeks = []; for (let w = 7; w >= 0; w--) { const end = addDays(today(), -w * 7), start = addDays(end, -6); const a = S.acts.filter(x => x.at >= start && x.at <= end && x.kind !== 'note'); weeks.push({ label: niceDate(start), touches: a.length, convs: a.filter(x => x.outcome === 'conv' || x.outcome === 'appt').length, appts: a.filter(x => x.outcome === 'appt').length }); }
+  const mx = Math.max(1, ...weeks.map(w => w.touches));
+  const last7 = weeks[7];
+  const num = (path, v, step, label, suffix) => `<label class="f"><span>${label}</span><input type="number" step="${step}" data-set="${path}" value="${v}"${suffix ? ` aria-label="${label} ${suffix}"` : ''}></label>`;
+  main.innerHTML = `<div class="pad">
+  <div class="head"><div><div class="eyebrow">Goals & accountability</div><h1>${fmtK(s.goal.gci)} this year</h1><p class="lede">Two legs carry the business: a sphere big enough to feed you, and listings won from expireds. Inspections cover the gaps between closings.</p></div></div>
+  <div class="tiles"><div class="tile ${gap > 0 ? 'warn' : 'good'}"><b>${fmtK(proj)}</b><span>projected GCI at today's numbers</span></div><div class="tile ${gap > 0 ? 'crit' : 'good'}"><b>${gap > 0 ? fmtK(gap) : 'On track'}</b><span>${gap > 0 ? 'gap to goal' : 'projection meets your goal'}</span></div><div class="tile good"><b>${fmtK(cSOI + cExp + cIns)}</b><span>closed so far this year</span></div><div class="tile acc"><b>${tgt.convs}</b><span>conversations a day to stay on pace</span></div><div class="tile"><b>${tgt.touches}</b><span>touches a day (calls, texts, pop-bys, knocks)</span></div></div>
+  <h2>Where the money comes from</h2>
+  <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
+  <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
+  <tr><td><b>Expired listings</b></td><td class="wrap">${s.exp.perMonth} expireds a month → ${Math.round(f.appts)} appointments → ${Math.round(f.listings)} listings → ${Math.round(f.sold)} sold</td><td class="n">${fmtK(f.gci)}</td><td class="n">${fmtK(cExp)}</td><td><div class="bar"><i style="width:${clamp(f.gci / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
+  <tr><td><b>Home inspections</b></td><td class="wrap">${s.goal.inspPerMonth} a month × ${fmt$(s.goal.inspFee)}</td><td class="n">${fmtK(insG)}</td><td class="n">${fmtK(cIns)}</td><td><div class="bar good"><i style="width:${clamp(insG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
+  </tbody></table></div>
+  ${gap > 0 ? `<div class="callout warn" style="margin-top:10px"><b>To close the ${fmtK(gap)} gap</b>, any one of these gets you there: grow your sphere by <b>${soiPeopleFor(gap)} people</b>, or work <b>${Math.ceil(gap / (f.gci / s.exp.perMonth || 1))} more expireds a month</b>, or do <b>${Math.ceil(gap / (s.goal.inspFee * 12))} more inspections a month</b>.</div>` : ''}
+  <h2>Last 8 weeks</h2>
+  <div class="card"><svg class="chart" viewBox="0 0 640 170" role="img" aria-label="Weekly touches and conversations" style="width:100%;height:auto;display:block">${weeks.map((w, i) => { const x = 20 + i * 77, h1 = w.touches / mx * 120, h2 = w.convs / mx * 120; return `<rect x="${x}" y="${140 - h1}" width="30" height="${h1}" rx="2" fill="var(--t3)"><title>${w.touches} touches</title></rect><rect x="${x + 33}" y="${140 - h2}" width="30" height="${h2}" rx="2" fill="var(--accent)"><title>${w.convs} conversations</title></rect><text x="${x + 31}" y="158" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(w.label)}</text><text x="${x + 15}" y="${136 - h1}" text-anchor="middle" font-size="10" fill="var(--ink)">${w.touches}</text>`; }).join('')}<line x1="10" x2="630" y1="140" y2="140" stroke="var(--line)"/></svg>
+  <div class="inline small"><span class="inline"><i class="dot" style="background:var(--t3)"></i>Touches</span><span class="inline"><i class="dot" style="background:var(--accent)"></i>Conversations</span><span class="muted">This week: ${last7.touches} touches (target ${tgt.touches * 5}), ${last7.convs} conversations (target ${tgt.convs * 5}), ${last7.appts} appointments.</span></div></div>
+  <h2>Assumptions</h2><p class="lede" style="margin-bottom:10px">Change any number and everything above updates. Start with your own history if you have it.</p>
+  <div class="cols3">
+   <div class="card calc"><h3 style="margin-top:0">Goal & inspections</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}${num('goal.inspFee', s.goal.inspFee, 5, 'Average inspection fee ($)')}${num('goal.inspPerMonth', s.goal.inspPerMonth, 1, 'Inspections a month')}</div>
+   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}<div class="grid3">${TIERS.map(t => num('soi.cadence.' + t, s.soi.cadence[t], 1, t + ' every (days)')).join('')}</div></div>
+   <div class="card calc"><h3 style="margin-top:0">Expireds</h3>${num('exp.perMonth', s.exp.perMonth, 1, 'Expireds worked a month')}${num('exp.contactPct', s.exp.contactPct, 1, '% you reach')}${num('exp.apptPct', s.exp.apptPct, 1, '% of conversations → appointment')}${num('exp.listPct', s.exp.listPct, 1, '% of appointments → listing')}${num('exp.soldPct', s.exp.soldPct, 1, '% of listings that sell')}${num('exp.price', s.exp.price, 5000, 'Average list price ($)')}${num('exp.commPct', s.exp.commPct, .1, 'Listing commission (%)')}</div>
+  </div></div>`;
+  $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });
+};
+
+/* ============================================================
+   Settings, CSV import with column matching, backup, events, init
+   ============================================================ */
+views.settings = (main) => {
+  const s = S.settings;
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Settings & import</div><h1>Your data, your browser</h1><p class="lede">Everything you enter stays in this browser on this device. Nothing is uploaded. Export a backup regularly, and use it to move your data to another computer.</p></div></div>
+  ${S.sample ? `<div class="callout warn"><b>You're looking at sample data.</b> Every name, address and phone number here is invented. When you're ready, clear it and import your own.<div class="inline" style="margin-top:8px"><button class="btn sm danger" data-act="clear-sample">Clear sample data and start fresh</button></div></div>` : ''}
+  <div class="cols2" style="margin-top:14px">
+   <div class="card"><h3>Import your sphere</h3><p class="small muted">A CSV export of your SOI spreadsheet (in Google Sheets: File → Download → CSV). Columns like First Name, Last Name, Phone Number, Birthday, Source, Tags, Facebook Profile, Instagram Profile and Connection Tier are matched automatically.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="soi">Import SOI CSV</button><button class="btn" data-act="export-contacts">Export contacts CSV</button></div></div>
+   <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
+   <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
+    <h3>Route start point</h3><div class="grid3"><label class="f"><span>Label</span><input data-home="label" value="${esc(s.home.label)}"></label><label class="f"><span>Latitude</span><input data-home="lat" value="${s.home.lat}"></label><label class="f"><span>Longitude</span><input data-home="lng" value="${s.home.lng}"></label></div><p class="small muted">Tip: right-click your office in Google Maps to copy its coordinates.</p></div>
+   <div class="card"><h3>Backup</h3><p class="small muted">A backup file holds everything: contacts, expireds, deals, plans, activity and settings.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="backup">Download backup</button><label class="btn">Restore a backup<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
+    <h3>Privacy</h3><p class="small muted">Map tiles come from OpenStreetMap. "Place addresses on the map" sends each address (not names or phone numbers) to OpenStreetMap's free lookup service, one per second. Call and text buttons open your phone's own apps.</p>
+    <h3>Danger zone</h3><button class="btn sm ghost" data-act="wipe">Erase everything in this browser</button></div>
+  </div>
+  <p class="small muted" style="margin-top:16px">Stakeout Residential · ${S.contacts.length} contacts · ${S.expireds.length} expireds · ${S.deals.length} deals · ${S.acts.length} logged touches</p></div>`;
+  $$('[data-setting]').forEach(i => i.onchange = () => { s[i.dataset.setting] = i.value; save(); toast('Saved'); if (i.dataset.setting === 'theme') render(); });
+  $$('[data-home]').forEach(i => i.onchange = () => { const k = i.dataset.home; s.home[k] = k === 'label' ? i.value : +i.value || s.home[k]; save(); toast('Saved'); });
+  $('#restore').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.v || !Array.isArray(d.contacts)) throw 0; confirmBox(`Replace everything here with this backup (${d.contacts.length} contacts, ${(d.expireds || []).length} expireds)?`, 'Restore', () => { S = d; save(); load(); toast('Backup restored'); render(); }); } catch (x) { toast('That file is not a Stakeout backup'); } }); };
+};
+
+/* ---------- import with column matching ---------- */
+const FIELDS = {
+  soi: { first: 'First name', last: 'Last name', name: 'Full name (split it)', phone: 'Phone', email: 'Email', address: 'Address', birthday: 'Birthday', tier: 'Connection tier', source: 'Source', tags: 'Tags', segment: 'Segment', fb: 'Facebook link', ig: 'Instagram link', notes: 'Notes', homeowner: 'Lead type / owns or rents' },
+  expired: { address: 'Address (several columns are joined)', city: 'City', zip: 'ZIP', mls: 'MLS #', owner: 'Owner name', phone: 'Phone (a 2nd becomes alt phone)', email: 'Email', price: 'List price', dom: 'Days on market', expDate: 'Expiration date', beds: 'Beds', baths: 'Baths', sqft: 'Square feet', listAgent: 'Listing brokerage / agent', lat: 'Latitude', lng: 'Longitude', notes: 'Notes' }
+};
+function guessField(kind, h) {
+  h = h.toLowerCase().trim();
+  const rules = kind === 'soi' ? [[/^first/, 'first'], [/^last/, 'last'], [/^(full )?name$|^contact$/, 'name'], [/connection tier|^tier/, 'tier'], [/facebook/, 'fb'], [/instagram/, 'ig'], [/e-?mail/, 'email'], [/phone|mobile|cell/, 'phone'], [/birth/, 'birthday'], [/mailing address|^address|street|property address/, 'address'], [/source/, 'source'], [/tag/, 'tags'], [/segment/, 'segment'], [/lead type/, 'homeowner'], [/note/, 'notes']]
+    : [[/^(full |property |street )?address$|^street( number| no\.?| #)?$|street (name|suffix|dir)|^unit|addr/, 'address'], [/^city|municipality/, 'city'], [/zip|postal/, 'zip'], [/mls|listing ?(id|#|num)/, 'mls'], [/owner|seller|first name|last name|^name/, 'owner'], [/phone|mobile|cell|landline/, 'phone'], [/e-?mail/, 'email'], [/(list|original|current).*price|^price/, 'price'], [/^c?dom$|days on/, 'dom'], [/expir|off.?market|status date|withdrawn|cancel/, 'expDate'], [/bed/, 'beds'], [/bath/, 'baths'], [/sq.?f|square/, 'sqft'], [/list(ing)? ?(agent|office)|brokerage/, 'listAgent'], [/^lat/, 'lat'], [/^(lng|lon)/, 'lng'], [/remark|note/, 'notes']];
+  for (const [re, f] of rules) if (re.test(h)) return f;
+  return '';
+}
+function importFlow(kind) {
+  const b = modal(`<h2>Import ${kind === 'soi' ? 'your sphere' : 'expired listings'}</h2><p class="muted">Pick a CSV file. You'll check how the columns match before anything is added.</p><div class="drop" id="drop" style="margin-top:12px"><b>Drop a CSV here or click to choose</b><span>.csv or tab-separated .txt</span><input type="file" id="csvf" accept=".csv,.txt,text/csv"></div><div class="mf"><button class="btn" data-x>Cancel</button></div>`, { wide: true });
+  b.querySelector('[data-x]').onclick = closeModal;
+  const drop = $('#drop'); drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); }; drop.ondragleave = () => drop.classList.remove('over');
+  const go2 = f => f && f.text().then(t => mapStep(kind, f.name, parseCSV(t)));
+  drop.ondrop = e => { e.preventDefault(); go2(e.dataTransfer.files[0]); };
+  $('#csvf').onchange = e => go2(e.target.files[0]);
+}
+function mapStep(kind, fname, rows) {
+  if (rows.length < 2) { toast('That file has no data rows'); return; }
+  // find the header row: first row with 3+ non-empty cells
+  let hi = rows.findIndex(r => r.filter(x => String(x).trim()).length >= 2); if (hi < 0) hi = 0;
+  const head = rows[hi].map(h => String(h).trim()); const data = rows.slice(hi + 1).filter(r => r.some(x => String(x).trim()));
+  const map = head.map(h => guessField(kind, h));
+  if (kind === 'soi') { const first = map.indexOf('address'); map.forEach((f, i) => { if (f === 'address' && i !== first) map[i] = ''; }); } // keep one address column (e.g. Mailing, not Property)
+  const F = FIELDS[kind];
+  const sample = data.slice(0, 2);
+  const b = modal(`<h2>Match columns · ${esc(fname)}</h2><p class="muted">${data.length} rows found. Check each column goes to the right field, or leave it as "Skip".</p>
+  <div style="margin-top:10px">${head.map((h, i) => `<div class="maprow"><b>${esc(h || 'Column ' + (i + 1))}</b><select data-col="${i}"><option value="">Skip</option>${Object.entries(F).map(([k, v]) => `<option value="${k}"${map[i] === k ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sample.map(r => esc(r[i] || '')).filter(Boolean).join(' · ')}</span></div>`).join('')}</div>
+  ${kind === 'soi' ? `<div class="grid2" style="margin-top:12px"><label class="f"><span>Tier for rows without one</span><select id="deftier"><option value="">Leave blank (sort later)</option><option>1st</option><option>2nd</option><option>3rd+</option></select></label><label class="f"><span>Source for rows without one</span><input id="defsrc" value="Nate SOI"></label></div>` : `<div class="grid2" style="margin-top:12px"><label class="f"><span>Expiration date for rows without one</span><input type="date" id="defexp" value="${today()}"></label><label class="f"><span>Start a plan on new expireds</span><select id="defplan"><option value="">No</option>${S.plans.filter(p => p.audience !== 'contact').map((p, i) => `<option value="${p.id}"${i === 0 ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>`}
+  ${S.sample ? `<label class="check small" style="margin-top:6px"><input type="checkbox" id="dropsample" checked> Remove the sample data first</label>` : ''}
+  <div class="mf"><button class="btn" data-x>Cancel</button><button class="btn pri" id="doimp">Import ${data.length} rows</button></div>`, { wide: true });
+  b.querySelector('[data-x]').onclick = closeModal;
+  $('#doimp').onclick = () => {
+    const cols = $$('[data-col]').map(s => s.value);
+    if (kind === 'soi' && !cols.includes('first') && !cols.includes('name')) { toast('Match a column to First name or Full name'); return; }
+    if (kind === 'expired' && !cols.includes('address')) { toast('Match at least one column to Address'); return; }
+    if ($('#dropsample') && $('#dropsample').checked) wipeSample();
+    const res = kind === 'soi' ? importSOI(data, cols, $('#deftier').value, $('#defsrc').value.trim()) : importExpired(data, cols, $('#defexp').value, $('#defplan').value);
+    closeModal(); save(); render();
+    modal(`<h2>Import finished</h2><p>${res.added} added, ${res.updated} updated${res.skipped ? `, ${res.skipped} skipped (no ${kind === 'soi' ? 'name' : 'address'})` : ''}.</p>${kind === 'soi' && res.untiered ? `<p class="small" style="margin-top:6px">${res.untiered} people have no tier yet. Filter by "No tier" on the Sphere tab to sort them.</p>` : ''}<div class="mf"><button class="btn pri" data-x>Done</button></div>`).querySelector('[data-x]').onclick = closeModal;
+  };
+}
+function rowObj(r, cols) {
+  const o = {}; cols.forEach((f, i) => { if (!f) return; const v = String(r[i] ?? '').trim(); if (!v) return; if (f === 'phone' && o.phone) { if (!o.phone2) o.phone2 = v; return; } o[f] = o[f] ? o[f] + ' ' + v : v; }); return o;
+}
+function importSOI(data, cols, defTier, defSrc) {
+  let added = 0, updated = 0, skipped = 0, untiered = 0;
+  const keyOf = c => (c.fb && 'fb:' + c.fb.toLowerCase().replace(/\/$/, '')) || (c.ig && 'ig:' + c.ig.toLowerCase().replace(/\/$/, '')) || (c.email && 'em:' + c.email.toLowerCase()) || (c.phone && 'ph:' + c.phone.replace(/\D/g, '').slice(-10)) || ('nm:' + fullName(c).toLowerCase());
+  const idx = new Map(); S.contacts.forEach(c => idx.set(keyOf(c), c));
+  for (const r of data) {
+    const o = rowObj(r, cols);
+    if (o.name && !o.first) { const p = o.name.split(/\s+/); o.first = p.shift(); o.last = p.join(' '); }
+    if (!o.first && !o.last) { skipped++; continue; }
+    const t = (o.tier || '').toLowerCase(); o.tier = /^1/.test(t) ? '1st' : /^2/.test(t) ? '2nd' : /^3/.test(t) ? '3rd+' : defTier;
+    if (o.birthday) o.birthday = normDate(o.birthday); if (o.phone) o.phone = normPhone(o.phone);
+    if (o.homeowner) { const h = o.homeowner.toLowerCase(); o.homeowner = /homeowner|owner|seller|landlord/.test(h) ? true : /rent/.test(h) ? false : null; }
+    if (!o.source) o.source = defSrc;
+    const c = { id: uid(), first: '', last: '', phone: '', email: '', address: '', tier: '', source: '', tags: '', segment: '', fb: '', ig: '', notes: '', birthday: '', lastTouch: '', homeowner: null, lat: null, lng: null, created: today(), ...o };
+    c.first = String(c.first).trim(); c.last = String(c.last || '').trim(); delete c.name; delete c.phone2;
+    const k = keyOf(c); const ex = idx.get(k);
+    if (ex) { for (const f in o) if (o[f] !== '' && o[f] != null && f !== 'name' && f !== 'phone2') ex[f] = c[f]; updated++; }
+    else { S.contacts.push(c); idx.set(k, c); added++; if (!c.tier) untiered++; }
+  }
+  return { added, updated, skipped, untiered };
+}
+function importExpired(data, cols, defExp, planId) {
+  let added = 0, updated = 0, skipped = 0; const newIds = [];
+  const keyOf = e => (e.mls && 'mls:' + e.mls) || 'ad:' + normAddr(e.address) + (e.zip || '');
+  const idx = new Map(); S.expireds.forEach(e => { idx.set(keyOf(e), e); idx.set('ad:' + normAddr(e.address) + (e.zip || ''), e); });
+  for (const r of data) {
+    const o = rowObj(r, cols); if (!o.address) { skipped++; continue; }
+    if (o.price) o.price = +String(o.price).replace(/[^\d.]/g, '') || 0; if (o.dom) o.dom = +String(o.dom).replace(/[^\d]/g, '') || 0;
+    if (o.expDate) o.expDate = normDate(o.expDate); if (o.phone) o.phone = normPhone(o.phone); if (o.phone2) o.phone2 = normPhone(o.phone2);
+    if (o.lat) o.lat = +o.lat || null; if (o.lng) o.lng = +o.lng || null; if (o.zip) o.zip = String(o.zip).slice(0, 5);
+    const ex = idx.get(keyOf(o)) || idx.get('ad:' + normAddr(o.address) + (o.zip || ''));
+    if (ex) { Object.assign(ex, o); updated++; continue; }
+    const e = { id: uid(), city: '', zip: '', mls: '', owner: '', phone: '', phone2: '', email: '', price: 0, dom: 0, expDate: defExp || today(), listAgent: '', lat: null, lng: null, status: 'new', attempts: 0, lastTouch: '', notes: '', created: today(), ...o };
+    S.expireds.push(e); idx.set(keyOf(e), e); newIds.push(e.id); added++;
+  }
+  if (planId && newIds.length) enroll(planId, 'expired', newIds);
+  return { added, updated, skipped };
+}
+function wipeSample() {
+  const keepPlans = S.plans; S.contacts = []; S.expireds = []; S.deals = []; S.acts = []; S.enroll = []; S.plans = keepPlans; S.sample = false; save();
+}
+
+/* ---------- click handling ---------- */
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if ((a.tagName === 'TR' || a.classList.contains('bcard')) && e.target.closest('[data-stop],a,button,select,input') && e.target.closest('[data-stop],a,button,select,input') !== a) return;
+  const d = a.dataset; const act = d.act;
+  switch (act) {
+    case 'go': go(d.to); break;
+    case 'close-drawer': closeDrawer(); detailOpen = null; break;
+    case 'open-contact': openContact(d.id); break;
+    case 'open-expired': openExpired(d.id); break;
+    case 'open-log': setTimeout(() => openLogModal(d.type, d.id, d.kind), 400); break;
+    case 'quicklog': doQuickLog(a); break;
+    case 'add-contact': addContactForm(); break;
+    case 'add-expired': addExpiredForm(); break;
+    case 'add-deal': dealForm(); break;
+    case 'edit-deal': dealForm(d.id); break;
+    case 'pipe-type': pipeType = d.t; rerender(); break;
+    case 'import': importFlow(d.kind); break;
+    case 'toggle-dnc': { const c = byId('contacts', d.id); c.dnc = !c.dnc; save(); openContact(c.id); rerender(); break; }
+    case 'del-contact': { const c = byId('contacts', d.id); confirmBox(`Delete ${esc(fullName(c))} and their history?`, 'Delete', () => { S.contacts = S.contacts.filter(x => x.id !== d.id); S.enroll = S.enroll.filter(x => x.tid !== d.id); S.acts = S.acts.filter(x => x.tid !== d.id); save(); closeDrawer(); toast('Deleted'); rerender(); }); break; }
+    case 'del-expired': { confirmBox('Delete this expired listing and its history?', 'Delete', () => { S.expireds = S.expireds.filter(x => x.id !== d.id); S.enroll = S.enroll.filter(x => x.tid !== d.id); S.acts = S.acts.filter(x => x.tid !== d.id); save(); closeDrawer(); toast('Deleted'); rerender(); }); break; }
+    case 'exp-to-deal': { const x = byId('expireds', d.id); ensureDealFromExpired(x); x.status = 'appt'; save(); toast('Added to pipeline'); openExpired(x.id); rerender(); break; }
+    case 'enroll-one': { const p = $('#planpick').value; if (!p) { toast('Pick a plan first'); break; } enroll(p, d.type, [d.id]); toast('Plan started'); reopenDetail(); rerender(); break; }
+    case 'unenroll': { const en = byId('enroll', d.id); if (en) en.status = 'stopped'; save(); reopenDetail(); rerender(); break; }
+    case 'step-done': { const en = byId('enroll', d.id); if (en) { completeStep(en); toast('Step done'); } reopenDetail(); rerender(); break; }
+    case 'show-step': { const en = byId('enroll', d.id); const p = byId('plans', en.planId); const st = p.steps[en.next || 0]; const tg = target(en.type, en.tid); const body = mergeText(st.body, en.type, en.tid);
+      const m = modal(`<div class="eyebrow">${esc(p.name)} · day ${st.day}</div><h2>${esc(st.title)}</h2><p class="muted" style="margin-bottom:8px">${esc(targetName(en.type, en.tid))}${tg && tg.phone ? ' · ' + esc(tg.phone) : ''}</p><div class="script">${esc(body)}</div><div class="mf"><button class="btn" data-copy>Copy</button>${tg && tg.phone ? `<a class="btn" href="${st.kind === 'text' ? smsHref(tg.phone, body) : telHref(tg.phone)}">${st.kind === 'text' ? 'Open in Messages' : 'Call'}</a>` : ''}<button class="btn" data-open>Open record</button><button class="btn pri" data-done>Mark done</button></div>`);
+      m.querySelector('[data-copy]').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(body); toast('Copied'); };
+      m.querySelector('[data-open]').onclick = () => { closeModal(); (en.type === 'contact' ? openContact : openExpired)(en.tid); };
+      m.querySelector('[data-done]').onclick = () => { completeStep(en); closeModal(); toast('Step done'); rerender(); }; break; }
+    case 'start-blitz': { const p = S.plans.find(x => x.audience === 'expired'); if (!p) { toast('Create an expired plan first'); break; } enroll(p.id, 'expired', [d.id]); toast('Started ' + p.name); rerender(); break; }
+    case 'soi-tier': soiUI.tier = d.t; soiUI.limit = 150; if (route !== 'soi') go('soi'); else rerender(); break;
+    case 'soi-due': soiUI.due = !soiUI.due; rerender(); break;
+    case 'soi-more': soiUI.limit += 300; drawSoiTable(); break;
+    case 'soi-bulk-clear': soiUI.sel.clear(); drawSoiTable(); break;
+    case 'soi-bulk-map': addStops('contact', [...soiUI.sel]); go('map'); break;
+    case 'soi-bulk-export': exportContacts(S.contacts.filter(c => soiUI.sel.has(c.id))); break;
+    case 'exp-st': expUI.st = d.s; if (route !== 'expireds') go('expireds'); else rerender(); break;
+    case 'exp-phone': expUI.phone = !expUI.phone; rerender(); break;
+    case 'exp-clear': expUI.sel.clear(); drawExpTable(); break;
+    case 'exp-route': addStops('expired', [...expUI.sel]); go('map'); break;
+    case 'exp-export': exportExpireds(S.expireds.filter(x => expUI.sel.has(x.id))); break;
+    case 'exp-del': confirmBox(`Delete ${expUI.sel.size} expired listings and their history?`, 'Delete', () => { S.expireds = S.expireds.filter(x => !expUI.sel.has(x.id)); S.enroll = S.enroll.filter(x => !expUI.sel.has(x.tid)); S.acts = S.acts.filter(x => !expUI.sel.has(x.tid)); expUI.sel.clear(); save(); rerender(); }); break;
+    case 'geocode': geocodeMissing(); break;
+    case 'route-quick': { const q = d.q; if (q === 'newexp') addStops('expired', S.expireds.filter(x => x.status === 'new' && x.lat).sort((a, b) => expScore(b) - expScore(a)).slice(0, 20).map(x => x.id)); if (q === 't1') addStops('contact', activeSOI().filter(c => c.tier === '1st' && c.lat).map(c => c.id)); if (q === 'due') addStops('contact', activeSOI().filter(c => c.lat && overdueDays(c) > 0).slice(0, 20).map(c => c.id)); optimizeRoute(); break; }
+    case 'route-opt': optimizeRoute(); break;
+    case 'route-clear': mapUI.stops = []; drawPins(); break;
+    case 'stop-rm': mapUI.stops.splice(+d.i, 1); drawPins(); break;
+    case 'stop-up': { const i = +d.i; if (i > 0) { const t = mapUI.stops[i]; mapUI.stops[i] = mapUI.stops[i - 1]; mapUI.stops[i - 1] = t; drawPins(); } break; }
+    case 'route-log': { const o = d.o; mapUI.stops.forEach(s => logAct(s.type, s.id, s.type === 'contact' ? 'popby' : 'doorknock', s.type === 'contact' && o === 'noans' ? 'sent' : o, 'Route')); toast(`Logged ${mapUI.stops.length} stops`); renderNav(); break; }
+    case 'new-plan': { const p = { id: uid(), name: 'New plan', audience: 'contact', repeat: false, steps: [] }; S.plans.push(p); save(); planSel = null; go('plans', p.id); break; }
+    case 'del-plan': { const p = byId('plans', d.id); confirmBox(`Delete "${esc(p.name)}"? People on it will stop getting its steps.`, 'Delete plan', () => { S.plans = S.plans.filter(x => x.id !== d.id); S.enroll = S.enroll.filter(x => x.planId !== d.id); save(); go('plans'); }); break; }
+    case 'add-step': { const p = byId('plans', d.id); const last = p.steps[p.steps.length - 1]; const s = { id: uid(), day: last ? last.day + 2 : 0, kind: d.kind, title: STEP_KINDS[d.kind], body: '' }; p.steps.push(s); planSel = s.id; save(); rerender(); break; }
+    case 'sel-step': planSel = d.id; rerender(); break;
+    case 'del-step': { const p = byId('plans', routeArg); p.steps = p.steps.filter(s => s.id !== d.id); planSel = null; save(); rerender(); break; }
+    case 'plan-tier': { const p = byId('plans', d.id); const m = modal(`<h2>Start "${esc(p.name)}"</h2><p class="muted">For everyone in a tier who isn't already on a plan.</p><div class="inline" style="margin-top:10px">${TIERS.map(t => `<button class="btn" data-t="${t}">${t} (${activeSOI().filter(c => c.tier === t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).length})</button>`).join('')}</div><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`); m.querySelector('[data-x]').onclick = closeModal; $$('[data-t]', m).forEach(b => b.onclick = () => { const ids = activeSOI().filter(c => c.tier === b.dataset.t && !S.enroll.some(en => en.tid === c.id && en.status === 'active')).map(c => c.id); const n = enroll(p.id, 'contact', ids); closeModal(); toast(n + ' people started'); rerender(); }); break; }
+    case 'plan-newexp': { const ids = S.expireds.filter(x => x.status === 'new').map(x => x.id); const n = enroll(d.id, 'expired', ids); toast(n + ' expireds started'); rerender(); break; }
+    case 'export-contacts': exportContacts(S.contacts); break;
+    case 'export-expireds': exportExpireds(S.expireds); break;
+    case 'backup': download('stakeout-residential-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
+    case 'clear-sample': confirmBox('Remove all sample contacts, expireds, deals and activity? Your outreach plans stay.', 'Clear sample data', () => { wipeSample(); toast('Sample data cleared'); render(); }); break;
+    case 'wipe': confirmBox('Erase every contact, expired, deal, plan and setting in this browser? Download a backup first if you might want it.', 'Erase everything', () => { localStorage.removeItem(KEY); S = null; load(); wipeSample(); render(); toast('Erased'); }); break;
+  }
+});
+function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
+function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
+
+/* ---------- init ---------- */
+window.addEventListener('hashchange', () => { closeDrawer(); detailOpen = null; render(); });
+load(); render();
+
+});
+</script>
+</body>
+</html>
