@@ -2,7 +2,7 @@
 import pathlib, json
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parent.parent
-url = (root / "index.html").as_uri(); out = root / "test" / "shots"
+url = (root / "test" / "local-index.html").as_uri(); out = root / "test" / "shots"
 errs = []; deleted = []; setup_calls = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])

@@ -17,18 +17,28 @@ function from(table) {
     async upsert(row) { if (!session || row.user_id !== session.user.id) return { error: { message: 'RLS: not your row' } }; db[table][row.user_id] = row; persist(); return { error: null }; } };
   return q;
 }
+const isAdm = () => session && db.profiles[session.user.id] && db.profiles[session.user.id].is_admin;
+async function rpc(fn, args) {
+  if (!session) return { error: { message: 'JWT required' } };
+  if (!isAdm()) return { error: { message: 'Admins only' } };
+  if (fn === 'admin_accounts') return { data: Object.values(db.profiles).map(p => ({ ...p, email_verified: !!(db.users[p.id] || {}).verified, contacts: ((db.workspaces[p.id] || {}).data || { contacts: [] }).contacts.length, last_saved: (db.workspaces[p.id] || {}).updated_at || null })), error: null };
+  if (fn === 'admin_set_plan') { db.profiles[args.target].plan = args.new_plan; persist(); return { error: null }; }
+  if (fn === 'admin_extend_trial') { const p = db.profiles[args.target]; p.trial_ends_at = new Date(Math.max(Date.now(), new Date(p.trial_ends_at)) + args.days * 864e5).toISOString(); persist(); return { data: p.trial_ends_at, error: null }; }
+  return { error: { message: 'unknown fn' } };
+}
 export function SupabaseAuthAdapter() { return {}; }
 export function createClient() { return {
-  from,
+  from, rpc,
   auth: {
+    async verifyOtp({ email, token }) { const u = Object.values(db.users).find(x => x.email === email); if (!u || token !== '123456') return { data: {}, error: { message: 'Invalid OTP' } }; u.verified = true; persist(); const user = { id: u.id, email, user_metadata: u.user_metadata }; setSess({ user }); return { data: { user, session: { user } }, error: null }; },
     onAuthStateChange() {},
     async getSession() { return { data: { session } }; },
     async signUp({ email, password, options }) {
       if (Object.values(db.users).some(u => u.email === email)) return { error: { message: 'User already exists' } };
       const id = 'u' + Math.random().toString(36).slice(2); const user = { id, email, user_metadata: options.data };
-      db.users[id] = { ...user, password }; persist(); const s = { user }; setSess(s); return { data: { session: s, user }, error: null };
+      db.users[id] = { ...user, password, verified: false }; persist(); return { data: { user: null, session: null }, error: { code: 'session_not_found', message: 'Failed to retrieve user session' } };
     },
-    async signInWithPassword({ email, password }) { const u = Object.values(db.users).find(x => x.email === email && x.password === password); if (!u) return { data: {}, error: { message: 'Invalid email or password' } }; const user = { id: u.id, email, user_metadata: u.user_metadata }; setSess({ user }); return { data: { user, session: { user } }, error: null }; },
+    async signInWithPassword({ email, password }) { const u = Object.values(db.users).find(x => x.email === email && x.password === password); if (!u) return { data: {}, error: { message: 'Invalid email or password' } }; if (!u.verified) return { data: {}, error: { code: 'email_not_confirmed', message: 'Email not verified' } }; const user = { id: u.id, email, user_metadata: u.user_metadata }; setSess({ user }); return { data: { user, session: { user } }, error: null }; },
     async signOut() { setSess(null); return {}; },
     async resetPasswordForEmail() { return {}; }, async updateUser() { return { data: { user: session.user } }; }
   } }; }
