@@ -277,80 +277,8 @@ body.authmode .app { visibility: hidden; }
 </div>
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-/* ============================================================
-   "SOI Insider Year": the monthly content Lofty sends your sphere.
-   From the SOI Insider Smart Plans playbook. Lofty sends the emails, letter
-   and text; Porchside shows them so your calls line up with them.
-   Week 1 owners & sellers · week 2 buyers · week 3 investors · week 4 community.
-   ============================================================ */
-const INSIDER = [
- { m: 'Jan', theme: 'A year from now',
-   w: ['#lead_first_name#, where do you see yourself a year from now?', 'What would your next home need to have?', 'Would one rental change your next 10 years?', 'A small thank-you for the new year'],
-   letter: 'Where will you be living a year from now?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Quick new-year question: if your home could change one thing this year, what would it be? Just curious what's on your mind.",
-   call: ['Happy new year. How were the holidays?', 'Ask: "If your home fit your life perfectly a year from now, what would be different?"', 'Listen for: space, location, budget, timing.', 'Close: "Do you know anyone planning a move this year?"'] },
- { m: 'Feb', theme: 'What your home does for you',
-   w: ['Is your home working as hard as you are?', 'What would owning instead of renting mean for you?', 'Could real estate change your tax picture someday?', 'A little love for #lead_mailing_address_city#'],
-   letter: 'What could your equity do for you?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Tax season question: have you ever wondered what your home's equity could do for you? Happy to show you where you stand, no pressure.",
-   call: ["How's the new year going?", 'Ask: "Has your home come up in any money conversations lately? Equity, a renovation, a move?"', 'Offer: a quick look at where their equity stands.', 'Close: "Do you know anyone thinking about buying this year?"'] },
- { m: 'Mar', theme: 'Spring what-ifs',
-   w: ['If you moved this spring, where would you go?', 'Picture your first spring in a new home', "What's your goal for this spring market?", 'What are you looking forward to this spring?'],
-   letter: 'If you moved this spring, where would you go?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Spring question: if you could change one thing about where you live, what would it be? I love hearing what people dream about.",
-   call: ['Ask about spring plans: travel, projects, family.', 'Ask: "Do you ever imagine moving, or making the house fit you better?"', 'Offer: help thinking it through, with no timeline needed.', 'Close: "Do you know anyone planning a spring move?"'] },
- { m: 'Apr', theme: 'Refresh or replace',
-   w: ['What would make you fall in love with your home again?', 'What does "move-in ready" mean to you?', 'Would you rather buy finished or create value?', "Who's your favorite local pro?"],
-   letter: 'Refresh it, or replace it?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Any spring projects on your list this year? If you're weighing one, I'm happy to tell you which ones tend to pay off.",
-   call: ['Ask: "Any projects planned this year?"', 'Listen for frustration with the home: space, layout, upkeep.', 'Offer: vendor recommendations, and whether the project pays off locally.', 'Close: "Do you know anyone thinking about moving?"'] },
- { m: 'May', theme: 'The perfect move',
-   w: ['What would the perfect move look like for you?', "Who do you know who's ready for a change?", 'Could your next home pay part of your mortgage?', 'Celebrating the graduates'],
-   letter: 'Make your next move the easy one.',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Moving season is here. Is a move anywhere on your radar this year, even a \"maybe someday\"?",
-   call: ['Ask: "Anything new in the family? Jobs, kids, plans?"', 'Ask: "If you moved, what would the perfect move look like?"', 'Offer: options for timing a sale and a purchase.', 'Close: "Do you know anyone with a lease ending or a growing family?"'] },
- { m: 'Jun', theme: "Your neighborhood's future",
-   w: ['How do you want #custom_field_Subdivision# to feel in five years?', 'What does the perfect neighborhood feel like to you?', 'Where do you think #lead_mailing_address_city# is headed?', 'Your favorite summer spot?'],
-   letter: 'What do you hope your neighborhood looks like in five years?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Curious: what's one thing you'd love to see come to #lead_mailing_address_city#? I'm collecting ideas from neighbors.",
-   call: ['Ask: "How do you feel about the way the neighborhood is changing?"', 'Listen for: plans to stay long-term, or thoughts of leaving.', "Offer: perspective on what changes could mean for their home's value.", 'Close: "Do you know anyone who\'d love to live in your area?"'] },
- { m: 'Jul', theme: 'Mid-year check-in',
-   w: ['Halfway through the year: is your home still the right fit?', 'What would make this the year you buy?', 'Halfway check: are you on track with your money goals?', 'Before summer slips away'],
-   letter: 'Perfect, close, or outgrowing it?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Mid-year check-in: in one word, how does your home fit your life right now? Perfect, close, or outgrowing it?",
-   call: ["Mid-year check-in: how's the year going?", 'Ask: "Perfect, close, or outgrowing it?"', 'Follow their answer: plans, timing, what would need to change.', 'Close: "Do you know anyone who\'s outgrowing their place?"'] },
- { m: 'Aug', theme: 'The next three years',
-   w: ['What will your family need from your home in three years?', 'Where do you want to put down roots?', 'Who will your future renters be?', 'Good luck to the students'],
-   letter: 'Will your home still fit in three years?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Back-to-school question: is your home still working for your family's routine, or starting to feel tight?",
-   call: ["Ask how everyone's doing as the school year starts.", 'Ask: "Will the house still fit in three years?"', 'Listen for: space, stairs, aging parents, a home office.', 'Close: "Do you know anyone trying to move before next school year?"'] },
- { m: 'Sep', theme: 'Rate check',
-   w: ['Is your mortgage rate keeping you from the life you want?', 'What monthly payment would let you sleep at night?', 'What if the property qualified for the loan, not you?', 'Fall is here'],
-   letter: "If your rate weren't a factor, would you move?",
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Honest question: is your mortgage rate the only thing keeping you in your current home? If so, I'd love to show you some options.",
-   call: ['Ask: "Does your current rate make you feel stuck?"', 'Ask: "If it didn\'t matter, would you move? Where?"', 'Offer: a no-pressure payment comparison with your lender partner.', 'Close: "Do you know anyone waiting on rates to buy?"'] },
- { m: 'Oct', theme: 'Love it or maintain it',
-   w: ['Do you love your home, or just maintain it?', 'How much home do you want to take care of?', 'Hands-on landlord or hands-off investor?', 'Happy Halloween'],
-   letter: 'Love it, or just maintain it?',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. Getting the house ready for winter? If you need a trusted pro for anything, reply and I'll send a name.",
-   call: ['Ask: "Getting ready for winter? Need any vendor recommendations?"', 'Ask: "Still loving the house, or mostly maintaining it?"', 'Listen for: thoughts of downsizing, or upkeep fatigue.', 'Close: "Do you know anyone feeling overwhelmed by their house?"'] },
- { m: 'Nov', theme: 'Gratitude',
-   w: ['What are you most grateful for about your home?', 'Who are you grateful to have nearby?', 'What do you want to leave behind?', 'Thank you, #lead_first_name#'],
-   letter: 'Thank you.',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. No reason for this text except to say thank you for being part of my year. Happy Thanksgiving!",
-   call: ['Call just to say thanks. No ask.', 'Ask: "How are the holidays shaping up?"', 'Listen for: family changes and plans for next year.', 'If it fits naturally: "If you ever hear of someone thinking about a move, I\'d be honored to help."'] },
- { m: 'Dec', theme: 'Plan your next chapter',
-   w: ["Let's plan your next chapter", "What's your home goal for next year?", 'What would one smart real estate move look like next year?', 'Happy holidays from my family to yours'],
-   letter: 'Your next chapter starts here.',
-   text: "Hi #lead_first_name#, it's #agent_first_name#. I'm doing year-end Equity and Options Reviews: 20 minutes, no pressure. Want one before January? Reply REVIEW.",
-   call: ['Happy holidays.', 'Offer the year-end Equity and Options Review.', 'Ask: "What do you want next year to look like?"', 'Close: "Do you know anyone with a big move planned for next year?"'] }
-];
-const INSIDER_WEEKS = ['Owners and sellers', 'Buyers', 'Investors', 'Community, no ask'];
-const INSIDER_DAYS = [0, 7, 14, 21]; // emails go out on the 1st, 8th, 15th and 22nd; letter day 2, text day 8
-/* Lofty variables -> Porchside merge fields, so texts and scripts fill in here too */
+/* Lofty merge fields (#lead_first_name# and friends) -> Porchside's own fields, so scripts pasted from Lofty fill in correctly */
 const fromLofty = s => String(s || '').replace(/#lead_first_name#/g, '{first}').replace(/#agent_first_name#/g, '{agentfirst}').replace(/#lead_mailing_address_city#/g, '{city}').replace(/#custom_field_Subdivision#/g, 'your neighborhood').replace(/#lead_mailing_address_street#/g, '{street}');
-const insiderNow = (d = new Date()) => INSIDER[d.getMonth()];
-const insiderWeek = (d = new Date()) => Math.min(3, Math.floor((d.getDate() - 1) / 7));
 
 'use strict';
 /* ============================================================
@@ -402,7 +330,7 @@ const DEFAULT_SETTINGS = () => ({
   soi: { target: 201, yieldPct: 6.6, price: 300000, commPct: 2.5, cadence: { '1st': 30, '2nd': 60, '3rd+': 90 } },
   /* Manual relationship touches by tier, in days between touches (from the Sphere 250+ playbook) */
   rhythm: { '1st': { call: 30, video: 30, popby: 91, social: 7, f2f: 91 }, '2nd': { call: 91, video: 91, popby: 365, social: 14 }, '3rd+': { social: 30 } },
-  loftyBaseline: 182, touchGoal: 250, rhythmStart: '',
+  touchGoal: 250, rhythmStart: '',
   exp: { perMonth: 40, contactPct: 45, apptPct: 12, listPct: 50, soldPct: 75, price: 300000, commPct: 2.5 },
   goal: { gci: 200000, inspFee: 425, inspPerMonth: 6 },
   home: { label: 'Office', lat: 42.3087, lng: -83.4822 }
@@ -497,12 +425,12 @@ function sphereHealth() {
   const list = activeSOI().filter(c => !c.paused); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
-/* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
+/* Touches in the last 12 months, from history only: ones you logged here, and ones Lofty reported through your linked account */
 function touchesThisYear(c) {
   const from = addDays(today(), -365);
-  const mine = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind)).length;
-  const lofty = c.lofty === false || !TIERS.includes(c.tier) ? 0 : S.settings.loftyBaseline;
-  return { mine, lofty, total: mine + lofty };
+  const acts = S.acts.filter(a => a.type === 'contact' && a.tid === c.id && a.at > from && !NOT_TOUCH.has(a.kind));
+  const lofty = acts.filter(a => a.src === 'lofty').length;
+  return { mine: acts.length - lofty, lofty, total: acts.length };
 }
 /* Manual touches a year each tier is planned to get */
 function plannedManual(t) { return Object.values(S.settings.rhythm[t] || {}).reduce((a, d) => a + 365 / d, 0); }
@@ -838,14 +766,13 @@ function openContact(id) {
   ${c.paused ? `<div class="callout warn" style="margin-bottom:12px"><b>Check-ins paused</b> since ${niceDate(c.paused.since)}${c.paused.reason ? ': ' + esc(c.paused.reason) : ''}<div class="small muted">No calls, videos, pop-bys or plan steps come due for them. They come back automatically when they save a home, search or ask for something in Lofty, book an appointment, change stage, or you log a conversation.</div><div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="resume-contact" data-id="${c.id}">Resume check-ins</button></div></div>` : ''}
   ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : 'In Lofty since ' + niceDate(c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
-  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} from you${tY.lofty ? ' + about ' + tY.lofty + ' automated in Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
-  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points this month</h3><div class="script">${callScript(c)}</div>` : ''}
+  <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} logged here${tY.lofty ? ', ' + tY.lofty + ' reported by Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
+  ${['1st', '2nd'].includes(c.tier) ? `<h3>Talking points</h3><div class="script">${callScript(c)}</div>` : ''}
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
   <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
   <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
   <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
-  <label class="f"><span>On Lofty's Insider Year plan</span><select data-field="lofty" data-id="${c.id}" data-list="contacts"><option value="1"${c.lofty !== false ? ' selected' : ''}>Yes</option><option value="0"${c.lofty === false ? ' selected' : ''}>No</option></select></label>
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
   <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
@@ -937,15 +864,20 @@ function todayItems() {
 function actionBtns(type, id, phone, kind = 'call') {
   return `${phone ? `<a class="btn sm${kind === 'call' ? ' pri' : ''}" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
 }
-function insiderCard(compact) {
-  const M = insiderNow(), wk = insiderWeek(), d = new Date();
-  return `<section class="card insider"><div class="inline" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">This month in Lofty: ${esc(M.theme)}</h3><a class="small linkb" href="#/plans/insider">All 12 months</a></div>
-  <p class="small muted" style="margin:4px 0 10px">Your Insider Year plan is sending these to your sphere. Bring the same question into your calls.</p>
-  <ol class="weeks">${M.w.map((s, i) => `<li class="${i === wk ? 'now' : i < wk ? 'past' : ''}"><span>${esc(d.toLocaleDateString(undefined, { month: 'short' }))} ${1 + INSIDER_DAYS[i]}</span><div><b>${esc(fromLofty(s).replace(/\{first\}/g, 'Sarah').replace(/\{city\}/g, 'Canton'))}</b><small>${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol>
-  ${compact ? '' : `<div class="cols2" style="margin-top:10px"><div><div class="small muted">Postcard, around the 3rd</div><div class="script small-script">${esc(M.letter)}</div></div><div><div class="small muted">Text, around the 9th</div><div class="script small-script">${esc(mergeText(M.text, 'contact', (activeSOI()[0] || {}).id))}</div></div></div>`}</section>`;
-}
+/* Talking points come from what you know about the person, never from a planned campaign */
 function callScript(c) {
-  const M = insiderNow(); return `<b>${esc(M.theme)}</b>\n` + M.call.map(x => '• ' + x).join('\n');
+  const t = today(), pts = [];
+  const nb = nextBirthday(c.birthday); if (nb && daysBetween(t, nb) <= 30) pts.push(`Their birthday is ${daysBetween(t, nb) === 0 ? 'today' : niceDate(nb)}.`);
+  const na = nextAnniversary(c.purchaseDate); if (na && daysBetween(t, na) <= 45) pts.push(`${(yearsOwned(c) || 0) + 1} years in their home on ${niceDate(na)}: offer a home value update.`);
+  else if (c.homeowner === true && (yearsOwned(c) || 0) >= 5) pts.push(`They've owned for ${yearsOwned(c)} years. Ask whether the house still fits how they live.`);
+  if (c.pastClient) pts.push('Past client: ask how the house is treating them, and whether anything needs fixing.');
+  if (c.homeowner === false) pts.push('They rent: ask how they feel about the lease and the rent this year.');
+  const last = S.acts.find(a => a.type === 'contact' && a.tid === c.id && a.note && !NOT_TOUCH.has(a.kind));
+  if (last) pts.push(`Last note (${niceDate(last.at)}): "${last.note.slice(0, 140)}"`);
+  if (c.notes) pts.push(`From your notes: ${String(c.notes).slice(0, 140)}`);
+  if (!pts.length) pts.push("Ask what's new with them and their family. Listen for moves, new jobs, babies, retirements.");
+  pts.push('Before you hang up: is there anyone you know thinking about buying or selling?');
+  return pts.map(x => '• ' + esc(x)).join('\n');
 }
 views.today = (main) => {
   const T = todayItems(); const t = today();
@@ -978,7 +910,7 @@ views.today = (main) => {
   <div class="split" style="margin-top:4px"><div>
   <h2>Your 30-minute relationship block</h2>
   ${blockHtml.length ? blockHtml.map(([b, title, items, n]) => `<h3>${title} <span class="muted small">${n > items.length ? items.length + ' of ' + n + ' due' : n + ' due'}</span></h3><ul class="rows">${items.join('')}</ul>${b === 'popby' && n ? '<p style="margin-top:6px"><button class="btn sm" data-act="route-popbys">Plan a pop-by route</button></p>' : ''}`).join('') : '<div class="rows"><p class="empty">Every relationship is on rhythm today. Nice work.</p></div>'}
-  </div><div>${insiderCard()}
+  </div><div>
   ${T.bdays.length || T.annivs.length || T.tails.length ? `<section class="card" style="margin-top:14px"><h3 style="margin-top:0">Dates this week</h3><ul class="datelist">${T.bdays.map(c => { const n = nextBirthday(c.birthday), d = daysBetween(t, n); return `<li><span class="kind k-bday">Birthday</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : niceDate(n)}</small></div>${c.phone ? `<a class="btn sm" href="${smsHref(c.phone, 'Happy birthday, ' + c.first + '! Hope it\'s a great one.')}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}</li>`; }).join('')}
   ${T.annivs.map(c => { const n = nextAnniversary(c.purchaseDate); return `<li><span class="kind k-soi">Home anniversary</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>${niceDate(n)} · ${yearsOwned(c) + 1} years in the home. Send a home value update.</small></div></li>`; }).join('')}
   ${T.tails.map(c => `<li><span class="kind k-deal">Fee ends</span><div><button class="linkb" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button><small>Referral fee period ends ${niceDate(c.tailEnd)}. Their next deal is fully yours: move them to 1st tier.</small></div><button class="btn sm" data-act="make-first" data-id="${c.id}">Make 1st tier</button></li>`).join('')}</ul></section>` : ''}
@@ -1026,12 +958,12 @@ views.soi = (main) => {
   const past = S.events.filter(e => e.date < today()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Leg one: your sphere of influence</div><h1>201 people who know, like and trust you</h1>
-  <p class="lede">Keep <b>${s.target}+ people</b> on rhythm and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Lofty sends about ${S.settings.loftyBaseline} automated touches a year to everyone on your Insider Year plan. Your calls, notes, pop-bys and coffees here carry each relationship past ${goal}.</p></div>
+  <p class="lede">Keep <b>${s.target}+ people</b> on rhythm and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Your goal is ${goal} touches a year per person, counted from real history: what you log here and what Lofty reports from your linked account.</p></div>
   <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">Add a contact</button></div></div>
   <div class="split">
    <div>
     <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b>. Counts 1st, 2nd and 3rd+ tiers, not partners or do-not-contacts.</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
-    <div class="cols3" style="margin-top:12px">${byTier.map(b => { const r = S.settings.rhythm[b.t] || {}; return `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">${b.t === '1st' ? 'Tier A' : b.t === '2nd' ? 'Tier B' : 'Tier C'}</span></div><b style="font:560 1.8rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% on rhythm · about ${b.avg} touches a year each</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div><span class="small" style="margin-top:6px;color:var(--ink)">${Object.entries(r).map(([k, d]) => `${BUCKETS[k].label.replace('Personal video or note', 'Video or note').replace('Social engagement', 'Social')} ${RH_WORDS(d)}`).join(' · ')}</span></button>`; }).join('')}</div>
+    <div class="cols3" style="margin-top:12px">${byTier.map(b => { const r = S.settings.rhythm[b.t] || {}; return `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">${b.t === '1st' ? 'Tier A' : b.t === '2nd' ? 'Tier B' : 'Tier C'}</span></div><b style="font:560 1.8rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% on rhythm · ${b.avg} touches each in the last 12 months</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div><span class="small" style="margin-top:6px;color:var(--ink)">${Object.entries(r).map(([k, d]) => `${BUCKETS[k].label.replace('Personal video or note', 'Video or note').replace('Social engagement', 'Social')} ${RH_WORDS(d)}`).join(' · ')}</span></button>`; }).join('')}</div>
     ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>. They don't count toward your ${s.target} until they do.</p>` : ''}
    </div>
    <div><div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year: ${s.yieldPct}% of your sphere buys, sells or refers each year, at ${fmtK(s.price)} average and ${s.commPct}% commission. Each new person adds about ${fmt$(per)}.</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
@@ -1301,10 +1233,8 @@ async function geocodeMissing() {
 /* ---------- Outreach plans ---------- */
 let planSel = null;
 views.plans = (main, arg) => {
-  if (arg === 'insider') return insiderLibrary(main);
   if (arg) { const p = byId('plans', arg); if (p) return planBuilder(main, p); }
   main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Touch plans</div><h1>A rhythm for every relationship</h1><p class="lede">Your tier rhythm (calls, notes, pop-bys, social, coffee) runs on its own from Goals. Plans here are extra sequences you start on someone: a welcome for a new contact, the 14-day expired blitz, or anything you build.</p></div><button class="btn pri" data-act="new-plan">New touch plan</button></div>
-  <a class="card insider-link" href="#/plans/insider"><div><b>SOI Insider Year</b><span>Runs in Lofty. This month: ${esc(insiderNow().theme)}. See all 12 months of emails, postcards, texts and call points.</span></div><span class="btn sm">Open</span></a>
   <div class="planlist">${S.plans.map(p => { const n = S.enroll.filter(e => e.planId === p.id && e.status === 'active').length; return `<article class="plancard"><div class="inline"><b class="grow" style="flex:1">${esc(p.name)}</b><span class="tag${p.audience === 'expired' ? ' acc' : ''}">${p.audience === 'expired' ? 'Expireds' : p.audience === 'any' ? 'Anyone' : 'Sphere'}</span></div><span class="small muted">${p.steps.length} steps over ${p.steps.length ? Math.max(...p.steps.map(s => s.day)) : 0} days${p.repeat ? ' · repeats' : ''} · ${n} active</span><ol>${p.steps.slice(0, 5).map(s => `<li>Day ${s.day}: ${esc(s.title)}</li>`).join('')}${p.steps.length > 5 ? `<li>…and ${p.steps.length - 5} more</li>` : ''}</ol><div class="inline" style="margin-top:auto"><a class="btn sm" href="#/plans/${p.id}">Edit</a>${p.audience !== 'expired' ? `<button class="btn sm" data-act="plan-tier" data-id="${p.id}">Start for a tier…</button>` : `<button class="btn sm" data-act="plan-newexp" data-id="${p.id}">Start for all new expireds</button>`}</div></article>`; }).join('')}</div></div>`;
 };
 function planBuilder(main, p) {
@@ -1375,7 +1305,7 @@ views.goals = (main) => {
     ...Object.entries(BUCKETS).map(([b, v]) => [v.label, a => isC(a) && KIND_BUCKET[a.kind] === b && !(v.skip || []).includes(a.outcome), wkTarget(b), ''])
   ];
   const handedIn = w => { const end = addDays(today(), -w * 7), start = addDays(end, -6); return S.contacts.filter(c => c.handoff === 'done' && c.handoffDone >= start && c.handoffDone <= end).length; };
-  const tierRows = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const mine = list.length ? list.reduce((a, c) => a + touchesThisYear(c).mine, 0) / list.length : 0; return { t, n: list.length, mine: Math.round(mine), plan: Math.round(plannedManual(t)), lofty: s.loftyBaseline }; });
+  const tierRows = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const avg = k => list.length ? Math.round(list.reduce((a, c) => a + touchesThisYear(c)[k], 0) / list.length) : 0; return { t, n: list.length, mine: avg('mine'), plan: Math.round(plannedManual(t)), lofty: avg('lofty') }; });
   const num = (path, v, step, label) => `<label class="f"><span>${label}</span><input type="number" step="${step}" data-set="${path}" value="${v}"></label>`;
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Goals & accountability</div><h1>${fmtK(s.goal.gci)} this year</h1><p class="lede">Two legs carry the business: a sphere big enough to feed you, and listings won from expireds. Inspections cover the gaps between closings.</p></div></div>
@@ -1385,10 +1315,10 @@ views.goals = (main) => {
   ${SC.map(([label, fn, target, why]) => `<tr><td><b>${label}</b></td>${[3, 2, 1, 0].map(w => { const v = fn ? weekly(fn, w) : handedIn(w); return `<td class="n${target != null && w === 0 ? (v >= target ? ' good-t' : ' warn-t') : ''}">${v}</td>`; }).join('')}<td class="n muted">${target != null ? target : ''}</td><td class="wrap small muted">${why}</td></tr>`).join('')}
   </tbody></table></div>
   <h2>Touches a year, by tier</h2>
-  <div class="tablewrap"><table class="tbl"><thead><tr><th>Tier</th><th class="n">People</th><th class="n">Your plan</th><th class="n">You, last 12 months</th><th class="n">Lofty automated</th><th class="n">Total</th><th style="width:28%">Toward ${s.touchGoal}</th></tr></thead><tbody>
+  <div class="tablewrap"><table class="tbl"><thead><tr><th>Tier</th><th class="n">People</th><th class="n">Your plan</th><th class="n">Logged here, last 12 months</th><th class="n">Reported by Lofty</th><th class="n">Total</th><th style="width:28%">Toward ${s.touchGoal}</th></tr></thead><tbody>
   ${tierRows.map(r => { const tot = r.mine + r.lofty; return `<tr><td><span class="tier ${tierCls(r.t)}">${r.t}</span></td><td class="n">${r.n}</td><td class="n">${r.plan}</td><td class="n">${r.mine}</td><td class="n">${r.lofty}</td><td class="n"><b>${tot}</b></td><td><div class="bar${tot >= s.touchGoal ? ' good' : ''}"><i style="width:${clamp(tot / s.touchGoal * 100, 0, 100)}%"></i></div></td></tr>`; }).join('')}
   </tbody></table></div>
-  <p class="small muted" style="margin-top:6px">Your playbook's targets: about 266 a year for A, 217 for B, 194 for C, and anyone in a Lofty sales path clears 250. Count your Lofty automated touches below if they change.</p>
+  <p class="small muted" style="margin-top:6px">Averages per person, from history only. "Your plan" is the rhythm you set below for touches you make yourself.</p>
   <h2>Where the money comes from</h2>
   <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
   <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
@@ -1402,7 +1332,7 @@ views.goals = (main) => {
   <h2>Assumptions</h2><p class="lede" style="margin-bottom:10px">Change any number and everything above updates.</p>
   <div class="card"><h3 style="margin-top:0">Relationship rhythm: days between touches</h3><p class="small muted" style="margin-bottom:8px">Leave a box empty to skip that touch for a tier. Defaults come from your Sphere 250+ playbook.</p>
   <div class="tablewrap" style="box-shadow:none"><table class="tbl"><thead><tr><th>Tier</th>${Object.values(BUCKETS).map(b => `<th>${b.label}</th>`).join('')}</tr></thead><tbody>${TIERS.map(t => `<tr><td><span class="tier ${tierCls(t)}">${t}</span></td>${Object.keys(BUCKETS).map(b => `<td><input type="number" min="1" style="width:84px" data-rh="${t}|${b}" value="${(s.rhythm[t] || {})[b] || ''}" aria-label="${t} ${BUCKETS[b].label} days"></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <div class="grid3" style="margin-top:10px">${num('loftyBaseline', s.loftyBaseline, 1, 'Lofty automated touches a year')}${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
+  <div class="grid3" style="margin-top:10px">${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
   <div class="cols3" style="margin-top:14px">
    <div class="card calc"><h3 style="margin-top:0">Goal & inspections</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}${num('goal.inspFee', s.goal.inspFee, 5, 'Average inspection fee ($)')}${num('goal.inspPerMonth', s.goal.inspPerMonth, 1, 'Inspections a month')}</div>
    <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
@@ -1411,18 +1341,6 @@ views.goals = (main) => {
   $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });
   $$('[data-rh]').forEach(inp => inp.onchange = () => { const [t, b] = inp.dataset.rh.split('|'); const r = S.settings.rhythm[t] = S.settings.rhythm[t] || {}; const v = Math.round(+inp.value); if (v > 0) r[b] = v; else delete r[b]; bumpRhythm(); save(); rerender(); });
 };
-/* ---------- the 12-month Insider library (what Lofty sends) ---------- */
-let insiderSel = new Date().getMonth();
-function insiderLibrary(main) {
-  const M = INSIDER[insiderSel];
-  main.innerHTML = `<div class="pad"><a class="small muted" href="#/plans">← All touch plans</a>
-  <div class="head" style="margin-top:6px"><div><div class="eyebrow">Runs in Lofty</div><h1>SOI Insider Year</h1><p class="lede">One plan a month, auto-applied to everyone tagged SOI: four emails (owners, buyers, investors, community), a postcard, a text, and a call task for Tier-A. Use it to know what your sphere just heard from you.</p></div></div>
-  <div class="chips" style="margin-bottom:16px">${INSIDER.map((x, i) => `<button class="chip${i === insiderSel ? ' on' : ''}" data-act="insider-month" data-i="${i}">${x.m}</button>`).join('')}</div>
-  <div class="split"><div><section class="card"><h2 style="margin-top:0">${esc(new Date(2000, insiderSel, 1).toLocaleDateString(undefined, { month: 'long' }))}: ${esc(M.theme)}</h2>
-  <ol class="weeks">${M.w.map((s, i) => `<li><span>Day ${INSIDER_DAYS[i] + 1}</span><div><b>${esc(s)}</b><small>Week ${i + 1} · ${INSIDER_WEEKS[i]}</small></div></li>`).join('')}</ol></section>
-  <section class="card" style="margin-top:14px"><h3 style="margin-top:0">Call task talking points (Tier-A)</h3><div class="script">${esc(M.call.map(x => '• ' + x).join('\n'))}</div></section></div>
-  <div><section class="card"><h3 style="margin-top:0">Postcard front</h3><div class="script">${esc(M.letter)}</div><h3>Text</h3><div class="script">${esc(M.text)}</div><p class="small muted" style="margin-top:8px">Lofty variables like #lead_first_name# fill in when Lofty sends. The full email bodies live in your SOI Insider Smart Plans page.</p></section></div></div></div>`;
-}
 
 /* ============================================================
    Settings, CSV import with column matching, backup, events, init
@@ -1433,7 +1351,7 @@ views.settings = (main) => {
   ${S.sample ? `<div class="callout warn"><b>You're looking at sample data.</b> Every name, address and phone number here is invented. When you're ready, clear it and import your own.<div class="inline" style="margin-top:8px"><button class="btn sm danger" data-act="clear-sample">Clear sample data and start fresh</button></div></div>` : ''}
   <div class="cols2" style="margin-top:14px">
    <div class="card"><h3>Import your sphere</h3><p class="small muted">A CSV export of your SOI spreadsheet (in Google Sheets: File → Download → CSV). Columns like First Name, Last Name, Phone Number, Birthday, Source, Tags, Facebook Profile, Instagram Profile and Connection Tier are matched automatically.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="soi">Import SOI CSV</button><button class="btn" data-act="export-contacts">Export contacts CSV</button></div></div>
-   <div class="card"><h3>Lofty</h3><p class="small muted">Lofty runs your automated Insider Year plan and the seller, buyer and investor paths. Export your sphere with Lofty tags (SOI, Tier-A/B/C, Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. Importing a Lofty export here reads those tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
+   <div class="card"><h3>Lofty</h3><p class="small muted">Export your sphere with Lofty tags (SOI, Tier-A/B/C, Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. Importing a Lofty export here reads those tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
    ${loftyRelayCard()}
    <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
    <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
@@ -1613,7 +1531,7 @@ document.addEventListener('click', e => {
     case 'plan-newexp': { const ids = S.expireds.filter(x => x.status === 'new').map(x => x.id); const n = enroll(d.id, 'expired', ids); toast(n + ' expireds started'); rerender(); break; }
     case 'export-contacts': exportContacts(S.contacts); break;
     case 'export-lofty': exportLofty(S.contacts.filter(c => TIERS.includes(c.tier) || c.pastClient || isPartner(c))); break;
-    case 'call-script': { const c = byId('contacts', d.id); const m = modal(`<div class="eyebrow">${esc(c.tier)} tier · last call ${ago((lastTouches().get(c.id) || {}).call)}</div><h2>Call ${esc(fullName(c))}</h2><div class="script">${callScript(c)}</div><p class="small muted" style="margin-top:8px">Lofty sent them "${esc(fromLofty(insiderNow().w[insiderWeek()]).replace(/\{first\}/g, c.first || '').replace(/\{city\}/g, 'your town'))}" this week.</p><div class="mf"><button class="btn" data-o>Open record</button>${c.phone ? `<a class="btn pri" href="${telHref(c.phone)}" data-c>Call ${esc(c.phone)}</a>` : ''}</div>`); m.querySelector('[data-o]').onclick = () => { closeModal(); openContact(c.id); }; const cl = m.querySelector('[data-c]'); if (cl) cl.onclick = () => { closeModal(); setTimeout(() => openLogModal('contact', c.id, 'call'), 400); }; break; }
+    case 'call-script': { const c = byId('contacts', d.id); const m = modal(`<div class="eyebrow">${esc(c.tier)} tier · last call ${ago((lastTouches().get(c.id) || {}).call)}</div><h2>Call ${esc(fullName(c))}</h2><div class="script">${callScript(c)}</div><div class="mf"><button class="btn" data-o>Open record</button>${c.phone ? `<a class="btn pri" href="${telHref(c.phone)}" data-c>Call ${esc(c.phone)}</a>` : ''}</div>`); m.querySelector('[data-o]').onclick = () => { closeModal(); openContact(c.id); }; const cl = m.querySelector('[data-c]'); if (cl) cl.onclick = () => { closeModal(); setTimeout(() => openLogModal('contact', c.id, 'call'), 400); }; break; }
     case 'log-now': { logAct('contact', d.id, d.kind, d.out || 'sent', ''); toast('Logged: ' + ACT_KINDS[d.kind]); rerender(); break; }
     case 'scroll-to': { const el = document.getElementById(d.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'copy-tags': { const c = byId('contacts', d.id); const t = loftyTags(c).join(', '); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: ' + t), () => modal(`<h2>Lofty tags</h2><div class="script">${esc(t)}</div><div class="mf"><button class="btn pri" onclick="document.getElementById('modal').remove()">Done</button></div>`)); break; }
@@ -1624,7 +1542,6 @@ document.addEventListener('click', e => {
     case 'route-popbys': { addStops('contact', dueBucket('popby').filter(c => c.lat).slice(0, 15).map(c => c.id)); go('map'); break; }
     case 'new-event': eventForm(); break;
     case 'open-event': openEvent(d.id); break;
-    case 'insider-month': insiderSel = +d.i; rerender(); break;
     case 'export-expireds': exportExpireds(S.expireds); break;
     case 'backup': download('porchside-backup-' + today() + '.json', JSON.stringify(S), 'application/json'); break;
     case 'clear-sample': confirmBox('Remove all sample contacts, expireds, deals and activity? Your outreach plans stay.', 'Clear sample data', () => { wipeSample(); toast('Sample data cleared'); render(); }); break;
@@ -1660,8 +1577,8 @@ function setRelayCfg(c) { try { localStorage.setItem(relayKey(), JSON.stringify(
 /* With accounts on, Lofty activity is only collected for a signed-in account, never into a signed-out browser */
 const relayOn = () => { if (typeof cloudOn === 'function' && cloudOn() && !(typeof me !== 'undefined' && me)) return false; const c = relayCfg(); return !!(c.url && c.pw); };
 
-Object.assign(ACT_KINDS, { lsave: 'Saved a home in Lofty', lsearch: 'Searched homes in Lofty', lview: 'Looked at homes in Lofty', lrequest: 'Asked for something in Lofty', lappt: 'Lofty appointment', lstage: 'Lofty stage change' });
-['lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].forEach(k => NOT_TOUCH.add(k));
+Object.assign(ACT_KINDS, { lopen: 'Opened a Lofty email', lsave: 'Saved a home in Lofty', lsearch: 'Searched homes in Lofty', lview: 'Looked at homes in Lofty', lrequest: 'Asked for something in Lofty', lappt: 'Lofty appointment', lstage: 'Lofty stage change' });
+['lopen', 'lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].forEach(k => NOT_TOUCH.add(k));
 const LOFTY_SIGNAL = new Set(['lrequest', 'lsave']);
 
 async function relayFetch(path, opts = {}) {
@@ -1704,9 +1621,7 @@ function eventToActs(ev) {
     const acts = ev.activities && ev.activities.length ? ev.activities : [{ type: 'Activity' }];
     for (const a of acts) out.push({ kind: siteKind(a.type), note: describe(a) || String(a.type || ''), link: a.link || '', at: a.created ? iso(new Date(a.created)) : at });
   } else if (['call', 'email', 'text'].includes(ev.kind)) {
-    const a = (ev.activities || [])[0] || {};
-    const outcome = ev.kind === 'call' ? (/answer|connect|talk/i.test(a.outcome || '') ? 'conv' : /voice|vm/i.test(a.outcome || '') ? 'vm' : /no/i.test(a.outcome || '') ? 'noans' : '') : 'sent';
-    out.push({ kind: ev.kind, outcome, note: ['Logged in Lofty', a.subject].filter(Boolean).join(': '), at });
+    histWanted = true; /* calls, texts and emails come in through Lofty's history, below */
   } else if (ev.kind === 'appointment') out.push({ kind: 'lappt', note: 'Appointment in Lofty', at });
   else if (ev.kind === 'pipeline') { const ch = ev.change || {}; out.push({ kind: 'lstage', note: [ch.oldstage, ch.newstage].filter(Boolean).join(' → ') || 'Stage changed', at, stage: ch.newstage }); }
   return out;
@@ -1740,6 +1655,78 @@ function applyEvents(events) {
   return { filed, waiting };
 }
 
+/* ---------- Lofty's real communication history ----------
+   Every call, text and email Lofty actually sent or received (automated and manual), pulled from your linked
+   Lofty account. Sent emails, texts and calls count as touches. Opens are engagement, not touches. Anything the
+   person sent you is a conversation. Each item is stored once, keyed by Lofty's own id. */
+let histWanted = false;
+const HIST_EVERY = 30 * 60 * 1000, YEAR = 365 * 864e5, WINDOW = 89 * 864e5;
+const loftyTime = s => { if (!s) return null; const d = new Date(String(s).replace(/GMT$/, 'Z').replace(' ', 'T')); return isNaN(d) ? null : d; };
+function histToAct(x) {
+  const ev = String(x.event || '').toLowerCase(), dir = String(x.direction || '').toLowerCase(), auto = /auto/i.test(x.type || '');
+  const inbound = dir === 'inbound', how = auto ? 'automated' : /logged/i.test(x.type || '') ? 'logged' : 'sent';
+  if (/bounce/.test(ev)) return null;
+  if (/open/.test(ev)) return { kind: 'lopen', outcome: '', note: 'Opened an email from Lofty' };
+  if (/email/.test(ev)) return inbound ? { kind: 'email', outcome: 'conv', note: 'Emailed you (Lofty)' } : { kind: 'email', outcome: 'sent', note: `Email from Lofty (${how})` };
+  if (/text|sms/.test(ev)) return inbound ? { kind: 'text', outcome: 'conv', note: 'Texted you (Lofty)' } : { kind: 'text', outcome: 'sent', note: `Text from Lofty (${how})` };
+  if (/call/.test(ev)) {
+    const o = String(x.outcome || '').toLowerCase();
+    const outcome = inbound || /talk|connect|answer(ed)?$/.test(o) && !/no answer/.test(o) ? 'conv' : /voice|vm/.test(o) ? 'vm' : /no answer|no-answer|busy|missed/.test(o) ? 'noans' : '';
+    return { kind: 'call', outcome, note: inbound ? 'Called you (Lofty)' : `Call in Lofty (${how})${x.outcome ? ': ' + x.outcome : ''}` };
+  }
+  return null;
+}
+async function matchLoftyLeads(ids) {
+  S.loftyLeadMap = S.loftyLeadMap || {};
+  const todo = ids.filter(id => !(id in S.loftyLeadMap) && !S.contacts.some(c => String(c.loftyId || '') === id));
+  for (let i = 0; i < todo.length; i += 25) {
+    const r = await relayFetch('/api/leads?ids=' + todo.slice(i, i + 25).join(','));
+    for (const L of r.leads || []) { const c = L.missing ? null : matchLead({ leadId: L.id, lead: L }); S.loftyLeadMap[L.id] = c ? c.id : ''; }
+  }
+}
+async function syncLoftyHistory(force) {
+  if (!relayOn()) return { added: 0 };
+  S.loftyHist = S.loftyHist || {};
+  const now = Date.now();
+  if (!force && !histWanted && S.loftyHist.checked && now - S.loftyHist.checked < HIST_EVERY) return { added: 0 };
+  histWanted = false;
+  /* First time: drop touches the old webhook path created, so this history is the single source */
+  if (!S.loftyHist.syncedTo) S.acts = S.acts.filter(a => !(a.src === 'lofty' && ['call', 'email', 'text'].includes(a.kind) && !a.lcid));
+  let from = S.loftyHist.syncedTo ? S.loftyHist.syncedTo - 2 * 864e5 : now - YEAR;
+  const seen = new Set(S.acts.filter(a => a.lcid).map(a => a.lcid));
+  const items = [];
+  while (from < now) {
+    const to = Math.min(from + WINDOW, now); let cursor = null, pages = 0;
+    do {
+      const r = await relayFetch(`/api/history?start=${from}&end=${to}${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`);
+      (r.items || []).forEach(x => items.push(x)); cursor = r.hasMore ? r.nextCursor : null; pages++;
+    } while (cursor && pages < 50);
+    from = to + 1;
+  }
+  const leadIds = [...new Set(items.map(x => x.leadId).filter(Boolean))];
+  await matchLoftyLeads(leadIds);
+  const byLead = id => S.contacts.find(c => String(c.loftyId || '') === id) || (S.loftyLeadMap[id] ? byId('contacts', S.loftyLeadMap[id]) : null);
+  let added = 0; const touched = new Set();
+  for (const x of items) {
+    if (seen.has(x.id)) continue; seen.add(x.id);
+    const c = x.leadId && byLead(x.leadId); if (!c) continue;
+    if (!c.loftyId) c.loftyId = x.leadId;
+    const m = histToAct(x); if (!m) continue;
+    const d = loftyTime(x.time) || new Date(); const at = iso(d);
+    S.acts.push({ id: uid(), at, ts: +d, type: 'contact', tid: c.id, kind: m.kind, outcome: m.outcome, note: m.note, src: 'lofty', lcid: x.id });
+    added++; touched.add(c.id);
+    if (m.kind === 'lopen' && (!c.engaged || c.engaged < at)) c.engaged = at;
+    if (!NOT_TOUCH.has(m.kind) && (!c.lastTouch || c.lastTouch < at)) c.lastTouch = at;
+    /* Opening an email or writing back is a sign of life for a paused contact */
+    if (c.paused && (m.kind === 'lopen' || m.outcome === 'conv') && at >= c.paused.since) wakeContact(c, m.note);
+  }
+  S.loftyHist.syncedTo = now; S.loftyHist.checked = now;
+  S.loftyHist.last = { at: now, items: items.length, added, people: touched.size, leads: leadIds.length };
+  if (added) { S.acts.sort((a, b) => (b.ts || 0) - (a.ts || 0)); bumpRhythm(); }
+  save();
+  return { added };
+}
+
 let relayBusy = false, relayLast = null, relayErr = '';
 async function pullLofty(manual) {
   if (!relayOn() || relayBusy) return; relayBusy = true;
@@ -1752,6 +1739,7 @@ async function pullLofty(manual) {
       await relayFetch('/api/events', { method: 'POST', body: JSON.stringify({ paths: evs.map(e => e._path) }) });
       more = r.more; rounds++;
     }
+    const h = await syncLoftyHistory(manual); total.filed += h.added;
     relayLast = new Date(); relayErr = '';
     const c = relayCfg(); c.last = relayLast.toISOString(); setRelayCfg(c);
     if (total.filed || total.waiting) { toast(`From Lofty: ${total.filed} filed${total.waiting ? `, ${total.waiting} need a match` : ''}`); rerender(); renderNav(); }
@@ -1765,7 +1753,7 @@ function loftyRelayCard() {
   const c = relayCfg();
   return `<div class="card" id="lofty-connect"><h3>Mirror Lofty activity</h3>
   <p class="small muted">When your Lofty leads save a home, search, ask for a home value or a showing, or when you log a call, text or email in Lofty, it shows up here on the right person. Your private relay holds each item until Porchside collects it, then deletes it.</p>
-  ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span></div>
+  ${relayOn() ? `<div class="callout good" style="margin:10px 0"><b>Connected</b> <span class="small muted">${c.last ? 'Last checked ' + new Date(c.last).toLocaleString() : 'Not checked yet'}${relayErr ? ' · ' + esc(relayErr) : ''}</span>${S.loftyHist && S.loftyHist.last ? `<div class="small muted" style="margin-top:4px">Lofty history: ${S.acts.filter(a => a.lcid).length.toLocaleString()} calls, texts, emails and opens on ${new Set(S.acts.filter(a => a.lcid).map(a => a.tid)).size.toLocaleString()} people in your sphere. Leads in Lofty who aren't in your sphere are left out.</div>` : ''}</div>
   <div class="inline"><button class="btn pri" data-act="lr-pull">Check Lofty now</button><button class="btn" data-act="lr-status">Relay status</button><button class="btn" data-act="lr-connect">Reconnect webhooks</button><button class="btn ghost" data-act="lr-forget">Disconnect this browser</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`
   : `<div class="grid2" style="margin-top:8px"><label class="f"><span>Relay address</span><input id="lr-url" value="${esc(c.url || RELAY_DEFAULT)}" placeholder="https://your-relay.vercel.app"></label><label class="f"><span>Porchside password</span><input id="lr-pw" type="password" autocomplete="current-password" placeholder="The one you set in Vercel"></label></div>
   <div class="inline" style="margin-top:8px"><button class="btn pri" data-act="lr-connect">Connect Lofty</button></div><div id="lr-out" class="small muted" style="margin-top:8px"></div>`}</div>`;
