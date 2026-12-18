@@ -1,0 +1,199 @@
+/* ============================================================
+   Accounts, free trial and cloud sync (Supabase).
+   When CLOUD.url is empty, Porchside runs as before: data in this browser only.
+   The anon key below is a public key; row-level security in the database
+   makes sure each signed-in agent can read and write only their own rows.
+   ============================================================ */
+const CLOUD = { url: '', anonKey: '' };
+const SITE_URL = 'https://reagentnate-png.github.io/porchside/';
+const APP_URL = SITE_URL + 'app/';
+const TRIAL_DAYS = 14;
+const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
+
+let sb = null, me = null, profile = null, cloudT = null, cloudBusy = false, cloudDirty = false, cloudLastSync = null;
+const cloudOn = () => !!(CLOUD.url && CLOUD.anonKey);
+
+function loadSupabase() {
+  if (window.supabase) return Promise.resolve();
+  return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the sign-in library. Check your connection and reload.')); document.head.appendChild(s); });
+}
+
+/* ---------- trial ---------- */
+function trialInfo() {
+  if (!profile) return null;
+  if (profile.plan && profile.plan !== 'trial') return { paid: true, plan: profile.plan };
+  const ends = new Date(profile.trial_ends_at);
+  const left = Math.ceil((ends - Date.now()) / 86400000);
+  return { paid: false, left, ends, expired: left <= 0 };
+}
+
+/* ---------- cloud save ---------- */
+const _localSave = save;
+save = function () { _localSave(); if (me && cloudOn()) { cloudDirty = true; clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 2500); } };
+async function pushCloud() {
+  if (!me || cloudBusy || !cloudDirty) return; cloudBusy = true; cloudDirty = false;
+  try {
+    const { error } = await sb.from('workspaces').upsert({ user_id: me.id, data: S, updated_at: new Date().toISOString() });
+    if (error) throw error; cloudLastSync = new Date(); setSyncBadge('Saved');
+  } catch (e) { cloudDirty = true; setSyncBadge('Not saved yet, retrying'); clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 15000); }
+  finally { cloudBusy = false; }
+}
+window.addEventListener('beforeunload', e => { if (cloudDirty && me) { pushCloud(); e.preventDefault(); e.returnValue = ''; } });
+function setSyncBadge(t) { const b = $('#syncb'); if (b) b.textContent = t; }
+
+async function pullCloud() {
+  const { data, error } = await sb.from('workspaces').select('data, updated_at').eq('user_id', me.id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+async function loadProfile() {
+  let { data, error } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  if (error) throw error;
+  profile = data;
+}
+
+/* ---------- auth screens ---------- */
+function authShell(inner) {
+  document.body.classList.add('authmode');
+  let a = $('#auth'); if (!a) { a = document.createElement('div'); a.id = 'auth'; document.body.appendChild(a); }
+  a.innerHTML = `<div class="auth-card"><a class="auth-brand" href="${SITE_URL}"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="25.5" cy="19.5" r="6.5" fill="#D9A441" opacity=".25"/><path d="M5 15L15 6l10 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 13v13h14V13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="12" y="18" width="6" height="8" rx="1" fill="currentColor"/><circle cx="25.5" cy="19.5" r="3" fill="#D9A441"/></svg><b>Porchside</b></a>${inner}</div>`;
+  return a;
+}
+function closeAuth() { document.body.classList.remove('authmode'); const a = $('#auth'); if (a) a.remove(); }
+const planFromHash = () => { const m = location.hash.match(/plan=(monthly|quarterly|yearly)/); return m ? m[1] : ''; };
+
+function showSignUp(msg) {
+  const plan = planFromHash();
+  const a = authShell(`<h1>Start your free trial</h1><p class="muted">14 days of everything. No card needed.${plan ? ` You picked <b>${PLANS[plan].name}</b> (${PLANS[plan].price}); you can change it later.` : ''}</p>
+  <form id="authf" novalidate><label class="f"><span>Your name</span><input name="name" autocomplete="name" required></label>
+  <label class="f"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+  <label class="f"><span>Password</span><input name="password" type="password" autocomplete="new-password" minlength="8" required><small class="muted">At least 8 characters.</small></label>
+  <div class="auth-err" id="autherr" role="alert">${msg ? esc(msg) : ''}</div>
+  <button class="btn pri big" type="submit">Create my account</button></form>
+  <p class="auth-alt">Already have an account? <a href="#signin">Sign in</a></p>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const err = $('#autherr'); err.textContent = '';
+    if (!/\S+@\S+\.\S+/.test(f.email)) { err.textContent = 'Enter a valid email address.'; return; }
+    if ((f.password || '').length < 8) { err.textContent = 'Use a password with at least 8 characters.'; return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Creating your account…';
+    const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.password, options: { emailRedirectTo: APP_URL, data: { name: f.name.trim(), plan_interest: plan || null } } });
+    btn.disabled = false; btn.textContent = 'Create my account';
+    if (error) { err.textContent = error.message; return; }
+    if (!data.session) { authShell(`<h1>Check your email</h1><p>We sent a confirmation link to <b>${esc(f.email)}</b>. Open it on this device to finish setting up your account.</p><p class="auth-alt"><a href="#signin">Back to sign in</a></p>`); return; }
+    afterSignIn(data.session.user);
+  };
+}
+function showSignIn(msg) {
+  const a = authShell(`<h1>Welcome back</h1><p class="muted">Sign in to your Porchside account.</p>
+  <form id="authf" novalidate><label class="f"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+  <label class="f"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+  <div class="auth-err" id="autherr" role="alert">${msg ? esc(msg) : ''}</div>
+  <button class="btn pri big" type="submit">Sign in</button></form>
+  <p class="auth-alt"><a href="#reset">Forgot your password?</a> · New here? <a href="#signup">Start a free trial</a></p>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const err = $('#autherr'); err.textContent = '';
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Signing in…';
+    const { data, error } = await sb.auth.signInWithPassword({ email: f.email.trim(), password: f.password });
+    btn.disabled = false; btn.textContent = 'Sign in';
+    if (error) { err.textContent = /invalid/i.test(error.message) ? 'That email and password don\'t match an account.' : error.message; return; }
+    afterSignIn(data.user);
+  };
+}
+function showReset() {
+  const a = authShell(`<h1>Reset your password</h1><p class="muted">We'll email you a link to set a new one.</p>
+  <form id="authf"><label class="f"><span>Email</span><input name="email" type="email" autocomplete="email" required></label><div class="auth-err" id="autherr" role="alert"></div><button class="btn pri big" type="submit">Send reset link</button></form>
+  <p class="auth-alt"><a href="#signin">Back to sign in</a></p>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const email = new FormData(e.target).get('email').trim();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL + '#newpass' });
+    if (error) { $('#autherr').textContent = error.message; return; }
+    authShell(`<h1>Check your email</h1><p>If an account uses <b>${esc(email)}</b>, a reset link is on its way.</p><p class="auth-alt"><a href="#signin">Back to sign in</a></p>`);
+  };
+}
+function showNewPassword() {
+  const a = authShell(`<h1>Choose a new password</h1><form id="authf"><label class="f"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label><div class="auth-err" id="autherr" role="alert"></div><button class="btn pri big" type="submit">Save password</button></form>`);
+  a.querySelector('#authf').onsubmit = async e => {
+    e.preventDefault(); const pw = new FormData(e.target).get('password');
+    if (pw.length < 8) { $('#autherr').textContent = 'Use at least 8 characters.'; return; }
+    const { data, error } = await sb.auth.updateUser({ password: pw });
+    if (error) { $('#autherr').textContent = error.message; return; }
+    location.hash = '#/today'; afterSignIn(data.user);
+  };
+}
+function showPaywall() {
+  const t = trialInfo();
+  const a = authShell(`<h1>Your free trial has ended</h1><p class="muted">Thanks for trying Porchside. Pick a plan to keep your daily relationship desk running. Your contacts and history are safe in your account.</p>
+  <div class="paygrid">${Object.entries(PLANS).map(([k, p]) => `<div class="payc${k === 'yearly' ? ' best' : ''}"><b>${p.name}</b><span>${p.price}</span><a class="btn ${k === 'yearly' ? 'pri' : ''}" href="mailto:nate@reagentnathaniel.com?subject=${encodeURIComponent('Porchside ' + p.name + ' plan')}&body=${encodeURIComponent('Hi, I\'d like to continue with the ' + p.name + ' plan. My account email is ' + (me && me.email || '') + '.')}">Choose ${p.name}</a></div>`).join('')}</div>
+  <p class="small muted" style="margin-top:14px">Online checkout is coming soon. For now, choosing a plan emails us and we'll set it up the same day.</p>
+  <p class="auth-alt"><button class="linkb" id="pw-export">Download my contacts</button> · <button class="linkb" id="pw-out">Sign out</button></p>`);
+  a.querySelector('#pw-export').onclick = () => exportContacts(S.contacts);
+  a.querySelector('#pw-out').onclick = signOut;
+}
+
+/* ---------- after sign-in: load the account's workspace ---------- */
+async function afterSignIn(user) {
+  me = user;
+  authShell(`<h1>Opening your Porchside…</h1><p class="muted">Loading your sphere.</p>`);
+  try {
+    await loadProfile();
+    if (!profile) { await new Promise(r => setTimeout(r, 1200)); await loadProfile(); }
+    const row = await pullCloud();
+    const local = (() => { try { const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } })();
+    const localOwner = localStorage.getItem(KEY + '-owner');
+    if (row && row.data && row.data.v) {
+      S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
+      for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
+      _localSave(); localStorage.setItem(KEY + '-owner', me.id);
+    } else if (local && local.v && !local.sample && (!localOwner || localOwner === me.id) && (local.contacts || []).length) {
+      /* First sign-in on the browser that already holds this agent's data: move it into the account */
+      S = local; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {}); localStorage.setItem(KEY + '-owner', me.id);
+      cloudDirty = true; await pushCloud();
+      setTimeout(() => toast(`Moved ${S.contacts.length.toLocaleString()} contacts from this browser into your account`), 600);
+    } else {
+      /* A brand-new account starts clean, with plans but no sample people */
+      if (localOwner && localOwner !== me.id) { try { localStorage.removeItem(KEY); } catch (e) {} }
+      S = sampleData(); wipeSample(); S.sample = false;
+      const name = (me.user_metadata && me.user_metadata.name) || ''; if (name) S.settings.agent = name;
+      S.settings.rhythmStart = today(); _localSave(); localStorage.setItem(KEY + '-owner', me.id); cloudDirty = true; await pushCloud();
+    }
+  } catch (e) { authShell(`<h1>We couldn't open your account</h1><p class="muted">${esc(e.message || String(e))}</p><p class="auth-alt"><a href="#signin" onclick="location.reload()">Try again</a></p>`); return; }
+  const t = trialInfo();
+  if (t && !t.paid && t.expired) { showPaywall(); return; }
+  closeAuth(); if (!/^#\//.test(location.hash)) location.hash = '#/today';
+  render(); renderAccountBar();
+}
+
+async function signOut() {
+  if (cloudDirty) await pushCloud();
+  await sb.auth.signOut(); me = null; profile = null;
+  try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-owner'); } catch (e) {}
+  location.href = SITE_URL;
+}
+
+function renderAccountBar() {
+  const foot = $('.rail-foot'); if (!foot || !me) return;
+  const t = trialInfo();
+  foot.innerHTML = `<div class="acct"><b>${esc((me.user_metadata && me.user_metadata.name) || me.email)}</b><span class="small">${esc(me.email)}</span>
+  ${t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
+  <span class="small muted" id="syncb">${cloudLastSync ? 'Saved' : 'Synced to your account'}</span>
+  <button class="linkb small" data-act="sign-out">Sign out</button></div>`;
+}
+document.addEventListener('click', e => { const a = e.target.closest('[data-act="sign-out"]'); if (a) signOut(); });
+
+/* ---------- boot ---------- */
+async function boot() {
+  if (!cloudOn()) { load(); render(); return; }
+  try { await loadSupabase(); } catch (e) { load(); render(); toast(e.message); return; }
+  sb = window.supabase.createClient(CLOUD.url, CLOUD.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') showNewPassword(); });
+  const { data } = await sb.auth.getSession();
+  if (data.session) { await afterSignIn(data.session.user); return; }
+  load(); /* keeps helpers working behind the sign-in screen */
+  routeAuth();
+}
+function routeAuth() {
+  if (me) return;
+  const h = location.hash;
+  if (/^#reset/.test(h)) showReset(); else if (/^#signin/.test(h)) showSignIn(); else if (/^#newpass/.test(h)) showNewPassword(); else showSignUp();
+}
+window.addEventListener('hashchange', () => { if (cloudOn() && !me) routeAuth(); });
