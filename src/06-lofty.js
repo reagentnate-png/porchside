@@ -90,6 +90,8 @@ function applyEvents(events) {
       if (!NOT_TOUCH.has(x.kind) && (!c.lastTouch || c.lastTouch < x.at)) c.lastTouch = x.at;
       if (['lsave', 'lsearch', 'lview', 'lrequest'].includes(x.kind)) c.engaged = today();
       if (x.stage) c.loftyStage = x.stage;
+      /* Lofty activity, an appointment or a stage change is a sign of life for a paused contact */
+      if (c.paused && ['lsave', 'lsearch', 'lview', 'lrequest', 'lappt', 'lstage'].includes(x.kind)) wakeContact(c, (ACT_KINDS[x.kind] || 'Lofty activity') + (x.note ? ': ' + x.note : ''));
       if (LOFTY_SIGNAL.has(x.kind)) S.loftyFeed.unshift({ id: uid(), cid: c.id, leadId: ev.leadId, name: fullName(c), kind: x.kind, note: x.note, at: x.at, matched: true });
     }
   }

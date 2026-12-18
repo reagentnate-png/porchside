@@ -88,6 +88,8 @@ function logAct(type, id, kind, outcome, note) {
     if (outcome === 'dnc') t.status = 'dead';
   }
   if (type === 'contact' && t && outcome === 'dnc') t.dnc = true;
+  /* A real conversation is a sign of life */
+  if (type === 'contact' && t && t.paused && ['conv', 'appt', 'attended', 'seller', 'buyer', 'investor'].includes(outcome)) wakeContact(t, 'You talked with them');
   save(); return a;
 }
 
@@ -123,7 +125,7 @@ function lastTouches() {
   rhythmCache = { map, n: S.acts.length }; rhythmCacheRev = rhythmRev; return map;
 }
 const hashStr = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
-function rhythmFor(c) { return S.settings.rhythm[c.tier] || {}; }
+function rhythmFor(c) { return c.paused ? {} : (S.settings.rhythm[c.tier] || {}); } /* paused: no check-ins are due */
 function cadenceFor(c) { const r = rhythmFor(c); return Math.min(...Object.values(r), 365); }
 /* When a touch type has never happened, spread first touches across one interval so nobody starts buried */
 function bucketDue(c, b) {
@@ -138,7 +140,7 @@ function nextDue(c) { const hb = healthBuckets(c); const l = dueList(c).filter(x
 function dueDate(c) { const n = nextDue(c); return n ? n.due : today(); }
 function overdueDays(c) { return daysBetween(dueDate(c), today()); }
 function sphereHealth() {
-  const list = activeSOI(); if (!list.length) return { pct: 0, ok: 0, n: 0 };
+  const list = activeSOI().filter(c => !c.paused); if (!list.length) return { pct: 0, ok: 0, n: 0 };
   const ok = list.filter(c => overdueDays(c) <= 0).length; return { pct: Math.round(ok / list.length * 100), ok, n: list.length };
 }
 /* Touches in the last 12 months: yours, plus Lofty's automated baseline for anyone on the Insider Year plan */
@@ -178,7 +180,7 @@ function loftyTags(c) {
   (c.paths || (c.path ? [c.path] : [])).forEach(p => t.push('Path-' + PATHS[p]));
   (c.stages || (c.stage ? [c.stage] : [])).forEach(s => s && t.push(s));
   if (c.timeline) t.push('Timeline-' + c.timeline);
-  if (c.dnc) t.push('Nurture-Paused');
+  if (c.dnc || c.paused) t.push('Nurture-Paused');
   return [...new Set(t)];
 }
 /* Next home anniversary / tail-end helpers */
@@ -229,7 +231,7 @@ function dueSteps() {
   const out = [];
   for (const en of S.enroll) {
     if (en.status !== 'active') continue;
-    const p = byId('plans', en.planId); if (!p) continue; const t = target(en.type, en.tid); if (!t) continue;
+    const p = byId('plans', en.planId); if (!p) continue; const t = target(en.type, en.tid); if (!t || t.paused) continue;
     const i = en.next || 0; const st = p.steps[i]; if (!st) { en.status = 'done'; continue; }
     const due = addDays(en.start, st.day);
     if (due <= today()) out.push({ en, plan: p, step: st, due, late: daysBetween(due, today()) });

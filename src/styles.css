@@ -240,3 +240,8 @@ body.authmode .app { visibility: hidden; }
 .ast.a-paid { background: var(--sage-soft); color: var(--good); } .ast.a-founder { background: var(--pine); color: #fff; }
 .callout.bad::before { background: var(--crit); }
 @media (max-width: 900px) { .adm-tiles { grid-template-columns: 1fr 1fr; } }
+
+/* Names on Today open the contact card */
+.namelink { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.namelink:hover, .namelink:focus-visible { color: var(--terra); text-decoration-color: currentColor; }
+.tag.warn { background: var(--honey-soft); color: #7A5410; }
