@@ -35,6 +35,8 @@ with sync_playwright() as p:
         if req.method == "OPTIONS": return route.fulfill(status=204, headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Allow-Methods":"GET, POST, OPTIONS"})
         route.fulfill(status=404, json={})
     pg.route("https://porchside-relay.vercel.app/**", handle)
+    # pause the two people Lofty will report on: their Lofty activity should wake them
+    pg.evaluate("(ids) => { porchside.state.contacts.filter(c => ids.includes(c.id)).forEach(c => c.paused = { since: '2026-11-01', reason: 'Accounts inactive' }); porchside.save(); }", [withmail["id"], withphone["id"]])
     pg.goto(url + "#/settings"); pg.wait_for_timeout(500)
     pg.locator("#lofty-connect").scroll_into_view_if_needed(); pg.screenshot(path=str(out/"l-settings.png"))
     pg.fill("#lr-url", "https://porchside-relay.vercel.app"); pg.fill("#lr-pw", "correct-horse-battery"); pg.click("[data-act=lr-connect]"); pg.wait_for_timeout(1500)
@@ -45,6 +47,7 @@ with sync_playwright() as p:
     print("email match:", withmail["first"], withmail["last"], "| phone match:", withphone["first"], withphone["last"])
     print("deleted on relay:", deleted)
     print("loftyIds set:", [(c["first"], c["loftyId"]) for c in st["contacts"] if c.get("loftyId")])
+    print("woken by Lofty:", [x["id"] in (withmail["id"], withphone["id"]) and "paused" not in x for x in st["contacts"] if x["id"] in (withmail["id"], withphone["id"])], "| wakes:", [w["why"][:40] for w in st.get("wakes", [])])
     print("feed:", [(x["name"], x["kind"], x["matched"]) for x in st["loftyFeed"]], "| new:", [x["name"] for x in st["loftyNew"]])
     # second pull: dedupe
     pg.click("[data-act=lr-pull]"); pg.wait_for_timeout(1000)
