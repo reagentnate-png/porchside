@@ -1,12 +1,12 @@
 import pathlib, json
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parent.parent; out = root/"test"/"shots"
-url = (root/"test"/"cloud-index.html").as_uri(); fake = (root/"test"/"fake-supabase.js").read_text()
+url = (root/"test"/"cloud-index.html").as_uri(); fake = (root/"test"/"fake-neon.js").read_text()
 errs = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
     ctx = b.new_context(viewport={"width": 1300, "height": 860})
-    ctx.route("**/supabase.min.js", lambda r: r.fulfill(body=fake, content_type="application/javascript"))
+    ctx.route("**/neon-js@*/**", lambda r: r.fulfill(body=fake, content_type="application/javascript", headers={"Access-Control-Allow-Origin": "*"}))
     pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
     # 1. this browser already has real (non-sample) local data, like Nate's
     pg.goto(url + "#signup"); pg.wait_for_timeout(600)
@@ -45,4 +45,5 @@ with sync_playwright() as p:
     pg.screenshot(path=str(out/"c-paywall.png"))
     db = pg.evaluate("JSON.parse(localStorage.getItem('__fakedb'))")
     print("workspaces:", {db['users'][k]['email']: len(v['data']['contacts']) for k, v in db['workspaces'].items()})
+    print("profiles:", {db['users'][k]['email']: v['plan'] for k, v in db['profiles'].items()})
     print("ERRORS:", errs or "none")
