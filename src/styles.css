@@ -245,3 +245,10 @@ body.authmode .app { visibility: hidden; }
 .namelink { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
 .namelink:hover, .namelink:focus-visible { color: var(--terra); text-decoration-color: currentColor; }
 .tag.warn { background: var(--honey-soft); color: #7A5410; }
+
+/* merge */
+.mtable{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 8px}
+.mtable th,.mtable td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line,#ddd);vertical-align:top}
+.mtable thead th{font-weight:600}
+.mtable tbody th{font-weight:500;white-space:nowrap;width:1%}
+.mtable label{display:flex;gap:6px;align-items:flex-start;cursor:pointer;word-break:break-word}
