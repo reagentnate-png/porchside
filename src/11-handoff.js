@@ -40,7 +40,7 @@ function handoffPayload(c) {
   const due = addDays(today(), rule.dueDays);
   return {
     contact: { first: c.first || '', last: c.last || '', emails: [c.email].filter(Boolean), phones: [c.phone].filter(Boolean), loftyId: c.loftyId || '' },
-    tags: [...new Set([...loftyTags(c).filter(t => t !== 'Nurture-Paused'), 'Porchside-Handoff'])],
+    tags: [...new Set([...loftyTags(c).filter(t => t.toLowerCase() !== 'nurture-paused'), 'Porchside-Handoff'])],
     leadTypes: [...types],
     sellingTimeFrame: paths.includes('seller') ? tf : '',
     buyingTimeFrame: paths.some(p => p === 'buyer' || p === 'investor') ? tf : '',

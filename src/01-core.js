@@ -181,8 +181,10 @@ function loftyTags(c) {
   (c.stages || (c.stage ? [c.stage] : [])).forEach(s => s && t.push(s));
   if (c.timeline) t.push('Timeline-' + c.timeline);
   if (c.dnc || c.paused) t.push('Nurture-Paused');
-  return [...new Set(t)];
+  return [...new Set(t.map(x => LOFTY_TAG_CASE[x] || x))];
 }
+/* Lofty already has these tags with a lowercase second word; send them exactly as Lofty spells them so the Smart Plan triggers match */
+const LOFTY_TAG_CASE = { 'Buyer-Preparing': 'Buyer-preparing', 'Investor-Seasoned': 'Investor-seasoned', 'Investor-Aspiring': 'Investor-aspiring', 'Nurture-Paused': 'nurture-paused' };
 /* Next home anniversary / tail-end helpers */
 function nextAnniversary(d) { if (!d || d.startsWith('--')) return null; return nextBirthday(d); }
 function yearsOwned(c) { const d = parseD(c.purchaseDate); return d ? Math.floor((new Date() - d) / (365.25 * 864e5)) : null; }
