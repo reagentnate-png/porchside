@@ -153,7 +153,7 @@ async function syncLoftyHistory(force) {
   let added = 0; const touched = new Set();
   for (const x of items) {
     if (seen.has(x.id)) continue; seen.add(x.id);
-    const c = x.leadId && byLead(x.leadId); if (!c || !TIERS.includes(c.tier)) continue;
+    const c = x.leadId && byLead(x.leadId); if (!c || (!TIERS.includes(c.tier) && !c.handoff)) continue;
     if (!c.loftyId) c.loftyId = x.leadId;
     const m = histToAct(x); if (!m) continue;
     const d = loftyTime(x.time) || new Date(); const at = iso(d);
@@ -275,6 +275,7 @@ async function pullLofty(manual) {
       more = r.more; rounds++;
     }
     const h = await syncLoftyHistory(manual); total.filed += h.added;
+    if (typeof checkHandoffTasks === 'function') await checkHandoffTasks(manual);
     relayLast = new Date(); relayErr = '';
     const c = relayCfg(); c.last = relayLast.toISOString(); setRelayCfg(c);
     if (total.filed || total.waiting) { toast(`From Lofty: ${total.filed} filed${total.waiting ? `, ${total.waiting} need a match` : ''}`); rerender(); renderNav(); }

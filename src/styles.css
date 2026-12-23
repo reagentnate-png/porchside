@@ -252,3 +252,8 @@ body.authmode .app { visibility: hidden; }
 .mtable thead th{font-weight:600}
 .mtable tbody th{font-weight:500;white-space:nowrap;width:1%}
 .mtable label{display:flex;gap:6px;align-items:flex-start;cursor:pointer;word-break:break-word}
+
+/* hand-off preview */
+.steps-list{list-style:none;padding:0;margin:8px 0 12px;display:grid;gap:12px}
+.steps-list>li{padding-left:14px;border-left:3px solid var(--line)}
+.steps-list pre.script{font-family:inherit}
