@@ -147,14 +147,29 @@ function showReset() {
     authShell(`<h1>Check your email</h1><p>If an account uses <b>${esc(email)}</b>, a reset link is on its way.</p><p class="auth-alt"><a href="#signin">Back to sign in</a></p>`);
   };
 }
+/* The reset email's link comes back here with ?token=... (in the address or after #newpass).
+   Neon Auth (Better Auth) sets the new password with resetPassword({ newPassword, token });
+   updateUser can't change a password. */
+function resetParams() {
+  const q = new URLSearchParams(location.search), h = location.hash.split('?')[1] || '', hq = new URLSearchParams(h);
+  return { token: q.get('token') || hq.get('token') || '', error: q.get('error') || hq.get('error') || '' };
+}
 function showNewPassword() {
+  const { token, error: linkErr } = resetParams();
+  if (!token) {
+    authShell(`<h1>That reset link didn't work</h1><p class="muted">${linkErr ? 'The link has expired or was already used.' : 'This page needs the link from your reset email.'} Ask for a new one and use the newest email.</p><p class="auth-alt"><a href="#reset">Send a new reset link</a> · <a href="#signin">Back to sign in</a></p>`);
+    return;
+  }
   const a = authShell(`<h1>Choose a new password</h1><form id="authf"><label class="f"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label><div class="auth-err" id="autherr" role="alert"></div><button class="btn pri big" type="submit">Save password</button></form>`);
   a.querySelector('#authf').onsubmit = async e => {
-    e.preventDefault(); const pw = new FormData(e.target).get('password');
-    if (pw.length < 8) { $('#autherr').textContent = 'Use at least 8 characters.'; return; }
-    const { data, error } = await sb.auth.updateUser({ password: pw });
-    if (error) { $('#autherr').textContent = error.message; return; }
-    location.hash = '#/today'; afterSignIn(data.user);
+    e.preventDefault(); const pw = new FormData(e.target).get('password'); const err = $('#autherr'); err.textContent = '';
+    if (pw.length < 8) { err.textContent = 'Use at least 8 characters.'; return; }
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Saving…';
+    let r; try { r = await sb.auth.getBetterAuthInstance().resetPassword({ newPassword: pw, token }); } catch (x) { r = { error: x }; }
+    btn.disabled = false; btn.textContent = 'Save password';
+    if (r && r.error) { const m = String(r.error.message || r.error.code || r.error); err.textContent = /token|expired|invalid/i.test(m) ? 'This reset link has expired or was already used. Send a new one from Forgot your password.' : m; return; }
+    history.replaceState(null, '', location.pathname + '#signin');
+    showSignIn('Your password is saved. Sign in with it now.');
   };
 }
 function planGrid() {
