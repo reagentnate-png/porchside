@@ -186,7 +186,7 @@ function integrationsCard() {
   const sy = socRemote;
   return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own login. Porchside only reads from them to fill your Social tab, and never posts or schedules for you.</p>
   <ul class="rows" style="margin-top:8px">
-  <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">Set up in Mirror Lofty activity on this page.</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ''}">${relayOnSafe() ? 'Connected' : 'Not connected'}</span></div></li>
+  <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">${relayOnSafe() ? 'Linked in this browser through your Lofty relay.' : 'Your Lofty relay is saved per browser and per web address, so this browser needs it once. Enter your relay address and password in Mirror Lofty activity on this page.'}</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ' warn'}">${relayOnSafe() ? 'Linked here' : 'Not linked in this browser'}</span>${relayOnSafe() ? '' : '<button class="btn sm" data-act="integ-lofty">Set up</button>'}</div></li>
   ${INTEGRATIONS.map(i => { const filled = i.k === 'metricool' && sy && sy.at; return `<li class="row"><div class="row-main"><div class="row-t">${esc(i.name)}</div><div class="row-s">${esc(i.what)}.${filled ? ' Your queue is filled in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.' : ''}</div></div><div class="row-act">${filled ? '<span class="tag good">Filled daily</span>' : '<span class="tag warn">Needs Porchside server</span>'}<button class="btn sm" data-act="integ-connect" data-k="${i.k}">Connect</button></div></li>`; }).join('')}
   </ul></div>`;
 }
@@ -200,6 +200,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'integ-connect') { integConnect(a.dataset.k); return; }
+  if (act === 'integ-lofty') { const el = document.getElementById('lofty-connect'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const u = document.getElementById('lr-url'); if (u) u.focus(); } return; }
   if (act === 'soc-add') { e.preventDefault(); socForm(null, a.dataset.date || ''); }
   else if (act === 'soc-edit') { e.preventDefault(); socForm(a.dataset.id); }
   else if (act === 'soc-view') { socView = a.dataset.v === 'calendar' ? 'calendar' : 'board'; rerender(); }
