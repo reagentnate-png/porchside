@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Porchside: the relationship CRM for agents who grow by referral and listings</title>
-<meta name="description" content="Porchside turns 201 people who know you into a $100K referral business, and turns expired listings into your next listings. Works beside Lofty. Try it free for 14 days.">
+<title>Porchside: AI agents that run your real estate team's operations and work your database</title>
+<meta name="description" content="Porchside gives real estate teams a crew of AI agents: lead concierge, deal desk, listing launches, marketing, partnerships, recruiting and a team coach. They work your whole database every day so more deals come from people who already know you.">
 <meta name="theme-color" content="#1F3A33">
+<meta property="og:title" content="Porchside: your team's operations, run by AI agents">
+<meta property="og:description" content="Ten AI agents work your database, your deals and your team every day. Your people approve, then close.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F7F2EA'/%3E%3Cpath d='M5 15L15 6l10 9' fill='none' stroke='%231F3A33' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8 13v13h14V13' fill='none' stroke='%231F3A33' stroke-width='2.6' stroke-linejoin='round'/%3E%3Ccircle cx='25.5' cy='19.5' r='3' fill='%23D9A441'/%3E%3C/svg%3E">
 <script>/* Old app links (…/porchside/#/today) now live under /app/ */ if (/^#\//.test(location.hash)) location.replace('app/' + location.hash);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,277 +16,450 @@
 <style>
 :root {
   --paper: #F7F2EA; --paper-2: #EFE7DA; --card: #FFFDF8; --rule: #E4D9C6;
-  --pine: #1F3A33; --pine-2: #2E5148; --pine-3: #16302A; --terra: #C4552F; --terra-soft: #F6E2D7; --honey: #D9A441; --honey-soft: #F7EBCD; --sage: #6F8F76; --sage-soft: #E3EBE2;
+  --pine: #1F3A33; --pine-2: #2E5148; --pine-3: #16302A; --terra: #C4552F; --honey: #D9A441; --honey-soft: #F7EBCD; --sage: #6F8F76; --sage-soft: #E3EBE2;
   --ink: #23302B; --muted: #6E675D; --on-pine: #E9E2D4; --on-pine-dim: #A9BDB3;
   --disp: "Fraunces", Georgia, serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 72px; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { font-family: var(--disp); font-weight: 560; line-height: 1.08; margin: 0; text-wrap: balance; font-variation-settings: "SOFT" 100, "opsz" 96; letter-spacing: -.015em; }
-p { margin: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before { animation: none !important; transition: none !important; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--body); }
 a { color: inherit; }
-:focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 3px solid var(--honey); outline-offset: 3px; border-radius: 4px; }
 .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 13px 22px; font: 600 .98rem/1 var(--body); text-decoration: none; border: 0; cursor: pointer; white-space: nowrap; }
-.btn.pri { background: var(--terra); color: #fff; } .btn.pri:hover { background: #AE4825; }
-.btn.line { background: transparent; color: var(--on-pine); box-shadow: inset 0 0 0 1.5px rgb(233 226 212 / .45); } .btn.line:hover { box-shadow: inset 0 0 0 1.5px var(--on-pine); }
-.btn.dark { background: var(--pine); color: #fff; } .btn.dark:hover { background: var(--pine-2); }
-.btn.sm { padding: 9px 16px; font-size: .9rem; }
+.wrap > *, .yield > *, .stat-pair > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--disp); font-variation-settings: "SOFT" 60; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+h2 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; max-width: 20ch; }
+.lede { font-size: 19px; color: var(--muted); max-width: 60ch; margin: 16px 0 0; }
+section { padding: 96px 0; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 22px; border-radius: 10px; font: 600 16px var(--body); text-decoration: none; border: 1.5px solid transparent; cursor: pointer; }
+.btn.pri { background: var(--honey); color: var(--pine-3); }
+.btn.pri:hover { background: #E4B252; }
+.btn.line { border-color: currentColor; }
+.btn.dark { background: var(--pine); color: var(--on-pine); }
+.btn.dark:hover { background: var(--pine-2); }
 
 /* nav */
-.nav { position: sticky; top: 0; z-index: 10; background: rgb(31 58 51 / .96); backdrop-filter: blur(8px); color: var(--on-pine); }
-.nav .wrap { display: flex; align-items: center; height: 66px; gap: 22px; }
-.logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #fff; } .logo svg { width: 30px; height: 30px; } .logo b { font: 600 1.4rem/1 var(--disp); font-variation-settings: "SOFT" 100, "opsz" 72; }
-.nav nav { display: flex; gap: 2px; flex: 1; } .nav nav a { text-decoration: none; color: var(--on-pine-dim); font-weight: 500; font-size: .93rem; padding: 8px 11px; border-radius: 8px; } .nav nav a:hover { color: #fff; }
-.nav .signin { color: var(--on-pine); text-decoration: none; font-weight: 600; font-size: .93rem; }
+header.top { position: sticky; top: 0; z-index: 10; background: rgba(22,48,42,.96); backdrop-filter: blur(8px); color: var(--on-pine); }
+header.top .wrap { display: flex; align-items: center; gap: 22px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 600 21px var(--disp); }
+.brand svg { width: 28px; height: 28px; }
+header nav { display: flex; gap: 20px; margin-left: auto; font-size: 15px; }
+header nav a { text-decoration: none; color: var(--on-pine-dim); }
+header nav a:hover { color: var(--on-pine); }
+header .acts { display: flex; gap: 10px; align-items: center; }
+header .acts a.si { text-decoration: none; font-size: 15px; color: var(--on-pine); }
+header .btn { padding: 9px 16px; font-size: 15px; }
+@media (max-width: 920px) { header nav { display: none; } header .acts { margin-left: auto; } }
 
 /* hero */
-.hero { background: var(--pine); color: var(--on-pine); padding: 72px 0 0; position: relative; overflow: hidden; }
-.hero::before { content: ""; position: absolute; right: 12%; top: 120px; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, rgb(217 164 65 / .30), rgb(217 164 65 / 0) 62%); pointer-events: none; }
-.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: end; position: relative; }
-.hero-copy { padding-bottom: 88px; }
-.hero h1 { color: #fff; font-size: clamp(2.6rem, 5.4vw, 4.3rem); }
-.hero h1 span { display: block; color: var(--honey); font-style: italic; font-weight: 450; }
-.hero .lede { font-size: 1.16rem; color: var(--on-pine); max-width: 33em; margin: 24px 0 30px; opacity: .92; }
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.fine { color: var(--on-pine-dim); font-size: .88rem; margin-top: 16px; }
+.hero { background: var(--pine-3); color: var(--on-pine); padding: 72px 0 88px; }
+.hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+.hero h1 { font-size: clamp(40px, 5.6vw, 66px); line-height: 1.02; color: #FBF6EC; }
+.hero .lede { color: var(--on-pine-dim); }
+.hero .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; }
+.hero .btn.line { color: var(--on-pine); }
+.hero .fine { font-size: 14px; color: var(--on-pine-dim); margin-top: 14px; }
+@media (max-width: 920px) { .hero .wrap { grid-template-columns: 1fr; } }
 
-/* hero product shot: a Today screen, built in HTML */
-.shot { background: var(--paper); color: var(--ink); border-radius: 16px 16px 0 0; box-shadow: 0 -20px 60px -20px rgb(0 0 0 / .45); padding: 22px 22px 0; font-size: .86rem; }
-.shot-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
-.shot-top small { font: italic 500 .9rem var(--disp); color: var(--terra); display: block; } .shot-top b { font: 560 1.45rem var(--disp); font-variation-settings: "SOFT" 100; }
-.lamp { width: 38px; height: 38px; border-radius: 50%; background: radial-gradient(circle, #F3D58E 0 30%, rgb(217 164 65 / .35) 31% 60%, transparent 61%); }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-.tile { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; } .tile b { display: block; font: 600 1.5rem/1 var(--disp); } .tile span { color: var(--muted); font-size: .76rem; } .tile.hot b { color: var(--terra); }
-.shot h4 { font: 560 1rem var(--disp); margin: 4px 0 8px; }
-.rows { background: var(--card); border: 1px solid var(--rule); border-radius: 12px 12px 0 0; border-bottom: 0; }
-.row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--rule); } .row:last-child { border-bottom: 0; }
-.tier { font: 600 .68rem/1 var(--body); padding: 4px 7px; border-radius: 999px; color: #fff; flex: none; } .t1 { background: var(--terra); } .t2 { background: var(--honey); color: #3a2a08; } .t3 { background: var(--sage); }
-.row div { flex: 1; min-width: 0; } .row b { display: block; font-weight: 600; } .row small { color: var(--muted); font-size: .76rem; }
-.pill { font: 600 .72rem var(--body); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 10px; background: #fff; white-space: nowrap; }
-.pill.go { background: var(--terra); border-color: var(--terra); color: #fff; }
-.flag { font: 600 .66rem var(--body); background: var(--honey-soft); color: #7A5410; border-radius: 999px; padding: 2px 7px; margin-left: 6px; }
+/* the shift log: the page's one signature element */
+.shift { background: var(--pine); border-radius: 16px; padding: 22px 22px 10px; box-shadow: 0 0 0 1px rgba(233,226,212,.08), 0 30px 60px -30px rgba(0,0,0,.6); }
+.shift-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid rgba(233,226,212,.12); }
+.shift-head b { font: 600 19px var(--disp); color: #FBF6EC; }
+.shift-head span { font-size: 13px; color: var(--on-pine-dim); }
+.shift ol { list-style: none; margin: 0; padding: 0; }
+.shift li { display: grid; grid-template-columns: 52px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid rgba(233,226,212,.08); font-size: 15px; line-height: 1.45; }
+.shift li:last-child { border-bottom: 0; }
+.shift time { color: var(--on-pine-dim); font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.shift .ch { display: block; color: var(--honey); font-weight: 600; font-size: 13.5px; margin-bottom: 2px; }
+.shift .you { display: inline-block; margin-top: 7px; padding: 3px 10px; border-radius: 999px; background: var(--honey); color: var(--pine-3); font-size: 12.5px; font-weight: 600; }
+.shift .done { color: #9CC4A6; font-size: 13px; }
 
-/* proof strip */
-.math { background: var(--paper-2); border-bottom: 1px solid var(--rule); }
-.math .wrap { display: grid; grid-template-columns: repeat(4, 1fr); }
-.math div { padding: 26px 20px 24px; border-left: 1px solid var(--rule); } .math div:first-child { border-left: 0; padding-left: 0; }
-.math b { display: block; font: 560 2.2rem/1 var(--disp); color: var(--pine); font-variation-settings: "SOFT" 100; } .math span { color: var(--muted); font-size: .9rem; }
+/* the gap */
+.gap .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: start; }
+.stat-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 2px solid var(--pine); margin-top: 8px; }
+.stat-pair div { padding: 20px 20px 0 0; }
+.stat-pair div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
+.stat-pair b { display: block; font: 600 64px/1 var(--disp); color: var(--pine); }
+.stat-pair div + div b { color: var(--terra); }
+.stat-pair p { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+.src { font-size: 13px; color: var(--muted); margin-top: 16px; }
+.src a { color: var(--muted); }
+@media (max-width: 860px) { .gap .wrap { grid-template-columns: 1fr; gap: 32px; } }
 
-/* sections */
-section.s { padding: 96px 0; } section.s.alt { background: var(--card); }
-.s-h { max-width: 40em; margin-bottom: 44px; } .s-h h2 { font-size: clamp(2rem, 3.6vw, 2.8rem); color: var(--pine); } .s-h p { color: var(--muted); font-size: 1.08rem; margin-top: 14px; }
-.kicker { font: italic 500 1.05rem var(--disp); color: var(--terra); margin-bottom: 10px; display: block; }
+/* yield calculator */
+.calc { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 28px; }
+.calc h3 { font-size: 24px; }
+.calc label { display: block; margin-top: 18px; font-size: 15px; font-weight: 500; }
+.calc label span { float: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc input[type=range] { width: 100%; accent-color: var(--pine); margin-top: 8px; }
+.yield { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.yield div { border-radius: 12px; padding: 16px; background: var(--paper-2); }
+.yield div.worked { background: var(--pine); color: var(--on-pine); }
+.yield small { display: block; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.yield .worked small { color: var(--on-pine-dim); }
+.yield b { display: block; font: 600 30px/1.15 var(--disp); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.yield em { display: block; font-style: normal; font-size: 14px; margin-top: 2px; }
+.calc .fine { font-size: 13px; color: var(--muted); margin: 16px 0 0; }
 
-.legs { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-.leg { background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 32px; }
-.s.alt .leg { background: var(--paper); }
-.leg h3 { font-size: 1.65rem; color: var(--pine); margin-bottom: 10px; } .leg > p { color: var(--muted); margin-bottom: 20px; }
-.leg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.leg li { padding-left: 28px; position: relative; } .leg li::before { content: ""; position: absolute; left: 0; top: .45em; width: 14px; height: 14px; border-radius: 50%; background: var(--sage-soft); box-shadow: inset 0 0 0 4px var(--sage); }
-.leg.ex li::before { background: var(--terra-soft); box-shadow: inset 0 0 0 4px var(--terra); }
-.leg .num { font: 560 3.2rem/1 var(--disp); color: var(--terra); display: block; margin-bottom: 6px; }
-.leg.so .num { color: var(--sage); }
+/* nurture engine */
+.engine { background: var(--card); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 44px; border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+.tier { padding: 26px; background: var(--paper); }
+.tier + .tier { border-left: 1px solid var(--rule); }
+.tier b { font: 600 30px var(--disp); color: var(--pine); }
+.tier h3 { font-size: 19px; margin: 6px 0 4px; }
+.tier p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+.tier ul { margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.tier li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px dashed var(--rule); }
+.tier li span:last-child { color: var(--muted); }
+@media (max-width: 860px) { .tiers { grid-template-columns: 1fr; } .tier + .tier { border-left: 0; border-top: 1px solid var(--rule); } }
+.feats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 48px; margin: 40px 0 0; padding: 0; list-style: none; }
+.feats li { padding-left: 30px; position: relative; }
+.feats li::before { content: ""; position: absolute; left: 0; top: 9px; width: 14px; height: 14px; border-radius: 50%; background: var(--honey); box-shadow: 0 0 0 4px var(--honey-soft); }
+.feats b { display: block; }
+.feats span { color: var(--muted); font-size: 15.5px; }
+@media (max-width: 760px) { .feats { grid-template-columns: 1fr; } }
 
-/* the rhythm table */
-.rhythm { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.rh { border-radius: 16px; padding: 26px; background: var(--card); border: 1px solid var(--rule); }
-.rh .tier { font-size: .8rem; padding: 6px 11px; } .rh h3 { margin: 14px 0 6px; font-size: 1.3rem; } .rh p { color: var(--muted); font-size: .95rem; }
-.rh dl { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .92rem; } .rh dt { color: var(--muted); } .rh dd { margin: 0; font-weight: 600; }
+/* not ready yet */
+.notyet .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.path { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+.path li { counter-increment: s; position: relative; padding: 0 0 22px 52px; }
+.path li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--sage-soft); color: var(--pine); display: grid; place-items: center; font: 600 16px var(--disp); }
+.path li:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--rule); }
+.path b { display: block; }
+.path span { color: var(--muted); font-size: 15.5px; }
+.so-card { background: var(--pine); color: var(--on-pine); border-radius: 16px; padding: 30px; }
+.so-card h3 { color: #FBF6EC; font-size: 26px; }
+.so-card p { color: var(--on-pine-dim); margin: 12px 0 0; }
+.so-card .price { margin-top: 18px; font-size: 15px; }
+.so-card .price b { font: 600 28px var(--disp); color: var(--honey); }
+.so-card small { display: block; margin-top: 14px; font-size: 13px; color: var(--on-pine-dim); line-height: 1.5; }
+@media (max-width: 860px) { .notyet .wrap { grid-template-columns: 1fr; } }
 
-/* lofty split */
-.split { display: grid; grid-template-columns: 1fr 1fr; border-radius: 18px; overflow: hidden; border: 1px solid var(--rule); }
-.split > div { padding: 34px; } .split .them { background: var(--paper-2); } .split .us { background: var(--pine); color: var(--on-pine); }
-.split h3 { font-size: 1.4rem; margin-bottom: 14px; } .split .us h3 { color: #fff; }
-.split ul { margin: 0; padding-left: 20px; display: grid; gap: 9px; } .split .us li::marker { color: var(--honey); }
-.mirror { margin-top: 22px; display: flex; gap: 14px; align-items: flex-start; background: var(--honey-soft); border-radius: 14px; padding: 18px 20px; }
-.mirror svg { flex: none; width: 26px; height: 26px; color: #7A5410; margin-top: 2px; } .mirror b { color: #5C3F0B; }
+/* the crew */
+.crew { background: var(--pine-3); color: var(--on-pine); }
+.crew h2 { color: #FBF6EC; }
+.crew .lede { color: var(--on-pine-dim); }
+.desk { margin-top: 48px; display: grid; grid-template-columns: 220px 1fr; gap: 0 40px; }
+.desk + .desk { margin-top: 40px; }
+.desk > h3 { font-size: 22px; color: var(--honey); padding-top: 18px; border-top: 2px solid var(--honey); }
+.desk > h3 small { display: block; font: 400 15px var(--body); color: var(--on-pine-dim); margin-top: 6px; }
+.agents { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid rgba(233,226,212,.14); }
+.agent { padding: 18px 20px 20px 0; border-bottom: 1px solid rgba(233,226,212,.1); }
+.agent:nth-child(even) { padding-left: 20px; border-left: 1px solid rgba(233,226,212,.1); }
+.agent h4 { margin: 0; font: 600 17px var(--body); color: #FBF6EC; }
+.agent p { margin: 6px 0 0; font-size: 15px; color: var(--on-pine-dim); }
+.agent p.hand { color: var(--on-pine); font-size: 14px; margin-top: 10px; }
+.agent p.hand b { color: var(--honey); font-weight: 600; }
+@media (max-width: 860px) { .desk { grid-template-columns: 1fr; } .agents { grid-template-columns: 1fr; } .agent:nth-child(even) { padding-left: 0; border-left: 0; } }
 
-/* day */
-.day { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 2px solid var(--pine); }
-.day li { padding: 22px 22px 0 0; } .day time { font: 600 .82rem var(--body); color: var(--terra); letter-spacing: .02em; } .day b { display: block; font: 560 1.25rem/1.2 var(--disp); margin: 6px 0 8px; color: var(--pine); } .day p { color: var(--muted); font-size: .95rem; }
+/* how it works */
+.how .wrap > .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 48px; }
+.how h3 { font-size: 22px; }
+.how p { color: var(--muted); margin: 10px 0 0; font-size: 16px; }
+.how .rule { height: 4px; width: 44px; background: var(--terra); border-radius: 2px; margin-bottom: 18px; }
+@media (max-width: 860px) { .how .wrap > .cols { grid-template-columns: 1fr; } }
 
-/* calculator */
-.calc { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
-.sl { display: grid; gap: 8px; margin-bottom: 26px; } .sl label { display: flex; justify-content: space-between; font-weight: 600; } .sl output { font: 600 1.05rem var(--disp); color: var(--terra); }
-.sl input { width: 100%; accent-color: var(--terra); }
-.calc-out { background: var(--pine); color: var(--on-pine); border-radius: 20px; padding: 38px; position: relative; overflow: hidden; }
-.calc-out::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgb(217 164 65 / .35), transparent 65%); }
-.calc-out .big { font: 560 clamp(3rem, 6vw, 4.6rem)/1 var(--disp); color: var(--honey); display: block; margin: 8px 0 14px; font-variation-settings: "SOFT" 100; }
-.calc-out p { font-size: .98rem; } .calc-out small { display: block; color: var(--on-pine-dim); margin-top: 16px; font-size: .84rem; }
+/* team */
+.team { background: var(--paper-2); }
+.team .wrap { display: grid; grid-template-columns: .9fr 1.1fr; gap: 56px; align-items: center; }
+.board { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 22px; overflow-x: auto; }
+.board h3 { font-size: 20px; }
+.board p.sub { margin: 4px 0 14px; color: var(--muted); font-size: 14px; }
+.board table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 420px; }
+.board th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); }
+.board td { padding: 11px 8px 11px 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.board tr:last-child td { border-bottom: 0; }
+.board .warn { color: var(--terra); font-weight: 600; }
+.board .ok { color: var(--sage); font-weight: 600; }
+.team ul { margin: 22px 0 0; padding: 0 0 0 20px; }
+.team li { margin: 8px 0; }
+@media (max-width: 860px) { .team .wrap { grid-template-columns: 1fr; } }
+
+/* lofty */
+.lofty .wrap > .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 40px; }
+.lofty .col { border-radius: 14px; padding: 24px 26px; border: 1px solid var(--rule); background: var(--card); }
+.lofty .col.us { background: var(--pine); color: var(--on-pine); border-color: var(--pine); }
+.lofty .col h3 { font-size: 21px; }
+.lofty .col.us h3 { color: #FBF6EC; }
+.lofty ul { margin: 14px 0 0; padding-left: 20px; }
+.lofty li { margin: 7px 0; }
+@media (max-width: 760px) { .lofty .wrap > .cols { grid-template-columns: 1fr; } }
 
 /* pricing */
-.bill { display: inline-flex; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 999px; padding: 4px; margin-bottom: 28px; }
-.bill button { border: 0; background: none; padding: 9px 18px; border-radius: 999px; font: 600 .92rem var(--body); color: var(--muted); cursor: pointer; } .bill button.on { background: var(--pine); color: #fff; } .bill em { font-style: normal; color: var(--terra); font-size: .8rem; margin-left: 4px; } .bill button.on em { color: var(--honey); }
-.prices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
-.pc { border: 1px solid var(--rule); border-radius: 18px; padding: 30px; background: var(--paper); display: flex; flex-direction: column; }
-.pc.best { background: var(--pine); color: var(--on-pine); border-color: var(--pine); position: relative; }
-.pc h3 { font-size: 1.35rem; } .pc.best h3 { color: #fff; }
-.pc .amt { font: 560 3rem/1 var(--disp); margin: 18px 0 4px; font-variation-settings: "SOFT" 100; } .pc.best .amt { color: var(--honey); }
-.pc .per { color: var(--muted); font-size: .92rem; } .pc.best .per { color: var(--on-pine-dim); }
-.pc .save { display: inline-block; margin-top: 12px; font: 600 .8rem var(--body); background: var(--terra-soft); color: var(--terra); padding: 5px 11px; border-radius: 999px; align-self: flex-start; } .pc.best .save { background: var(--honey); color: #3a2a08; }
-.pc ul { margin: 22px 0 26px; padding-left: 20px; display: grid; gap: 7px; font-size: .95rem; flex: 1; }
-.pc .btn { width: 100%; }
-.pc .ribbon { position: absolute; top: -13px; right: 22px; background: var(--honey); color: #3a2a08; font: 700 .76rem var(--body); padding: 6px 12px; border-radius: 999px; }
-.pnote { color: var(--muted); margin-top: 22px; font-size: .94rem; }
+.pricing { background: var(--card); border-top: 1px solid var(--rule); }
+.bill { display: inline-flex; background: var(--paper-2); border-radius: 999px; padding: 4px; margin-top: 28px; }
+.bill button { border: 0; background: none; padding: 9px 18px; border-radius: 999px; font: 500 15px var(--body); color: var(--ink); cursor: pointer; }
+.bill button.on { background: var(--pine); color: var(--on-pine); }
+.bill button small { color: var(--terra); font-weight: 600; margin-left: 4px; }
+.bill button.on small { color: var(--honey); }
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; }
+.plan { border: 1px solid var(--rule); border-radius: 16px; padding: 30px; background: var(--paper); display: flex; flex-direction: column; }
+.plan.team-plan { background: var(--pine); color: var(--on-pine); border-color: var(--pine); }
+.plan h3 { font-size: 24px; }
+.plan.team-plan h3 { color: #FBF6EC; }
+.plan .amt { font: 600 52px/1 var(--disp); margin-top: 16px; color: var(--pine); font-variant-numeric: tabular-nums; }
+.plan.team-plan .amt { color: var(--honey); font-size: 40px; }
+.plan .per { color: var(--muted); font-size: 15px; margin-top: 6px; min-height: 24px; }
+.plan.team-plan .per { color: var(--on-pine-dim); }
+.plan ul { margin: 20px 0 26px; padding-left: 20px; flex: 1; }
+.plan li { margin: 7px 0; }
+.plan.team-plan .btn.line { color: var(--on-pine); }
+.pricing .fine { font-size: 14px; color: var(--muted); margin-top: 18px; }
+@media (max-width: 760px) { .plans { grid-template-columns: 1fr; } }
 
 /* faq */
-.faq { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; }
-.faq details { border-top: 1px solid var(--rule); padding: 16px 0; } .faq summary { cursor: pointer; font-weight: 600; font-size: 1.02rem; list-style: none; display: flex; justify-content: space-between; gap: 12px; } .faq summary::after { content: "+"; font: 400 1.4rem/1 var(--disp); color: var(--terra); } .faq details[open] summary::after { content: "–"; } .faq p { color: var(--muted); margin-top: 10px; }
+.faq .wrap { display: grid; grid-template-columns: .8fr 1.2fr; gap: 56px; }
+.faq details { border-bottom: 1px solid var(--rule); padding: 18px 0; }
+.faq summary { font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::after { content: "+"; font: 400 24px/1 var(--body); color: var(--terra); }
+.faq details[open] summary::after { content: "–"; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq details p { color: var(--muted); margin: 10px 0 0; }
+@media (max-width: 860px) { .faq .wrap { grid-template-columns: 1fr; gap: 20px; } }
 
-/* final */
-.final { background: var(--pine); color: var(--on-pine); text-align: center; padding: 100px 0; position: relative; overflow: hidden; }
-.final::before { content: ""; position: absolute; left: 50%; top: -140px; transform: translateX(-50%); width: 560px; height: 360px; background: radial-gradient(ellipse, rgb(217 164 65 / .32), transparent 65%); }
-.final h2 { color: #fff; font-size: clamp(2.2rem, 4.4vw, 3.4rem); max-width: 16em; margin: 0 auto 18px; position: relative; } .final p { max-width: 36em; margin: 0 auto 30px; font-size: 1.1rem; position: relative; } .final .cta-row { justify-content: center; position: relative; }
-footer { background: var(--pine-3); color: var(--on-pine-dim); font-size: .88rem; padding: 26px 0; } footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; } footer a { color: var(--on-pine); }
-
-@media (max-width: 960px) {
-  .hero .wrap, .calc, .legs, .split, .faq { grid-template-columns: minmax(0, 1fr); }
-  .hero-copy { padding-bottom: 20px; } .rhythm, .prices { grid-template-columns: minmax(0, 1fr); } .day { grid-template-columns: 1fr 1fr; }
-  .math .wrap { grid-template-columns: 1fr 1fr; } .math div:nth-child(3) { border-left: 0; padding-left: 0; } .nav nav { display: none; } .nav .wrap { justify-content: space-between; }
-}
-@media (max-width: 560px) { .day { grid-template-columns: minmax(0, 1fr); } section.s { padding: 70px 0; } .nav .signin { display: none; } .tiles { grid-template-columns: 1fr 1fr; } .tiles .tile:last-child { display: none; } .leg, .split > div, .pc { padding: 24px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.final { background: var(--pine-3); color: var(--on-pine); text-align: center; }
+.final h2 { color: #FBF6EC; margin: 0 auto; max-width: 22ch; }
+.final p { color: var(--on-pine-dim); margin: 16px auto 0; max-width: 52ch; }
+.final .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+.final .btn.line { color: var(--on-pine); }
+footer { background: var(--pine-3); color: var(--on-pine-dim); font-size: 14px; border-top: 1px solid rgba(233,226,212,.1); }
+footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 22px; padding-bottom: 28px; }
+footer a { color: var(--on-pine); }
 </style>
 </head>
 <body>
-<header class="nav">
+<header class="top">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="Porchside home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="25.5" cy="19.5" r="6.5" fill="#D9A441" opacity=".3"/><path d="M5 15L15 6l10 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 13v13h14V13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="12" y="18" width="6" height="8" rx="1" fill="currentColor"/><circle cx="25.5" cy="19.5" r="3" fill="#D9A441"/></svg><b>Porchside</b></a>
-    <nav aria-label="Sections"><a href="#how">How it works</a><a href="#lofty">With Lofty</a><a href="#math">The math</a><a href="#pricing">Pricing</a></nav>
-    <a class="signin" href="app/#signin">Sign in</a>
-    <a class="btn pri sm" href="app/#signup">Start free trial</a>
+    <a class="brand" href="#top" aria-label="Porchside home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="25.5" cy="19.5" r="6.5" fill="#D9A441" opacity=".25"/><path d="M5 15L15 6l10 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 13v13h14V13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><rect x="12" y="18" width="6" height="8" rx="1" fill="currentColor"/><circle cx="25.5" cy="19.5" r="3" fill="#D9A441"/></svg>Porchside</a>
+    <nav aria-label="Sections"><a href="#database">Your database</a><a href="#crew">The agents</a><a href="#not-ready">Not ready yet</a><a href="#teams">For teams</a><a href="#pricing">Pricing</a></nav>
+    <div class="acts"><a class="si" href="app/#signin">Sign in</a><a class="btn pri" href="app/#signup">Start free trial</a></div>
   </div>
 </header>
 
 <main id="top">
   <section class="hero">
     <div class="wrap">
-      <div class="hero-copy">
-        <h1>201 people who know you. <span>That's a $100K business.</span></h1>
-        <p class="lede">Porchside is the daily relationship desk for residential agents. It tells you who to call, text, visit and send a video to each day, so your sphere keeps sending you business. A second leg turns expired listings into listings you win.</p>
-        <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="#how">See how it works</a></div>
-        <p class="fine">No card needed. Import your sphere from a spreadsheet in about two minutes.</p>
+      <div>
+        <h1>Your database already holds next year's deals. Our agents go get them.</h1>
+        <p class="lede">Porchside gives your real estate team a crew of AI agents. They work every name in your database, keep every deal on schedule and run the back office, so your agents spend their days with clients. Nothing goes out without a person's OK.</p>
+        <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="#crew">Meet the agents</a></div>
+        <p class="fine">No card needed. Works beside Lofty.</p>
       </div>
-      <div class="shot" aria-label="Porchside's Today screen">
-        <div class="shot-top"><div><small>Tuesday, March 9</small><b>Good morning, Nate</b></div><span class="lamp" aria-hidden="true"></span></div>
-        <div class="tiles"><div class="tile hot"><b>2</b><span>hand-raises for Lofty</span></div><div class="tile"><b>14</b><span>touches due today</span></div><div class="tile"><b>6</b><span>new expireds</span></div></div>
-        <h4>Your 30-minute relationship block</h4>
-        <div class="rows">
-          <div class="row"><span class="tier t1">1st</span><div><b>Maya Okafor <span class="flag">Saved a home in Lofty</span></b><small>Call · 31 days since you talked · her daughter starts college this fall</small></div><span class="pill go">Call</span></div>
-          <div class="row"><span class="tier t2">2nd</span><div><b>The Brennans</b><small>3 years in their home on Friday · send a personal video</small></div><span class="pill">Sent a video</span></div>
-          <div class="row"><span class="tier t1">1st</span><div><b>Luis Ferreira</b><small>Pop-by on your Saturday route · 4 stops in Canton</small></div><span class="pill">Route</span></div>
+      <div class="shift" aria-label="Example of an evening's work by Porchside's agents">
+        <div class="shift-head"><b>Tonight's shift</b><span>Example team, Tuesday</span></div>
+        <ol>
+          <li><time>6:02</time><div><span class="ch">Lead concierge</span>New seller from the Start page, 0 to 3 months. Tagged Seller-Ready, listing plan started, call task set for Jordan.</div></li>
+          <li><time>6:30</time><div><span class="ch">Relationship desk</span>Tomorrow's 30 minutes picked for each agent: 14 calls, 6 videos, 3 handwritten notes.</div></li>
+          <li><time>7:15</time><div><span class="ch">Deal desk and TC</span>Inspection response due Friday on 118 Maple. Reply drafted for the buyer's agent.<br><span class="you">Waiting on you</span></div></li>
+          <li><time>7:40</time><div><span class="ch">Shackles Off marketing</span>Three not-yet buyers finished a credit step this week. Check-in texts drafted.</div></li>
+          <li><time>8:05</time><div><span class="ch">Team performance coach</span>Two hot leads with no real conversation in 7 days. Flagged for their agents. <span class="done">Sent to Today</span></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="gap" id="database">
+    <div class="wrap">
+      <div>
+        <h2>The deals are in your database. Most teams never collect them.</h2>
+        <p class="lede">Past clients like their agent. They just stop hearing from them. Somebody else is the one who calls when they're finally ready to move.</p>
+        <div class="stat-pair">
+          <div><b>88%</b><p>of buyers say they would probably or definitely use or recommend their agent again.</p></div>
+          <div><b>24%</b><p>of repeat buyers actually went back to an agent they had worked with before.</p></div>
+        </div>
+        <p class="src">Source: NAR 2026 data, as reported by <a href="https://theclose.com/news/news-nar-2026-real-estate-agent-use/">The Close</a>. The two figures measure different groups, so they are not a direct retention rate.</p>
+        <p class="lede" style="font-size:17px">Coaching benchmarks put a well-worked database at about one closing for every seven people a year. A database that only hears from you now and then produces far less. Porchside's agents do the steady work that closes that gap, for every agent on your team.</p>
+      </div>
+      <div class="calc" aria-labelledby="calc-h">
+        <h3 id="calc-h">What your database could produce</h3>
+        <label for="c-size">People in your team's database <span id="o-size">1,200</span></label>
+        <input type="range" id="c-size" min="100" max="10000" step="100" value="1200">
+        <label for="c-price">Average sale price <span id="o-price">$300,000</span></label>
+        <input type="range" id="c-price" min="100000" max="1000000" step="10000" value="300000">
+        <label for="c-comm">Commission per side <span id="o-comm">2.5%</span></label>
+        <input type="range" id="c-comm" min="1" max="3.5" step="0.1" value="2.5">
+        <div class="yield">
+          <div><small>Touched now and then, about 1 in 15 a year</small><b id="o-lo">$0</b><em id="o-lo-d">0 closings</em></div>
+          <div class="worked"><small>Worked every week, about 1 in 7 a year</small><b id="o-hi">$0</b><em id="o-hi-d">0 closings</em></div>
+        </div>
+        <p class="fine">Gross commission per year. The 1 in 7 pace is a coaching benchmark for a well-contacted database, not a promise. Your results depend on your market and on your team doing the calls.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="engine" id="nurture">
+    <div class="wrap">
+      <h2>Every person in the database gets the right amount of your team.</h2>
+      <p class="lede">Nobody can call 3,000 people a month, and they shouldn't. Porchside sorts your whole database into tiers and gives each tier a rhythm. The agents pick each agent's people every morning, and automation in Lofty carries the rest.</p>
+      <div class="tiers">
+        <div class="tier"><b>1st</b><h3>Know, like and trust you</h3><p>They pick up when you call.</p><ul><li><span>Call</span><span>Monthly</span></li><li><span>Video or note</span><span>Monthly</span></li><li><span>Pop-by</span><span>Quarterly</span></li><li><span>Face to face</span><span>Quarterly</span></li></ul></div>
+        <div class="tier"><b>2nd</b><h3>The trust is there</h3><p>Good relationships you see less often.</p><ul><li><span>Call</span><span>Quarterly</span></li><li><span>Video or note</span><span>Quarterly</span></li><li><span>Pop-by</span><span>Yearly</span></li><li><span>Social</span><span>Every 2 weeks</span></li></ul></div>
+        <div class="tier"><b>3rd+</b><h3>They know what you do</h3><p>Fans who remember you sell homes.</p><ul><li><span>Social</span><span>Monthly</span></li><li><span>Email plan</span><span>Automated in Lofty</span></li><li><span>Events</span><span>Invited</span></li><li><span>Market updates</span><span>Monthly</span></li></ul></div>
+      </div>
+      <ul class="feats">
+        <li><b>A 30-minute block for each agent, every morning</b><span>Calls with talking points, personal videos, handwritten notes and pop-by routes, already chosen.</span></li>
+        <li><b>Life events that start real conversations</b><span>Birthdays, home anniversaries and milestones arrive with something worth saying.</span></li>
+        <li><b>Hand-raises go straight onto the right journey</b><span>"Thinking of selling" becomes a Lofty lead with the right tags, a Smart Plan and a call task in one tap.</span></li>
+        <li><b>Leads handed off don't get forgotten</b><span>Porchside watches every lead it sends to Lofty and flags overdue tasks and leads that went quiet.</span></li>
+        <li><b>One clean record per person</b><span>Duplicates from imports, Lofty and social merge into one card with all their history.</span></li>
+        <li><b>Pause people who've gone dark</b><span>Mark someone as no check-ins until they show signs of life, so the list stays worth calling.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="notyet" id="not-ready">
+    <div class="wrap">
+      <div>
+        <h2>For clients who aren't ready to talk numbers yet.</h2>
+        <p class="lede">Every database is full of people who want to buy but can't get pre-approved yet. Credit, debt and saving are hard to coach through in a sales conversation, so most agents just stop calling. Those buyers come back ready, often with another agent.</p>
+        <ol class="path" style="margin-top:30px">
+          <li><b>They say "not yet"</b><span>On the Start page or in a call, they choose "getting ready." The lead concierge puts them on the First-Home Roadmap plan.</span></li>
+          <li><b>Shackles Off does the coaching</b><span>A step-by-step app for credit, debt and down payment savings, at their own pace, with no awkward money talk.</span></li>
+          <li><b>The agents keep you close</b><span>The Shackles Off marketing agent drafts check-ins when they hit a milestone, so your name is there for every win.</span></li>
+          <li><b>They come back loan-ready, to you</b><span>When their timeline turns hot, they move to the buyer plan and land on an agent's Today list.</span></li>
+        </ol>
+      </div>
+      <div class="so-card">
+        <h3>Shackles Off</h3>
+        <p>The mortgage-ready guide your team can hand to every buyer who isn't ready. It turns "call me in a year" into a plan they work on now, with your team in their corner.</p>
+        <p class="price"><b>$35.98</b> a year for the buyer</p>
+        <a class="btn pri" style="margin-top:20px" href="https://getshacklesoff.com">See Shackles Off</a>
+        <small>Shackles Off is an education tool. It doesn't guarantee loan approval or any change to a credit score.</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="crew" id="crew">
+    <div class="wrap">
+      <h2>Ten agents, each with its own job.</h2>
+      <p class="lede">Each agent runs its own channel. It works on a schedule, messages your team with what it found, and waits for a person to approve anything that goes out.</p>
+
+      <div class="desk">
+        <h3>Your database<small>Turning people you know into closings</small></h3>
+        <div class="agents">
+          <div class="agent"><h4>Lead concierge</h4><p>Takes every new lead from your Start page and forms, picks the journey from their timeline, tags them in Lofty so the right Smart Plan starts, and sets a same-day task.</p><p class="hand"><b>Hands off:</b> the first call, to the right agent</p></div>
+          <div class="agent"><h4>Partnerships and referrals</h4><p>Keeps lender, title and agent partners warm, drafts intros and thank-yous, and tracks referrals sent and received.</p><p class="hand"><b>Hands off:</b> partner emails ready to approve</p></div>
+          <div class="agent"><h4>Investor and off-market desk</h4><p>Matches investors to their buy box, keeps aspiring investors learning, and works expired and off-market owners.</p><p class="hand"><b>Hands off:</b> deals worth a call</p></div>
+          <div class="agent"><h4>Shackles Off marketing</h4><p>Nurtures buyers who aren't loan-ready yet, celebrates their progress, and moves them to the buyer plan when they're close.</p><p class="hand"><b>Hands off:</b> check-ins and ready-now buyers</p></div>
+        </div>
+      </div>
+
+      <div class="desk">
+        <h3>Your deals<small>Keeping every file on schedule</small></h3>
+        <div class="agents">
+          <div class="agent"><h4>Deal desk and TC</h4><p>Reads deal email twice a day, updates the tracker with dates, addenda and open items, and drafts replies. It flags any wire instructions and never acts on them.</p><p class="hand"><b>Hands off:</b> drafts and deadlines</p></div>
+          <div class="agent"><h4>Listing launch manager</h4><p>Runs each listing's launch checklist: photos, copy, coming-soon timing, the open house and the seller updates that follow.</p><p class="hand"><b>Hands off:</b> the launch plan, step by step</p></div>
+          <div class="agent"><h4>Document drafting</h4><p>Drafts the letters, addenda language, net sheets and client summaries your team writes over and over.</p><p class="hand"><b>Hands off:</b> drafts to review, never signed for you</p></div>
+          <div class="agent"><h4>Real estate marketing</h4><p>Turns each week's market numbers into posts, emails and video scripts for each path: sellers, buyers and investors.</p><p class="hand"><b>Hands off:</b> a week of content to approve</p></div>
+        </div>
+      </div>
+
+      <div class="desk">
+        <h3>Your team<small>Growing and coaching the people</small></h3>
+        <div class="agents">
+          <div class="agent"><h4>Team performance coach</h4><p>Watches each agent's touches, response times and slipping leads, and sends each one a short morning and afternoon brief.</p><p class="hand"><b>Hands off:</b> who needs a nudge today</p></div>
+          <div class="agent"><h4>Recruiting and team growth</h4><p>Tracks agents you're talking to, drafts recruiting outreach and gets new hires onboarded with their own database desk.</p><p class="hand"><b>Hands off:</b> conversations worth having</p></div>
         </div>
       </div>
     </div>
   </section>
 
-  <div class="math" aria-label="What Porchside is built on">
+  <section class="how" id="how">
     <div class="wrap">
-      <div><b>201+</b><span>people in your sphere, tiered 1st, 2nd and 3rd+</span></div>
-      <div><b>250+</b><span>touches a year for each of them, with Lofty's help</span></div>
-      <div><b>30 min</b><span>a day of calls, notes and videos, already picked for you</span></div>
-      <div><b>2 legs</b><span>sphere referrals plus listings from expired outreach</span></div>
-    </div>
-  </div>
-
-  <section class="s" id="how">
-    <div class="wrap">
-      <div class="s-h"><span class="kicker">How it works</span><h2>Two legs keep a business standing through any market.</h2><p>Most agents chase new leads and forget the people who already trust them. Porchside builds your business on the people you know and on listings other agents let expire.</p></div>
-      <div class="legs">
-        <article class="leg so"><span class="num">$99.5K</span><h3>Your sphere of influence</h3><p>About 6.6% of a sphere buys, sells or refers each year. At 201 people, a $300K average and 2.5% commission, that is roughly $100K a year.</p>
-          <ul><li>Import your sphere from Google Sheets, Facebook, Instagram or Lofty, then sort everyone into 1st, 2nd and 3rd+ tiers.</li><li>Each tier gets its own rhythm of calls, personal videos, handwritten notes, pop-bys and face-to-face time.</li><li>Birthdays, home anniversaries and life events come with talking points, so every call starts somewhere real.</li><li>When someone says they're thinking of buying or selling, one tap routes them to the right Lofty plan.</li></ul></article>
-        <article class="leg ex"><span class="num">Listings</span><h3>Expired listing outreach</h3><p>A homeowner whose listing just expired still wants to sell. They need an agent with a plan, and they need to hear from you first.</p>
-          <ul><li>Import an MLS hot sheet or a REDX, Vulcan7 or Landvoice export. Duplicates update the existing record instead of adding a second one.</li><li>Leads are scored by price, days on market and how reachable the owner is, so the best calls come first.</li><li>Multi-touch plans cover calls, texts, letters and door knocks, with scripts that fill in each owner's details.</li><li>Door-knock routes go on the map and open in Google Maps in one tap.</li></ul></article>
+      <h2>The agents prepare the work. Your people do the parts that need a person.</h2>
+      <div class="cols">
+        <div><div class="rule"></div><h3>They work on a schedule</h3><p>Every morning and afternoon, each agent works its desk: new leads, deal mail, the day's calls and anything slipping.</p></div>
+        <div><div class="rule"></div><h3>They report in plain words</h3><p>Each agent messages its channel with what changed and what needs someone. Your team replies, like "Maple closes Jan 8", and the tracker updates.</p></div>
+        <div><div class="rule"></div><h3>A person approves what goes out</h3><p>Agents draft. They never send, sign, delete or move money on their own, and they flag wire instructions instead of acting on them.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="s alt">
+  <section class="team" id="teams">
     <div class="wrap">
-      <div class="s-h"><span class="kicker">The rhythm</span><h2>Everyone gets the right amount of you.</h2><p>You can't call 2,000 people every month, and you shouldn't. Porchside spreads your time across the people who matter most and lets automation carry the rest.</p></div>
-      <div class="rhythm">
-        <div class="rh"><span class="tier t1">1st</span><h3>Know, like and trust you</h3><p>The people who pick up when you call.</p><dl><dt>Call</dt><dd>Monthly</dd><dt>Video or note</dt><dd>Monthly</dd><dt>Pop-by</dt><dd>Quarterly</dd><dt>Face to face</dt><dd>Quarterly</dd><dt>Social</dt><dd>Weekly</dd></dl></div>
-        <div class="rh"><span class="tier t2">2nd</span><h3>The trust is there</h3><p>Good relationships you see less often.</p><dl><dt>Call</dt><dd>Quarterly</dd><dt>Video or note</dt><dd>Quarterly</dd><dt>Pop-by</dt><dd>Yearly</dd><dt>Social</dt><dd>Every 2 weeks</dd></dl></div>
-        <div class="rh"><span class="tier t3">3rd+</span><h3>They know what you do</h3><p>Fans who are watching and remember you sell homes.</p><dl><dt>Social</dt><dd>Monthly</dd><dt>Email plan</dt><dd>Automated in Lofty</dd><dt>Events</dt><dd>Invited</dd></dl></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="s" id="lofty">
-    <div class="wrap">
-      <div class="s-h"><span class="kicker">Built to run beside Lofty</span><h2>Lofty handles the sales follow-up. Porchside handles the relationships.</h2><p>You don't have to switch CRMs. Keep your automated plans in Lofty and do the human work in Porchside.</p></div>
-      <div class="split">
-        <div class="them"><h3>Lofty keeps doing</h3><ul><li>Automated monthly email and text plans</li><li>Seller, buyer and investor nurture paths</li><li>Your IDX site, saved searches and listing alerts</li><li>Lead routing and the sales pipeline</li></ul></div>
-        <div class="us"><h3>Porchside adds</h3><ul><li>A daily list of people to call, write to, visit and send a video to</li><li>Tiered touch rhythms that add up to 250+ touches a year</li><li>Hand-raise routing that hands you the exact Lofty tags</li><li>Expired listing outreach, scoring and door-knock routes</li></ul></div>
-      </div>
-      <div class="mirror"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg><p><b>Lofty activity shows up on the right person automatically.</b> When someone saves a home, asks for a home value or requests a showing in Lofty, it appears in Porchside with a nudge to call while it's fresh. Calls, texts and emails you log in Lofty count toward your touches too.</p></div>
-    </div>
-  </section>
-
-  <section class="s alt">
-    <div class="wrap">
-      <div class="s-h"><span class="kicker">A day with Porchside</span><h2>Open it with your coffee. Close it before lunch.</h2></div>
-      <ol class="day">
-        <li><time>8:00</time><b>See who raised a hand</b><p>Lofty activity from overnight is waiting: a saved home, a home value request. Call those first.</p></li>
-        <li><time>8:15</time><b>Do the 30-minute block</b><p>Calls with talking points, two personal videos, a handwritten note and five social touches, all chosen for you.</p></li>
-        <li><time>9:00</time><b>Call fresh expireds</b><p>New expireds sorted by score, with a script and a plan that starts when you log the first call.</p></li>
-        <li><time>Afternoon</time><b>Drive one route</b><p>Pop-bys and door knocks in one loop, opened in Google Maps. Log every stop with one tap.</p></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="s" id="math">
-    <div class="wrap calc">
       <div>
-        <span class="kicker">Run your own numbers</span>
-        <h2 style="font-size:clamp(2rem,3.6vw,2.8rem);color:var(--pine);margin-bottom:28px">What your sphere is worth</h2>
-        <div class="sl"><label for="c-size">People in your sphere <output id="o-size">201</output></label><input id="c-size" type="range" min="50" max="600" step="1" value="201"></div>
-        <div class="sl"><label for="c-price">Average sale price <output id="o-price">$300,000</output></label><input id="c-price" type="range" min="100000" max="900000" step="10000" value="300000"></div>
-        <div class="sl"><label for="c-comm">Your commission <output id="o-comm">2.5%</output></label><input id="c-comm" type="range" min="1.5" max="3.5" step="0.1" value="2.5"></div>
+        <h2>One view of how the whole team is working its database.</h2>
+        <p class="lede">Team leaders see which agents are keeping up and where leads are slipping, before a client notices.</p>
+        <ul>
+          <li>Each agent gets a private database desk and their own morning list.</li>
+          <li>The team coach flags hot leads with no real conversation.</li>
+          <li>Recruiting and onboarding run through the same agents.</li>
+        </ul>
       </div>
-      <div class="calc-out" aria-live="polite">
-        <p>Gross commission income a year from referrals and repeat business</p>
-        <span class="big" id="o-gci">$99,495</span>
-        <p><b id="o-deals">13.3</b> closings a year, from people who already know you.</p>
-        <small>Assumes 6.6% of a sphere buys, sells or refers each year when you stay in touch. You can change this assumption in Porchside's Goals.</small>
+      <div class="board" aria-label="Example team view">
+        <h3>This week</h3>
+        <p class="sub">Example team</p>
+        <table>
+          <thead><tr><th scope="col">Agent</th><th scope="col">Touches</th><th scope="col">Hand-raises</th><th scope="col">Slipping</th></tr></thead>
+          <tbody>
+            <tr><td>Jordan</td><td>64 of 70</td><td>3</td><td class="ok">0</td></tr>
+            <tr><td>Priya</td><td>71 of 70</td><td>5</td><td class="ok">0</td></tr>
+            <tr><td>Marcus</td><td>38 of 70</td><td>1</td><td class="warn">2</td></tr>
+            <tr><td>Elena</td><td>55 of 60</td><td>2</td><td class="warn">1</td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </section>
 
-  <section class="s alt" id="pricing">
+  <section class="lofty" id="lofty">
     <div class="wrap">
-      <div class="s-h"><span class="kicker">Pricing</span><h2>One closing pays for years of Porchside.</h2><p>Every plan includes everything. Try it free for 14 days with no card, and pick a plan when your trial ends.</p></div>
-      <div class="bill" role="group" aria-label="Billing period"><button type="button" data-b="m" class="on">Monthly</button><button type="button" data-b="q">Quarterly <em>save 20%</em></button><button type="button" data-b="y">Yearly <em>save 49%</em></button></div>
-      <div class="prices">
-        <div class="pc" data-plan="m"><h3>Monthly</h3><div class="amt">$79</div><div class="per">per month</div><ul><li>Your sphere and expired listing desk</li><li>Lofty activity sync</li><li>Touch plans, routes and goals</li><li>Cancel anytime</li></ul><a class="btn dark" href="app/#signup?plan=monthly">Start free trial</a></div>
-        <div class="pc" data-plan="q"><h3>Quarterly</h3><div class="amt">$189</div><div class="per">every 3 months, about $63 a month</div><span class="save">20% off monthly</span><ul><li>Everything in Monthly</li><li>Billed every 3 months</li><li>Good for a full quarter of rhythm</li></ul><a class="btn dark" href="app/#signup?plan=quarterly">Start free trial</a></div>
-        <div class="pc best" data-plan="y"><span class="ribbon">Best value</span><h3>Yearly</h3><div class="amt">$479</div><div class="per">per year, about $40 a month</div><span class="save">49% off monthly</span><ul><li>Everything in Monthly</li><li>One payment a year</li><li>A full year of birthdays, anniversaries and events</li></ul><a class="btn pri" href="app/#signup?plan=yearly">Start free trial</a></div>
+      <h2>Built to run beside Lofty.</h2>
+      <p class="lede">You don't have to switch CRMs. Lofty keeps sending the automated plans. Porchside's agents do the work around them.</p>
+      <div class="cols">
+        <div class="col"><h3>Lofty keeps doing</h3><ul><li>Automated email and text Smart Plans</li><li>Seller, buyer and investor journeys</li><li>Your IDX site and listing alerts</li><li>The sales pipeline</li></ul></div>
+        <div class="col us"><h3>Porchside's agents add</h3><ul><li>The right tags and plan for every new lead</li><li>A daily human-touch list for every agent</li><li>A watch on every lead handed to Lofty</li><li>The deal desk, launches, marketing, partners and coaching</li></ul></div>
       </div>
-      <p class="pnote">Prices in US dollars. Your 14-day trial includes every feature. You won't be charged unless you choose a plan.</p>
     </div>
   </section>
 
-  <section class="s">
+  <section class="pricing" id="pricing">
     <div class="wrap">
-      <div class="s-h"><h2>Questions agents ask</h2></div>
-      <div class="faq">
-        <details><summary>Do I have to leave Lofty?</summary><p>No. Porchside is built to run beside Lofty. Lofty keeps sending your automated plans, and Porchside covers the personal touches. When someone raises a hand, Porchside gives you the exact tags to add in Lofty.</p></details>
-        <details><summary>How do I get my sphere in?</summary><p>Download your spreadsheet as a CSV, or export from Lofty, and import it. Porchside matches columns like name, phone, birthday, tags and connection tier automatically, and you check the match before anything is added.</p></details>
-        <details><summary>Who can see my contacts?</summary><p>Only you. Your account's data is stored privately and nobody else's account can read it. Porchside never sells or shares your sphere.</p></details>
-        <details><summary>Does it work on my phone?</summary><p>Yes. Porchside works in any browser. Call and text buttons open your phone's own apps, and routes open in Google Maps.</p></details>
-        <details><summary>What happens after 14 days?</summary><p>Pick monthly, quarterly or yearly to keep going. If you don't, your data stays put and you can export it anytime.</p></details>
-        <details><summary>I'm not on Lofty. Does it still work?</summary><p>Yes. The sphere rhythm, expired listing desk, routes and goals all work on their own. Lofty sync is an extra for agents who use it.</p></details>
+      <h2>One closing from your database pays for years of Porchside.</h2>
+      <div class="bill" role="group" aria-label="Billing period">
+        <button type="button" data-b="monthly" class="on">Monthly</button><button type="button" data-b="quarterly">Quarterly <small>save 20%</small></button><button type="button" data-b="yearly">Yearly <small>save 49%</small></button>
+      </div>
+      <div class="plans">
+        <div class="plan">
+          <h3>Solo agent</h3>
+          <div class="amt" id="p-amt">$79</div>
+          <div class="per" id="p-per">per month</div>
+          <ul><li>Your database desk and morning list</li><li>Lofty sync and hand-offs with a watch</li><li>Start page lead capture</li><li>Expired listing outreach and routes</li></ul>
+          <a class="btn dark" id="p-cta" href="app/#signup?plan=monthly">Start free trial</a>
+        </div>
+        <div class="plan team-plan">
+          <h3>Team</h3>
+          <div class="amt">Set up with you</div>
+          <div class="per">priced by team size</div>
+          <ul><li>Everything in Solo, for every agent</li><li>All ten agents and their channels</li><li>The team view and performance coach</li><li>Help moving your database and Lofty plans in</li></ul>
+          <a class="btn pri" href="mailto:nate@reagentnathaniel.com?subject=Porchside%20for%20my%20team">Talk to us about your team</a>
+        </div>
+      </div>
+      <p class="fine">Prices in US dollars. The 14-day trial includes every Solo feature, and you won't be charged unless you choose a plan.</p>
+    </div>
+  </section>
+
+  <section class="faq" id="faq">
+    <div class="wrap">
+      <h2>Questions teams ask</h2>
+      <div>
+        <details><summary>Will the agents send anything without us?</summary><p>No. They draft, flag and update trackers. A person approves every email, text and document before it goes out, and they never sign, delete or move money. Automated Lofty plans keep running only where you turned them on.</p></details>
+        <details><summary>Do we have to leave Lofty?</summary><p>No. Porchside runs beside Lofty. New leads land there with the right tags, so your Smart Plans start on their own, and Lofty activity shows up on the right person in Porchside.</p></details>
+        <details><summary>Who can see our database?</summary><p>Each account's data is stored privately, and no other customer's account can read it. Porchside never sells or shares your contacts.</p></details>
+        <details><summary>How do we get our database in?</summary><p>Import a spreadsheet, or bring contacts and their latest notes over from Lofty. Porchside matches the columns, and duplicates merge into one record.</p></details>
+        <details><summary>What is Shackles Off, and do buyers pay for it?</summary><p>Shackles Off is a separate app that walks buyers through getting mortgage-ready. Buyers pay $35.98 a year. It's an education tool and doesn't guarantee loan approval.</p></details>
+        <details><summary>Does it work on our phones?</summary><p>Yes. Porchside works in any browser, call and text buttons open your phone's own apps, and routes open in Google Maps.</p></details>
       </div>
     </div>
   </section>
 
   <section class="final">
     <div class="wrap">
-      <h2>Leave the light on for the people who already know you.</h2>
-      <p>Import your sphere today and do tomorrow morning's relationship block in 30 minutes.</p>
-      <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="app/#signin">Sign in</a></div>
+      <h2>Put a crew on your database tonight.</h2>
+      <p>Import your contacts today, and tomorrow morning every agent on your team starts with a list worth calling.</p>
+      <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="mailto:nate@reagentnathaniel.com?subject=Porchside%20for%20my%20team">Talk to us about your team</a></div>
     </div>
   </section>
 </main>
@@ -295,16 +470,18 @@ footer { background: var(--pine-3); color: var(--on-pine-dim); font-size: .88rem
   var fmt = function (n) { return '$' + Math.round(n).toLocaleString('en-US'); };
   function calc() {
     var size = +$('#c-size').value, price = +$('#c-price').value, comm = +$('#c-comm').value;
-    var deals = size * 0.066, gci = deals * price * comm / 100;
-    $('#o-size').textContent = size; $('#o-price').textContent = fmt(price); $('#o-comm').textContent = comm.toFixed(1) + '%';
-    $('#o-gci').textContent = fmt(gci); $('#o-deals').textContent = deals.toFixed(1);
+    var lo = size / 15, hi = size / 7, per = price * comm / 100;
+    $('#o-size').textContent = size.toLocaleString('en-US'); $('#o-price').textContent = fmt(price); $('#o-comm').textContent = comm.toFixed(1) + '%';
+    $('#o-lo').textContent = fmt(lo * per); $('#o-lo-d').textContent = Math.round(lo) + ' closings';
+    $('#o-hi').textContent = fmt(hi * per); $('#o-hi-d').textContent = Math.round(hi) + ' closings';
   }
   ['#c-size', '#c-price', '#c-comm'].forEach(function (s) { $(s).addEventListener('input', calc); }); calc();
-  var cards = document.querySelectorAll('.pc');
+  var P = { monthly: ['$79', 'per month'], quarterly: ['$189', 'every 3 months, about $63 a month'], yearly: ['$479', 'per year, about $40 a month'] };
   document.querySelectorAll('.bill button').forEach(function (b) {
     b.addEventListener('click', function () {
-      document.querySelectorAll('.bill button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      cards.forEach(function (c) { var on = c.dataset.plan === b.dataset.b; c.classList.toggle('best', on); var r = c.querySelector('.ribbon'); if (r) r.hidden = !on; var a = c.querySelector('.btn'); a.className = 'btn ' + (on ? 'pri' : 'dark'); });
+      document.querySelectorAll('.bill button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+      var p = P[b.dataset.b]; $('#p-amt').textContent = p[0]; $('#p-per').textContent = p[1];
+      $('#p-cta').href = 'app/#signup?plan=' + b.dataset.b;
     });
   });
 })();
