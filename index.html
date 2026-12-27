@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Porchside: AI agents that run your real estate team's operations and work your database</title>
-<meta name="description" content="Porchside gives real estate teams a crew of AI agents: lead concierge, deal desk, listing launches, marketing, partnerships, recruiting and a team coach. They work your whole database every day so more deals come from people who already know you.">
+<meta name="description" content="Porchside gives real estate teams a crew of eleven AI agents: lead concierge, deal desk, listing launches, marketing, partnerships, recruiting and a team coach. They work your whole database every day so more deals come from people who already know you.">
 <meta name="theme-color" content="#1F3A33">
 <meta property="og:title" content="Porchside: your team's operations, run by AI agents">
-<meta property="og:description" content="Ten AI agents work your database, your deals and your team every day. Your people approve, then close.">
+<meta property="og:description" content="Eleven AI agents work your database, your deals and your team every day. Your people approve, then close.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23F7F2EA'/%3E%3Cpath d='M5 15L15 6l10 9' fill='none' stroke='%231F3A33' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M8 13v13h14V13' fill='none' stroke='%231F3A33' stroke-width='2.6' stroke-linejoin='round'/%3E%3Ccircle cx='25.5' cy='19.5' r='3' fill='%23D9A441'/%3E%3C/svg%3E">
 <script>/* Old app links (…/porchside/#/today) now live under /app/ */ if (/^#\//.test(location.hash)) location.replace('app/' + location.hash);</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -29,7 +29,7 @@ a { color: inherit; }
 .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
 .wrap > *, .yield > *, .stat-pair > * { min-width: 0; }
 h1, h2, h3 { font-family: var(--disp); font-variation-settings: "SOFT" 60; font-weight: 600; letter-spacing: -.01em; margin: 0; }
-h2 { font-size: clamp(30px, 4.2vw, 46px); line-height: 1.08; max-width: 20ch; }
+h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.12; max-width: 22ch; }
 .lede { font-size: 19px; color: var(--muted); max-width: 60ch; margin: 16px 0 0; }
 section { padding: 96px 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 22px; border-radius: 10px; font: 600 16px var(--body); text-decoration: none; border: 1.5px solid transparent; cursor: pointer; }
@@ -55,7 +55,8 @@ header .btn { padding: 9px 16px; font-size: 15px; }
 /* hero */
 .hero { background: var(--pine-3); color: var(--on-pine); padding: 72px 0 88px; }
 .hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
-.hero h1 { font-size: clamp(40px, 5.6vw, 66px); line-height: 1.02; color: #FBF6EC; }
+.hero h1 { font-size: clamp(32px, 3.6vw, 46px); line-height: 1.1; color: #FBF6EC; max-width: 18ch; }
+.hero .tag { display: inline-block; font-size: 14px; color: var(--honey); border: 1px solid rgba(217,164,65,.4); border-radius: 999px; padding: 4px 12px; margin-bottom: 18px; }
 .hero .lede { color: var(--on-pine-dim); }
 .hero .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; }
 .hero .btn.line { color: var(--on-pine); }
@@ -141,18 +142,26 @@ header .btn { padding: 9px 16px; font-size: 15px; }
 .crew { background: var(--pine-3); color: var(--on-pine); }
 .crew h2 { color: #FBF6EC; }
 .crew .lede { color: var(--on-pine-dim); }
-.desk { margin-top: 48px; display: grid; grid-template-columns: 220px 1fr; gap: 0 40px; }
-.desk + .desk { margin-top: 40px; }
-.desk > h3 { font-size: 22px; color: var(--honey); padding-top: 18px; border-top: 2px solid var(--honey); }
-.desk > h3 small { display: block; font: 400 15px var(--body); color: var(--on-pine-dim); margin-top: 6px; }
-.agents { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid rgba(233,226,212,.14); }
-.agent { padding: 18px 20px 20px 0; border-bottom: 1px solid rgba(233,226,212,.1); }
-.agent:nth-child(even) { padding-left: 20px; border-left: 1px solid rgba(233,226,212,.1); }
-.agent h4 { margin: 0; font: 600 17px var(--body); color: #FBF6EC; }
-.agent p { margin: 6px 0 0; font-size: 15px; color: var(--on-pine-dim); }
-.agent p.hand { color: var(--on-pine); font-size: 14px; margin-top: 10px; }
-.agent p.hand b { color: var(--honey); font-weight: 600; }
-@media (max-width: 860px) { .desk { grid-template-columns: 1fr; } .agents { grid-template-columns: 1fr; } .agent:nth-child(even) { padding-left: 0; border-left: 0; } }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 36px; }
+.tabs button { border: 1px solid rgba(233,226,212,.25); background: none; color: var(--on-pine); padding: 9px 16px; border-radius: 999px; font: 500 15px var(--body); cursor: pointer; }
+.tabs button[aria-selected=true] { background: var(--honey); border-color: var(--honey); color: var(--pine-3); }
+.roster { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+.bot { background: var(--pine); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; }
+.bot[hidden] { display: none; }
+.bot.ask { background: none; border: 1.5px dashed rgba(217,164,65,.5); }
+.bot.ask h3 { margin-top: 0; }
+.bot.ask .btn { align-self: flex-start; margin-top: 18px; }
+.desk-chip { align-self: flex-start; font-size: 12.5px; color: var(--on-pine-dim); border: 1px solid rgba(233,226,212,.2); border-radius: 999px; padding: 2px 10px; }
+.bot h3 { font: 600 19px var(--disp); color: #FBF6EC; margin-top: 14px; }
+.bot p { margin: 8px 0 0; font-size: 15px; color: var(--on-pine-dim); flex: 1; }
+.bot p.hand { flex: 0; color: var(--on-pine); font-size: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(233,226,212,.12); }
+.bot p.hand b { color: var(--honey); font-weight: 600; }
+@media (max-width: 980px) { .roster { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .roster { grid-template-columns: 1fr; } }
+.mid { background: var(--honey-soft); padding: 64px 0; text-align: center; }
+.mid h2 { margin: 0 auto; }
+.mid .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+.mid .btn.line { color: var(--pine); }
 
 /* how it works */
 .how .wrap > .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 48px; }
@@ -242,8 +251,9 @@ footer a { color: var(--on-pine); }
   <section class="hero">
     <div class="wrap">
       <div>
-        <h1>Your database already holds next year's deals. Our agents go get them.</h1>
-        <p class="lede">Porchside gives your real estate team a crew of AI agents. They work every name in your database, keep every deal on schedule and run the back office, so your agents spend their days with clients. Nothing goes out without a person's OK.</p>
+        <span class="tag">Eleven AI agents for real estate teams</span>
+        <h1>An operations team that works your database every day.</h1>
+        <p class="lede">Porchside's agents chase the deals in your database, keep every file on schedule and coach your team. Your people make the calls, and the agents handle everything around them.</p>
         <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="#crew">Meet the agents</a></div>
         <p class="fine">No card needed. Works beside Lofty.</p>
       </div>
@@ -333,36 +343,32 @@ footer a { color: var(--on-pine); }
 
   <section class="crew" id="crew">
     <div class="wrap">
-      <h2>Ten agents, each with its own job.</h2>
-      <p class="lede">Each agent runs its own channel. It works on a schedule, messages your team with what it found, and waits for a person to approve anything that goes out.</p>
-
-      <div class="desk">
-        <h3>Your database<small>Turning people you know into closings</small></h3>
-        <div class="agents">
-          <div class="agent"><h4>Lead concierge</h4><p>Takes every new lead from your Start page and forms, picks the journey from their timeline, tags them in Lofty so the right Smart Plan starts, and sets a same-day task.</p><p class="hand"><b>Hands off:</b> the first call, to the right agent</p></div>
-          <div class="agent"><h4>Partnerships and referrals</h4><p>Keeps lender, title and agent partners warm, drafts intros and thank-yous, and tracks referrals sent and received.</p><p class="hand"><b>Hands off:</b> partner emails ready to approve</p></div>
-          <div class="agent"><h4>Investor and off-market desk</h4><p>Matches investors to their buy box, keeps aspiring investors learning, and works expired and off-market owners.</p><p class="hand"><b>Hands off:</b> deals worth a call</p></div>
-          <div class="agent"><h4>Shackles Off marketing</h4><p>Nurtures buyers who aren't loan-ready yet, celebrates their progress, and moves them to the buyer plan when they're close.</p><p class="hand"><b>Hands off:</b> check-ins and ready-now buyers</p></div>
-        </div>
+      <h2>Meet the crew.</h2>
+      <p class="lede">Each agent has one job and its own channel. It works on a schedule, reports what it found, and waits for a person before anything goes out.</p>
+      <div class="tabs" role="tablist" aria-label="Agents by job">
+        <button type="button" role="tab" aria-selected="true" data-f="all">All eleven</button><button type="button" role="tab" aria-selected="false" data-f="db">Database</button><button type="button" role="tab" aria-selected="false" data-f="deals">Deals</button><button type="button" role="tab" aria-selected="false" data-f="mkt">Marketing</button><button type="button" role="tab" aria-selected="false" data-f="team">Team</button>
       </div>
-
-      <div class="desk">
-        <h3>Your deals<small>Keeping every file on schedule</small></h3>
-        <div class="agents">
-          <div class="agent"><h4>Deal desk and TC</h4><p>Reads deal email twice a day, updates the tracker with dates, addenda and open items, and drafts replies. It flags any wire instructions and never acts on them.</p><p class="hand"><b>Hands off:</b> drafts and deadlines</p></div>
-          <div class="agent"><h4>Listing launch manager</h4><p>Runs each listing's launch checklist: photos, copy, coming-soon timing, the open house and the seller updates that follow.</p><p class="hand"><b>Hands off:</b> the launch plan, step by step</p></div>
-          <div class="agent"><h4>Document drafting</h4><p>Drafts the letters, addenda language, net sheets and client summaries your team writes over and over.</p><p class="hand"><b>Hands off:</b> drafts to review, never signed for you</p></div>
-          <div class="agent"><h4>Real estate marketing</h4><p>Turns each week's market numbers into posts, emails and video scripts for each path: sellers, buyers and investors.</p><p class="hand"><b>Hands off:</b> a week of content to approve</p></div>
-        </div>
+      <div class="roster">
+        <article class="bot" data-desk="db"><span class="desk-chip">Database</span><h3>Relationship desk</h3><p>Sorts your whole database into tiers, picks each agent's calls, videos, notes and pop-bys every morning, and brings birthdays and home anniversaries with something to say.</p><p class="hand"><b>Hands off:</b> each agent's 30-minute list</p></article>
+        <article class="bot" data-desk="db"><span class="desk-chip">Database</span><h3>Lead concierge</h3><p>Takes every new lead from your Start page and forms, picks the journey from their timeline, tags them in Lofty so the right Smart Plan starts, and sets a same-day task.</p><p class="hand"><b>Hands off:</b> the first call, to the right agent</p></article>
+        <article class="bot" data-desk="db"><span class="desk-chip">Database</span><h3>Partnerships and referrals</h3><p>Keeps lender, title and agent partners warm, drafts intros and thank-yous, and tracks referrals sent and received.</p><p class="hand"><b>Hands off:</b> partner emails ready to approve</p></article>
+        <article class="bot" data-desk="db"><span class="desk-chip">Database</span><h3>Investor and off-market desk</h3><p>Matches investors to their buy box, keeps aspiring investors learning, and works expired and off-market owners.</p><p class="hand"><b>Hands off:</b> deals worth a call</p></article>
+        <article class="bot" data-desk="deals"><span class="desk-chip">Deals</span><h3>Deal desk and TC</h3><p>Reads deal email twice a day, updates the tracker with dates, addenda and open items, and drafts replies. It flags any wire instructions and never acts on them.</p><p class="hand"><b>Hands off:</b> drafts and deadlines</p></article>
+        <article class="bot" data-desk="deals"><span class="desk-chip">Deals</span><h3>Listing launch manager</h3><p>Runs each listing's launch checklist: photos, copy, coming-soon timing, the open house and the seller updates that follow.</p><p class="hand"><b>Hands off:</b> the launch plan, step by step</p></article>
+        <article class="bot" data-desk="deals"><span class="desk-chip">Deals</span><h3>Document drafting</h3><p>Drafts the letters, addenda language, net sheets and client summaries your team writes over and over.</p><p class="hand"><b>Hands off:</b> drafts to review, never signed for you</p></article>
+        <article class="bot" data-desk="mkt"><span class="desk-chip">Marketing</span><h3>Real estate marketing</h3><p>Turns each week's market numbers into posts, emails and video scripts for sellers, buyers and investors.</p><p class="hand"><b>Hands off:</b> a week of content to approve</p></article>
+        <article class="bot" data-desk="mkt"><span class="desk-chip">Marketing</span><h3>Shackles Off marketing</h3><p>Nurtures buyers who aren't loan-ready yet, celebrates their progress, and moves them to the buyer plan when they're close.</p><p class="hand"><b>Hands off:</b> check-ins and ready-now buyers</p></article>
+        <article class="bot" data-desk="team"><span class="desk-chip">Team</span><h3>Team performance coach</h3><p>Watches each agent's touches, response times and slipping leads, and sends each one a short morning and afternoon brief.</p><p class="hand"><b>Hands off:</b> who needs a nudge today</p></article>
+        <article class="bot" data-desk="team"><span class="desk-chip">Team</span><h3>Recruiting and team growth</h3><p>Tracks agents you're talking to, drafts recruiting outreach and gets new hires onboarded with their own database desk.</p><p class="hand"><b>Hands off:</b> conversations worth having</p></article>
+        <article class="bot ask" data-desk="all"><h3>Need a desk we don't have?</h3><p>Tell us the job your team does by hand every week. We'll set up an agent for it with your team.</p><a class="btn pri" href="mailto:nate@reagentnathaniel.com?subject=An%20agent%20for%20my%20team">Tell us the job</a></article>
       </div>
+    </div>
+  </section>
 
-      <div class="desk">
-        <h3>Your team<small>Growing and coaching the people</small></h3>
-        <div class="agents">
-          <div class="agent"><h4>Team performance coach</h4><p>Watches each agent's touches, response times and slipping leads, and sends each one a short morning and afternoon brief.</p><p class="hand"><b>Hands off:</b> who needs a nudge today</p></div>
-          <div class="agent"><h4>Recruiting and team growth</h4><p>Tracks agents you're talking to, drafts recruiting outreach and gets new hires onboarded with their own database desk.</p><p class="hand"><b>Hands off:</b> conversations worth having</p></div>
-        </div>
-      </div>
+  <section class="mid">
+    <div class="wrap">
+      <h2>Put the crew to work on your database.</h2>
+      <div class="cta-row"><a class="btn pri" href="app/#signup">Start your 14-day free trial</a><a class="btn line" href="mailto:nate@reagentnathaniel.com?subject=Porchside%20for%20my%20team">Talk to us about your team</a></div>
     </div>
   </section>
 
@@ -433,7 +439,7 @@ footer a { color: var(--on-pine); }
           <h3>Team</h3>
           <div class="amt">Set up with you</div>
           <div class="per">priced by team size</div>
-          <ul><li>Everything in Solo, for every agent</li><li>All ten agents and their channels</li><li>The team view and performance coach</li><li>Help moving your database and Lofty plans in</li></ul>
+          <ul><li>Everything in Solo, for every agent</li><li>All eleven agents and their channels</li><li>The team view and performance coach</li><li>Help moving your database and Lofty plans in</li></ul>
           <a class="btn pri" href="mailto:nate@reagentnathaniel.com?subject=Porchside%20for%20my%20team">Talk to us about your team</a>
         </div>
       </div>
@@ -476,6 +482,12 @@ footer a { color: var(--on-pine); }
     $('#o-hi').textContent = fmt(hi * per); $('#o-hi-d').textContent = Math.round(hi) + ' closings';
   }
   ['#c-size', '#c-price', '#c-comm'].forEach(function (s) { $(s).addEventListener('input', calc); }); calc();
+  document.querySelectorAll('.tabs button').forEach(function (t) {
+    t.addEventListener('click', function () {
+      document.querySelectorAll('.tabs button').forEach(function (x) { x.setAttribute('aria-selected', x === t); });
+      document.querySelectorAll('.bot').forEach(function (c) { c.hidden = t.dataset.f !== 'all' && c.dataset.desk !== t.dataset.f && c.dataset.desk !== 'all'; });
+    });
+  });
   var P = { monthly: ['$79', 'per month'], quarterly: ['$189', 'every 3 months, about $63 a month'], yearly: ['$479', 'per year, about $40 a month'] };
   document.querySelectorAll('.bill button').forEach(function (b) {
     b.addEventListener('click', function () {
