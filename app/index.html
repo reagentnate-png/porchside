@@ -1381,6 +1381,7 @@ views.settings = (main) => {
    <div class="card"><h3>Import your sphere</h3><p class="small muted">A CSV export of your SOI spreadsheet (in Google Sheets: File → Download → CSV). Columns like First Name, Last Name, Phone Number, Birthday, Source, Tags, Facebook Profile, Instagram Profile and Connection Tier are matched automatically.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="soi">Import SOI CSV</button><button class="btn" data-act="export-contacts">Export contacts CSV</button></div></div>
    <div class="card"><h3>Lofty</h3><p class="small muted">Export your sphere with Lofty tags (Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. The SOI and Tier tags are left off, because they start your SOI mail plans in Lofty: add them there yourself once someone is warmed up. Importing a Lofty export here still reads SOI and Tier tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
    ${loftyRelayCard()}
+   ${integrationsCard()}
    <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
    <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
     <h3>Route start point</h3><div class="grid3"><label class="f"><span>Label</span><input data-home="label" value="${esc(s.home.label)}"></label><label class="f"><span>Latitude</span><input data-home="lat" value="${s.home.lat}"></label><label class="f"><span>Longitude</span><input data-home="lng" value="${s.home.lng}"></label></div><p class="small muted">Tip: right-click your office in Google Maps to copy its coordinates.</p></div>
@@ -2674,8 +2675,20 @@ const socWeek = (s = today()) => { const a = weekStart(s); return [a, addDays(a,
 const inRange = (d, a, b) => d && d >= a && d <= b;
 
 let socView = 'board';
+/* What a sync run wrote for this account (table social_sync, read-only to the app). */
+let socRemote = null, socRemoteAt = 0, socRemoteBusy = false;
+function socLoadRemote() {
+  if (socRemoteBusy || Date.now() - socRemoteAt < 300000) return;
+  if (typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me) return;
+  socRemoteBusy = true;
+  sb.from('social_sync').select('data, updated_at').eq('user_id', me.id).maybeSingle()
+    .then(({ data, error }) => { socRemoteAt = Date.now(); if (!error && data && data.data) { socRemote = Object.assign({ at: data.updated_at }, data.data); if (route === 'social' || route === 'settings') rerender(); } })
+    .catch(() => { socRemoteAt = Date.now(); })
+    .finally(() => { socRemoteBusy = false; });
+}
+const socSynced = so => socRemote || so.synced;
 views.social = (main) => {
-  const so = socState();
+  const so = socState(); socLoadRemote();
   const [wa, wb] = socWeek();
   const posts = so.posts;
   const thisWeek = posts.filter(p => inRange(p.date, wa, wb));
@@ -2728,7 +2741,7 @@ function socDrag() {
 function socCalendar(so) {
   const start = weekStart();
   const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
-  const synced = (so.synced && Array.isArray(so.synced.scheduled)) ? so.synced.scheduled : [];
+  const sy = socSynced(so); const synced = (sy && Array.isArray(sy.scheduled)) ? sy.scheduled : [];
   const undated = so.posts.filter(p => !p.date && p.stage !== 'posted');
   return `<div class="soc-cal">${days.map(d => {
     const list = so.posts.filter(p => p.date === d).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
@@ -2742,9 +2755,9 @@ function socCalendar(so) {
   ${undated.length ? `<h3 style="margin-top:18px">No date yet <span class="muted small">${undated.length}</span></h3><div class="inline">${undated.map(p => `<button class="soc-chip st-${p.stage}" data-act="soc-edit" data-id="${p.id}">${esc(p.title || '(untitled)')}</button>`).join('')}</div>` : ''}`;
 }
 function socSyncedCard(so) {
-  const s = so.synced;
+  const s = socSynced(so);
   const name = esc(so.links.schedulerName || 'your scheduler');
-  if (!s || !s.at) return `<div class="card" style="margin-top:18px"><h3>What's queued in ${name}</h3><p class="small muted">Porchside can't read ${name} from this page, because that takes a private key and this page is public. When a sync is set up, the posts ${name} has queued show here and on the calendar. Until then, paste each post's ${name} link on the post.</p></div>`;
+  if (!s || !s.at) return `<div class="card" style="margin-top:18px"><h3>What's queued in ${name}</h3><p class="small muted">Porchside can't read ${name} from this page, because that takes a private key and this page is public. Once your queue is filled in each morning, the posts ${name} has scheduled show here and on the calendar. Until then, paste each post's ${name} link on the post.</p></div>`;
   const list = Array.isArray(s.scheduled) ? s.scheduled : [];
   return `<div class="card" style="margin-top:18px"><h3>What's queued in ${name} <span class="muted small">as of ${esc(niceDate(s.at))}</span></h3>${list.length ? `<ul class="rows">${list.slice(0, 20).map(x => `<li class="row"><span class="grow"><b>${esc(x.text || 'Scheduled post')}</b><br><span class="small muted">${esc(niceDate(x.date))}${x.time ? ' · ' + esc(x.time) : ''}${x.nets ? ' · ' + esc([].concat(x.nets).join(', ')) : ''}</span></span></li>`).join('')}</ul>` : `<p class="small muted">Nothing is queued in ${name} right now.</p>`}</div>`;
 }
@@ -2799,9 +2812,35 @@ function socSettingsForm() {
     save(); closeModal(); toast('Saved'); rerender();
   };
 }
+/* ---------- Integrations (Settings) ----------
+   Each agent will sign in to their own apps here. Signing in needs Porchside's private
+   server (to keep each agent's sign-in out of this public page), which isn't built yet.
+   Until then the Connect buttons explain what's coming and open the app itself. */
+const INTEGRATIONS = [
+  { k: 'metricool', name: 'Metricool', what: 'Scheduling for Instagram, Facebook, TikTok and YouTube', how: 'key', url: 'https://app.metricool.com/',
+    note: 'Metricool has no sign-in page for other apps. You will paste your Metricool API key here, and Metricool only gives that key on its Advanced plan or above.' },
+  { k: 'descript', name: 'Descript', what: 'Video editing for reels and long videos', how: 'oauth', url: 'https://web.descript.com/',
+    note: 'Descript has a sign-in page, so you will connect with your own Descript login and click Allow.' }
+];
+function integrationsCard() {
+  socLoadRemote();
+  const sy = socRemote;
+  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own login. Porchside only reads from them to fill your Social tab, and never posts or schedules for you.</p>
+  <ul class="rows" style="margin-top:8px">
+  <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">Set up in Mirror Lofty activity on this page.</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ''}">${relayOnSafe() ? 'Connected' : 'Not connected'}</span></div></li>
+  ${INTEGRATIONS.map(i => { const filled = i.k === 'metricool' && sy && sy.at; return `<li class="row"><div class="row-main"><div class="row-t">${esc(i.name)}</div><div class="row-s">${esc(i.what)}.${filled ? ' Your queue is filled in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.' : ''}</div></div><div class="row-act">${filled ? '<span class="tag good">Filled daily</span>' : '<span class="tag warn">Needs Porchside server</span>'}<button class="btn sm" data-act="integ-connect" data-k="${i.k}">Connect</button></div></li>`; }).join('')}
+  </ul></div>`;
+}
+const relayOnSafe = () => { try { return typeof relayOn === 'function' && !!relayOn(); } catch (e) { return false; } };
+function integConnect(k) {
+  const i = INTEGRATIONS.find(x => x.k === k); if (!i) return;
+  const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Connecting ${esc(i.name)} from Porchside is coming soon. It needs Porchside's private server, which keeps each person's sign-in safe and out of this page.</p><p class="small muted">${esc(i.note)}</p><p class="small muted">Until then, add each post's ${esc(i.name)} link on the post in Social.</p><div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
+  b.querySelector('[data-x]').onclick = closeModal;
+}
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
+  if (act === 'integ-connect') { integConnect(a.dataset.k); return; }
   if (act === 'soc-add') { e.preventDefault(); socForm(null, a.dataset.date || ''); }
   else if (act === 'soc-edit') { e.preventDefault(); socForm(a.dataset.id); }
   else if (act === 'soc-view') { socView = a.dataset.v === 'calendar' ? 'calendar' : 'board'; rerender(); }
