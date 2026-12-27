@@ -10,6 +10,9 @@ const SITE_URL = 'https://porchsidecrm.com/';
 const APP_URL = SITE_URL + 'app/';
 const TRIAL_DAYS = 14;
 const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
+/* Stripe payment links (Porchside Solo). Checkout happens on Stripe; the account's plan is switched in the admin portal. */
+const PAY_LINKS = { monthly: 'https://buy.stripe.com/8x2cN6eo6a8Lfaj1jH3ks0d', quarterly: 'https://buy.stripe.com/fZu6oI6VEbcP6DN8M93ks0e', yearly: 'https://buy.stripe.com/8x2aEYbbU3Kngenfax3ks0f' };
+const payUrl = k => PAY_LINKS[k] + '?' + new URLSearchParams({ ...(me && me.email ? { prefilled_email: me.email } : {}), ...(me && me.id ? { client_reference_id: String(me.id).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 200) } : {}) });
 
 const meName = () => me && ((me.user_metadata && (me.user_metadata.name || me.user_metadata.displayName)) || me.name || (profile && profile.name)) || '';
 let sb = null, me = null, profile = null, cloudT = null, cloudBusy = false, cloudDirty = false, cloudLastSync = null;
@@ -154,15 +157,31 @@ function showNewPassword() {
     location.hash = '#/today'; afterSignIn(data.user);
   };
 }
+function planGrid() {
+  return `<div class="paygrid">${Object.entries(PLANS).map(([k, p]) => `<div class="payc${k === 'yearly' ? ' best' : ''}"><b>${p.name}</b><span>${p.price}</span><a class="btn ${k === 'yearly' ? 'pri' : ''}" href="${esc(payUrl(k))}">Choose ${p.name}</a></div>`).join('')}</div>
+  <p class="small muted" style="margin-top:14px">Checkout is on Stripe, with your account email filled in. Once you've paid, your account moves to your plan, usually the same day. Questions? <a href="mailto:nate@reagentnathaniel.com">nate@reagentnathaniel.com</a></p>`;
+}
 function showPaywall() {
-  const t = trialInfo();
   const a = authShell(`<h1>Your free trial has ended</h1><p class="muted">Thanks for trying Porchside. Pick a plan to keep your daily relationship desk running. Your contacts and history are safe in your account.</p>
-  <div class="paygrid">${Object.entries(PLANS).map(([k, p]) => `<div class="payc${k === 'yearly' ? ' best' : ''}"><b>${p.name}</b><span>${p.price}</span><a class="btn ${k === 'yearly' ? 'pri' : ''}" href="mailto:nate@reagentnathaniel.com?subject=${encodeURIComponent('Porchside ' + p.name + ' plan')}&body=${encodeURIComponent('Hi, I\'d like to continue with the ' + p.name + ' plan. My account email is ' + (me && me.email || '') + '.')}">Choose ${p.name}</a></div>`).join('')}</div>
-  <p class="small muted" style="margin-top:14px">Online checkout is coming soon. For now, choosing a plan emails us and we'll set it up the same day.</p>
+  ${planGrid()}
   <p class="auth-alt"><button class="linkb" id="pw-export">Download my contacts</button> · <button class="linkb" id="pw-out">Sign out</button></p>`);
   a.querySelector('#pw-export').onclick = () => exportContacts(S.contacts);
   a.querySelector('#pw-out').onclick = signOut;
 }
+function showPlans() {
+  const a = authShell(`<h1>Choose your plan</h1><p class="muted">Your trial keeps running until it ends, so nothing changes today except that you're set for after it.</p>
+  ${planGrid()}
+  <p class="auth-alt"><button class="linkb" id="pl-back">Back to Porchside</button></p>`);
+  a.querySelector('#pl-back').onclick = () => { closeAuth(); render(); renderAccountBar(); };
+}
+function showPaid(plan, expired) {
+  const p = PLANS[plan] || { name: 'your' };
+  const a = authShell(`<h1>Thank you, your payment went through</h1><p class="muted">Your account is moving to the <b>${esc(p.name)}</b> plan. That usually happens the same day, and Stripe has emailed you a receipt.</p>
+  ${expired ? `<p class="muted">Your trial has ended, so Porchside opens as soon as the plan is switched on. Reload this page later, or email <a href="mailto:nate@reagentnathaniel.com">nate@reagentnathaniel.com</a> if it takes longer than a day.</p><p class="auth-alt"><button class="linkb" id="pd-out">Sign out</button></p>` : `<p class="auth-alt"><button class="btn pri" id="pd-go">Go to Porchside</button></p>`}`);
+  const go = a.querySelector('#pd-go'); if (go) go.onclick = () => { location.hash = '#/today'; closeAuth(); render(); renderAccountBar(); };
+  const out = a.querySelector('#pd-out'); if (out) out.onclick = signOut;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-act="choose-plan"]')) showPlans(); });
 
 /* ---------- a new account's empty workspace ---------- */
 function blankWorkspace() {
@@ -194,6 +213,8 @@ async function afterSignIn(user) {
     _localSave(); localStorage.setItem(KEY + '-owner', me.id);
   } catch (e) { authShell(`<h1>We couldn't open your account</h1><p class="muted">${esc(e.message || String(e))}</p><p class="auth-alt"><a href="#signin" onclick="location.reload()">Try again</a></p>`); return; }
   const t = trialInfo();
+  const paidM = location.hash.match(/^#paid\?plan=(monthly|quarterly|yearly)/);
+  if (paidM && !(t && t.paid)) { showPaid(paidM[1], !!(t && t.expired)); return; }
   if (t && !t.paid && t.expired) { showPaywall(); return; }
   closeAuth(); if (!/^#\//.test(location.hash)) location.hash = '#/today';
   render(); renderAccountBar();
@@ -213,7 +234,7 @@ function renderAccountBar() {
   const t = trialInfo();
   const admin = !!(profile && profile.is_admin);
   foot.innerHTML = `${admin ? `<div class="modesw" role="group" aria-label="Switch view"><a href="#/today" class="${route !== 'admin' ? 'on' : ''}">Porchside</a><a href="#/admin" class="${route === 'admin' ? 'on' : ''}">Admin portal</a></div>` : ''}<div class="acct"><b>${esc(meName() || me.email)}</b><span class="small">${esc(me.email)}</span>
-  ${admin ? `<span class="trialb paid">Founder · admin</span>` : t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
+  ${admin ? `<span class="trialb paid">Founder · admin</span>` : t && !t.paid ? `<span class="trialb${t.left <= 3 ? ' soon' : ''}">${t.left} day${t.left === 1 ? '' : 's'} left in your free trial</span><button class="linkb small" data-act="choose-plan">Choose a plan</button>` : t ? `<span class="trialb paid">${esc((PLANS[t.plan] || { name: t.plan }).name)} plan</span>` : ''}
   <span class="small muted" id="syncb">${cloudLastSync ? 'Saved' : 'Synced to your account'}</span>
   <button class="linkb small" data-act="sign-out">Sign out</button></div>`;
 }

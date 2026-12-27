@@ -215,6 +215,7 @@ header .btn { padding: 9px 16px; font-size: 15px; }
 .plan ul { margin: 20px 0 26px; padding-left: 20px; flex: 1; }
 .plan li { margin: 7px 0; }
 .plan.team-plan .btn.line { color: var(--on-pine); }
+.paynow { display: block; text-align: center; margin-top: 12px; font-size: 15px; color: var(--pine); font-weight: 500; }
 .pricing .fine { font-size: 14px; color: var(--muted); margin-top: 18px; }
 @media (max-width: 760px) { .plans { grid-template-columns: 1fr; } }
 
@@ -434,6 +435,7 @@ footer a { color: var(--on-pine); }
           <div class="per" id="p-per">per month</div>
           <ul><li>Your database desk and morning list</li><li>Lofty sync and hand-offs with a watch</li><li>Start page lead capture</li><li>Expired listing outreach and routes</li></ul>
           <a class="btn dark" id="p-cta" href="app/#signup?plan=monthly">Start free trial</a>
+          <a class="paynow" id="p-pay" href="https://buy.stripe.com/8x2cN6eo6a8Lfaj1jH3ks0d">Skip the trial and subscribe now</a>
         </div>
         <div class="plan team-plan">
           <h3>Team</h3>
@@ -443,7 +445,7 @@ footer a { color: var(--on-pine); }
           <a class="btn pri" href="mailto:nate@reagentnathaniel.com?subject=Porchside%20for%20my%20team">Talk to us about your team</a>
         </div>
       </div>
-      <p class="fine">Prices in US dollars. The 14-day trial includes every Solo feature, and you won't be charged unless you choose a plan.</p>
+      <p class="fine">Prices in US dollars. The 14-day trial includes every Solo feature, and you won't be charged unless you choose a plan. Checkout is secure through Stripe.</p>
     </div>
   </section>
 
@@ -489,11 +491,12 @@ footer a { color: var(--on-pine); }
     });
   });
   var P = { monthly: ['$79', 'per month'], quarterly: ['$189', 'every 3 months, about $63 a month'], yearly: ['$479', 'per year, about $40 a month'] };
+  var PAY = { monthly: 'https://buy.stripe.com/8x2cN6eo6a8Lfaj1jH3ks0d', quarterly: 'https://buy.stripe.com/fZu6oI6VEbcP6DN8M93ks0e', yearly: 'https://buy.stripe.com/8x2aEYbbU3Kngenfax3ks0f' };
   document.querySelectorAll('.bill button').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.bill button').forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
       var p = P[b.dataset.b]; $('#p-amt').textContent = p[0]; $('#p-per').textContent = p[1];
-      $('#p-cta').href = 'app/#signup?plan=' + b.dataset.b;
+      $('#p-cta').href = 'app/#signup?plan=' + b.dataset.b; $('#p-pay').href = PAY[b.dataset.b];
     });
   });
 })();
