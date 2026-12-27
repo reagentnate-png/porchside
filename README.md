@@ -30,7 +30,7 @@ With Lofty's roughly 182 automated touches a year, that puts each relationship a
 | **Map & routes** | Expireds and sphere on a map. Build door-knock and pop-by routes, put them in shortest order, open them in Google Maps, and log the whole route at once. |
 | **Touch plans** | The 12-month SOI Insider Year library (what Lofty sends each month), plus drag-and-drop sequences you start on someone, like a new-contact welcome or the 14-day expired blitz. |
 | **Goals** | The weekly relationship scorecard (hand-raises, conversations, referrals, touches by type against plan), touches a year by tier against 250, the GCI goal across sphere, expireds and inspections, and every rhythm and assumption. |
-| **Settings & import** | Export for Lofty (with SOI, Tier, Homeowner/Renter, Path, stage and Timeline tags), import a Lofty export or SOI spreadsheet, MLS / REDX / Vulcan7 expired imports, backups. |
+| **Settings & import** | Export for Lofty (with Homeowner/Renter, Path, stage and Timeline tags; SOI and Tier tags are left off so nobody starts the SOI mail plans before they're warmed up), import a Lofty export or SOI spreadsheet, MLS / REDX / Vulcan7 expired imports, backups. |
 
 ## Your data stays on your device
 

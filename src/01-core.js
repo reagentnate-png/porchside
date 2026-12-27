@@ -174,7 +174,7 @@ function handRaise(c, paths, timeline, units, note) {
 }
 function loftyTags(c) {
   const t = [];
-  if (TIERS.includes(c.tier)) t.push('SOI', 'Tier-' + ({ '1st': 'A', '2nd': 'B', '3rd+': 'C' })[c.tier]);
+  /* No SOI or Tier tags: in Lofty those start the SOI mail plans. Add them by hand in Lofty once someone is warmed up. */
   if (c.homeowner === true) t.push('Homeowner'); if (c.homeowner === false) t.push('Renter');
   if (c.pastClient) t.push('Past Client'); if (isPartner(c)) t.push('Vendor Partner');
   (c.paths || (c.path ? [c.path] : [])).forEach(p => t.push('Path-' + PATHS[p]));
