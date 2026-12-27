@@ -6,7 +6,7 @@
    each signed-in agent can read and write only their own rows.
    ============================================================ */
 const CLOUD = { authUrl: 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth', dataApiUrl: 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1' };
-const SITE_URL = 'https://reagentnate-png.github.io/porchside/';
+const SITE_URL = 'https://porchsidecrm.com/';
 const APP_URL = SITE_URL + 'app/';
 const TRIAL_DAYS = 14;
 const PLANS = { monthly: { name: 'Monthly', price: '$79 a month' }, quarterly: { name: 'Quarterly', price: '$189 every 3 months' }, yearly: { name: 'Yearly', price: '$479 a year' } };
