@@ -802,7 +802,7 @@ function openContact(id) {
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
   <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
-  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button>${c.paused ? '' : `<button class="btn sm" data-act="pause-contact" data-id="${c.id}">Pause check-ins</button>`}<button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}" title="Fold a duplicate record into this person">Merge with…</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button>${c.paused ? '' : `<button class="btn sm" data-act="pause-contact" data-id="${c.id}">Pause check-ins</button>`}<button class="btn sm" data-act="mark-partner" data-id="${c.id}" title="${isPartner(c) ? 'Put them back in your sphere' : 'Stop sphere touches and their touch plan, and track them as a referral partner'}">${isPartner(c) ? 'Back to my sphere' : 'Mark as referral partner'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}" title="Fold a duplicate record into this person">Merge with…</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
   <h3>History</h3>${timeline('contact', c.id)}`);
 }
 function handRaiseForm(id) {
@@ -2637,6 +2637,37 @@ document.addEventListener('click', e => {
   if (a.dataset.act === 'send-lofty') handoffFlow(c.id);
   if (a.dataset.act === 'ho-snooze') { c.handoffSnooze = addDays(today(), 7); save(); toast(`${fullName(c)} snoozed for a week`); rerender(); }
   if (a.dataset.act === 'ho-close') confirmBox(`Stop watching ${esc(fullName(c))}'s hand-raise? They stay in Lofty; Porchside just stops checking on the follow-up.`, 'Done watching', () => { c.handoff = 'done'; c.handoffDone = today(); save(); rerender(); });
+}, true);
+
+/* ============================================================
+   Referral partners: an agent (or other pro) you'd rather build a
+   referral relationship with than nurture as sphere.
+   "Mark as referral partner" tags them Referral Partner, which takes them
+   out of your sphere count, the 30-minute block and the Lofty SOI tags,
+   and stops any touch plan they're on (like the SOI warm-up).
+   Their card, details and history stay as they are.
+   ============================================================ */
+Object.assign(ACT_KINDS, { partner: 'Marked as referral partner', unpartner: 'Moved back to sphere' }); NOT_TOUCH.add('partner'); NOT_TOUCH.add('unpartner');
+const tagList = c => String(c.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+function markPartner(c) {
+  const t = tagList(c).filter(x => !/^(referral|vendor) partner$/i.test(x)); t.push('Referral Partner'); c.tags = t.join(', ');
+  let stopped = 0;
+  for (const en of S.enroll) if (en.type === 'contact' && en.tid === c.id && en.status === 'active') { en.status = 'stopped'; en.stoppedAt = today(); stopped++; }
+  logAct('contact', c.id, 'partner', '', stopped ? `Touch plan stopped (${stopped})` : '');
+  save(); return stopped;
+}
+function unmarkPartner(c) {
+  c.tags = tagList(c).filter(x => !/^(referral|vendor) partner$/i.test(x)).join(', ');
+  logAct('contact', c.id, 'unpartner', '', '');
+  save();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act="mark-partner"]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const c = byId('contacts', a.dataset.id); if (!c) return;
+  if (isPartner(c)) { unmarkPartner(c); toast(`${fullName(c)} is back in your sphere. Start a touch plan on their card if you want one.`); }
+  else { const n = markPartner(c); toast(`${fullName(c)} is now a referral partner${n ? ', and their touch plan is stopped' : ''}`); }
+  rerender(); if (typeof reopenDetail === 'function') reopenDetail();
 }, true);
 
 /* ============================================================
