@@ -1,0 +1,50 @@
+/* ============================================================
+   Goals page intake: sellers who fill out /goals/ land here.
+   Each submission becomes a seller on the Expireds board (source
+   "Goals page") with the consent answer, its exact wording and the
+   time it was given. Everyone shows on Today until you mark them
+   done: those who didn't opt in to calls get "Reach out yourself".
+   Porchside sends nothing to them.
+   ============================================================ */
+Object.assign(ACT_KINDS, { goalspage: 'Filled out your goals page' }); NOT_TOUCH.add('goalspage');
+const SITUATIONS = { expired: 'Listing ended', fisbo: 'Selling on their own', other: 'Something else' };
+let goalsPulled = 0, goalsBusy = false;
+async function pullGoals(force) {
+  if (goalsBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
+  if (!force && Date.now() - goalsPulled < 5 * 60 * 1000) return;
+  goalsBusy = true; goalsPulled = Date.now();
+  try {
+    const { data, error } = await sb.from('seller_intake').select('*').is('imported_at', null).order('received_at');
+    if (error || !data || !data.length) return;
+    S.intake = S.intake || [];
+    const ids = [];
+    for (const r of data) {
+      ids.push(r.id);
+      if (S.intake.some(x => x.rowId === r.id)) continue;
+      const at = String(r.received_at || '');
+      const note = ['From your goals page', SITUATIONS[r.situation], r.timeline, r.goal ? 'Goal: ' + r.goal : '', r.source ? 'Came from: ' + r.source : '',
+        r.consent ? 'Agreed to calls and texts on ' + new Date(at).toLocaleString() + ': "' + (r.consent_text || '') + '"' : 'Did not agree to calls or texts from the assistant'].filter(Boolean).join(' · ');
+      const e = { id: uid(), address: r.address || '', city: '', zip: '', mls: '', owner: r.name || '', phone: normPhone(r.phone || ''), phone2: '', email: r.email || '',
+        price: 0, dom: 0, expDate: '', beds: 0, baths: 0, sqft: 0, listAgent: '', status: 'new', attempts: 0, lastTouch: '', notes: note, created: today(), source: 'Goals page' };
+      S.expireds.unshift(e);
+      S.intake.unshift({ id: uid(), rowId: r.id, expId: e.id, at, consent: !!r.consent, consentText: r.consent_text || '', situation: r.situation || '', timeline: r.timeline || '', goal: r.goal || '', source: r.source || '', done: false });
+      logAct('expired', e.id, 'goalspage', r.consent ? 'optin' : 'nooptin', note);
+    }
+    save();
+    await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', ids);
+    if (route === 'today' || route === 'expireds') rerender();
+  } catch (e) { /* try again on the next visit to Today */ }
+  finally { goalsBusy = false; }
+}
+function goalsTodaySection() {
+  setTimeout(() => pullGoals(false), 0);
+  const open = (S.intake || []).filter(x => !x.done);
+  if (!open.length) return '';
+  return `<h2 id="goalspage">From your goals page</h2><ul class="rows">${open.map(x => { const e = byId('expireds', x.expId) || {}; return `<li class="row sev-3"><div class="row-main"><div class="row-t">${esc(e.owner || 'Seller')} · ${esc(e.address || '')}</div><div class="row-s">${esc(SITUATIONS[x.situation] || 'Seller')}${x.timeline ? ' · ' + esc(x.timeline) : ''} · ${x.consent ? 'Agreed to calls and texts ' + esc(niceDate(x.at.slice(0, 10))) + '. Your assistant isn\'t set up yet, so call them yourself.' : '<b>Reach out yourself.</b> They didn\'t agree to assistant calls or texts.'}${x.goal ? '<br>Goal: ' + esc(x.goal) : ''}</div></div><div class="row-act">${e.id ? `<a class="btn sm" href="#/expireds" data-act="goals-open" data-id="${e.id}">Open</a>` : ''}<button class="btn sm pri" data-act="goals-done" data-id="${x.id}">Done</button></div></li>`; }).join('')}</ul>`;
+}
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-act="goals-done"]'); if (!a) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const x = (S.intake || []).find(i => i.id === a.dataset.id); if (!x) return;
+  x.done = true; x.doneAt = today(); save(); toast('Marked done'); rerender();
+}, true);

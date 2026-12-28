@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tell me your goals for the move | Nathaniel Richards, LPT Realty</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --ink: #1f2a2e; --muted: #5d6b70; --line: #d8dfe1; --acc: #2f6f6a; --bg: #f7f6f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  .opt { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=tel], input[type=email], select, textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+  textarea { min-height: 110px; resize: vertical; }
+  fieldset { border: 0; padding: 0; margin: 16px 0 0; }
+  legend { font-weight: 600; margin-bottom: 6px; }
+  .radio { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 6px 0; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .92rem; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-top: 20px; }
+  .consent input { margin-top: 4px; flex: none; width: 18px; height: 18px; }
+  button { margin-top: 24px; width: 100%; padding: 14px; border: 0; border-radius: 8px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button[disabled] { opacity: .6; cursor: default; }
+  .hp { position: absolute; left: -5000px; }
+  .msg { margin-top: 16px; }
+  .err { color: #a3332b; }
+  footer { margin-top: 40px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tell me your goals for the move. I'll listen first.</h1>
+  <p class="lead">I'm Nathaniel Richards, a REALTOR with LPT Realty. Share where you want to go and when, and I'll reach out to understand your goals before anyone talks price.</p>
+  <form id="f" novalidate>
+    <label for="name">Your name</label>
+    <input id="name" type="text" autocomplete="name" maxlength="120" required>
+    <label for="address">The home's address</label>
+    <input id="address" type="text" autocomplete="street-address" maxlength="200" required>
+    <fieldset>
+      <legend>Where things stand</legend>
+      <label class="radio"><input type="radio" name="situation" value="expired"> My listing ended</label>
+      <label class="radio"><input type="radio" name="situation" value="fisbo"> I'm selling on my own</label>
+      <label class="radio"><input type="radio" name="situation" value="other"> Something else</label>
+    </fieldset>
+    <label for="timeline">When would you like to move? <span class="opt">(optional)</span></label>
+    <select id="timeline">
+      <option value="">Choose one</option>
+      <option>In the next 3 months</option>
+      <option>3 to 6 months</option>
+      <option>6 to 12 months</option>
+      <option>Not sure yet</option>
+    </select>
+    <label for="goal">What are you hoping the move does for you? <span class="opt">(optional)</span></label>
+    <textarea id="goal" maxlength="1000"></textarea>
+    <label for="phone">Best phone <span class="opt">(optional)</span></label>
+    <input id="phone" type="tel" autocomplete="tel" maxlength="40">
+    <label for="email">Email <span class="opt">(optional)</span></label>
+    <input id="email" type="email" autocomplete="email" maxlength="200">
+    <label class="consent"><input id="consent" type="checkbox"> <span id="consentText">I agree that Nathaniel Richards of LPT Realty and his assistant may call and text me at the number above about selling my home, including with automated technology and AI-generated voice. Consent isn't required to buy or sell. Message and data rates may apply. Reply STOP to opt out.</span></label>
+    <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button id="go" type="submit">Share my goals</button>
+    <div class="msg" id="msg" role="status"></div>
+  </form>
+  <footer>Nathaniel Richards, REALTOR, LPT Realty. Equal Housing Opportunity. Your details go only to Nathaniel and are never sold.</footer>
+</main>
+<script>
+(function () {
+  var API = 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/seller_intake';
+  var q = new URLSearchParams(location.search);
+  var src = (q.get('src') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  var pre = q.get('type');
+  if (pre === 'expired' || pre === 'fisbo') { var r = document.querySelector('input[name=situation][value=' + pre + ']'); if (r) r.checked = true; }
+  var f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+  function v(id) { return document.getElementById(id).value.trim(); }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); msg.className = 'msg'; msg.textContent = '';
+    if (v('website')) { msg.textContent = 'Thank you. I got your goals and will reach out soon.'; f.reset(); return; }
+    var name = v('name'), address = v('address'), phone = v('phone'), consent = document.getElementById('consent').checked;
+    var sit = document.querySelector('input[name=situation]:checked');
+    if (!name || address.length < 3) { msg.className = 'msg err'; msg.textContent = 'Please add your name and the home\'s address.'; return; }
+    if (consent && phone.replace(/\D/g, '').length < 7) { msg.className = 'msg err'; msg.textContent = 'Please add a phone number, or untick the box about calls and texts.'; return; }
+    var body = { name: name, address: address, phone: phone || null, email: v('email') || null, goal: v('goal') || null, timeline: v('timeline') || null, situation: sit ? sit.value : null, source: src || null, consent: consent, consent_text: consent ? document.getElementById('consentText').textContent.trim() : null };
+    go.disabled = true; go.textContent = 'Sending…';
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); f.reset(); msg.textContent = 'Thank you, ' + name.split(' ')[0] + '. I got your goals and will reach out soon.'; })
+      .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\'t go through. Please try again in a minute.'; })
+      .then(function () { go.disabled = false; go.textContent = 'Share my goals'; });
+  });
+})();
+</script>
+</body>
+</html>
