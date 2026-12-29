@@ -4,7 +4,7 @@
    (never merges by itself), merging from a search, and merging two
    pipeline cards for the same deal.
    ============================================================ */
-Object.assign(ACT_KINDS, { mergedDeal: 'Merged duplicate deal' }); NOT_TOUCH.add('mergedDeal');
+Object.assign(ACT_KINDS, { mergedDeal: 'Merged duplicate deal', linked: 'Linked to your sphere' }); NOT_TOUCH.add('mergedDeal'); NOT_TOUCH.add('linked');
 
 /* ---------- "not the same person" answers ---------- */
 const pairKey = (a, b) => [a, b].sort().join('|');
@@ -47,8 +47,8 @@ function dupeRow(p) {
 }
 /* The callout on Sphere: how many likely duplicates there are */
 function dupeSummaryHtml() {
-  const n = findDupePairs().length; if (!n) return '';
-  return `<div class="callout" style="margin-top:12px"><b>${n} ${n === 1 ? 'pair looks' : 'pairs look'} like the same person listed twice.</b> <span class="small muted">Same phone, email, Facebook or Instagram link, or the same or a close name. Nothing merges until you choose.</span> <button class="btn sm" data-act="dupe-review">Review possible duplicates</button></div>`;
+  const n = findDupePairs().length, x = typeof findCrossPairs === 'function' ? findCrossPairs().length : 0; if (!n && !x) return '';
+  return `${n ? `<div class="callout" style="margin-top:12px"><b>${n} ${n === 1 ? 'pair looks' : 'pairs look'} like the same person listed twice.</b> <span class="small muted">Same phone, email, Facebook or Instagram link, or the same or a close name. Nothing merges until you choose.</span> <button class="btn sm" data-act="dupe-review">Review possible duplicates</button></div>` : ''}${x ? `<div class="callout" style="margin-top:12px"><b>${x} expired-listing owner${x === 1 ? '' : 's'} may already be in your sphere.</b> <button class="btn sm" data-act="exp-dupe-review">Review</button></div>` : ''}`;
 }
 let dupeShown = 25;
 function dupeReview() {
@@ -96,12 +96,15 @@ const hasTag = (c, t) => tagList(c).some(x => x.toLowerCase() === t.toLowerCase(
 function setTag(c, t, on) { const l = tagList(c).filter(x => x.toLowerCase() !== t.toLowerCase()); if (on) l.push(t); c.tags = l.join(', '); }
 const isHS = c => hasTag(c, HS_TAG);
 function reunionCSV(list) {
-  download('reunion-list-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Facebook', 'Instagram', 'Mailing Address', 'Tier'], ...list.map(c => { const ph = allPhones(c); return [c.first, c.last, ph[0] || '', ph.slice(1).join('; '), c.email, c.fb, c.ig, c.address, c.tier]; })]));
+  const exps = (S.expireds || []).filter(e => isHS(e) && !(e.cid && list.some(c => c.id === e.cid && isHS(c))));
+  download('reunion-list-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Facebook', 'Instagram', 'Mailing Address', 'Tier', 'Where'], ...list.map(c => { const ph = allPhones(c); return [c.first, c.last, ph[0] || '', ph.slice(1).join('; '), c.email, c.fb, c.ig, c.address, c.tier, 'Sphere']; }),
+    ...exps.map(e => { const ph = allPhones(e); return [e.owner || '', '', ph[0] || '', ph.slice(1).join('; '), e.email, '', '', e.mailAddr || e.address, '', 'Expired listing ' + (e.address || '')]; })]));
 }
 function reunionHtml() {
+  const exps = (S.expireds || []).filter(e => isHS(e) && !(e.cid && isHS(byId('contacts', e.cid) || {}))).length;
   const list = S.contacts.filter(isHS);
   const withWay = list.filter(c => allPhones(c).length || c.email || c.fb || c.ig).length;
-  return `<div class="callout" style="margin-bottom:10px"><b>Reunion list: ${list.length} ${list.length === 1 ? 'person' : 'people'} tagged High school</b><div class="small muted">${withWay} of them have a phone, email, Facebook or Instagram on their card. Tag more from any card, or select people below and tap Tag high school.</div>${list.length ? `<div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="hs-download">Download reunion list (CSV)</button><button class="btn sm" data-act="hs-copy">Copy names</button></div>` : ''}</div>`;
+  return `<div class="callout" style="margin-bottom:10px"><b>Reunion list: ${list.length} ${list.length === 1 ? 'person' : 'people'} tagged High school${exps ? `, plus ${exps} expired-listing owner${exps === 1 ? '' : 's'}` : ''}</b><div class="small muted">${withWay} of them have a phone, email, Facebook or Instagram on their card. Tag more from any card, or select people below and tap Tag high school.</div>${list.length || exps ? `<div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="hs-download">Download reunion list (CSV)</button><button class="btn sm" data-act="hs-copy">Copy names</button></div>` : ''}</div>`;
 }
 
 /* ---------- merging two pipeline cards for the same deal ---------- */
@@ -150,7 +153,8 @@ function pipeSearch() {
   const dealPairs = []; for (let i = 0; i < deals.length; i++) for (let j = i + 1; j < deals.length; j++) if (mName(deals[i].name) && mName(deals[i].name) === mName(deals[j].name)) dealPairs.push([deals[i], deals[j]]);
   const d10 = q.replace(/\D/g, '');
   const people = S.contacts.filter(c => fullName(c).toLowerCase().includes(q) || (d10.length >= 4 && allPhones(c).some(p => mDigits(p).includes(d10))) || String(c.email || '').toLowerCase().includes(q)).slice(0, 40);
-  box.innerHTML = `${dealPairs.length ? `<div class="callout" style="margin-bottom:10px"><b>Deal cards that may be the same deal</b><ul class="rows" style="margin-top:6px">${dealPairs.slice(0, 6).map(([a, b]) => `<li class="row"><div class="row-main"><div class="row-t">${esc(a.name)}: ${esc(DEAL_TYPES[a.type] || a.type)} · ${esc(a.stage)}</div><div class="row-t">${esc(b.name)}: ${esc(DEAL_TYPES[b.type] || b.type)} · ${esc(b.stage)}</div></div><div class="row-act"><button class="btn sm pri" data-act="deal-merge" data-a="${a.id}" data-b="${b.id}">Merge…</button></div></li>`).join('')}</ul></div>` : ''}
+  const exps = (S.expireds || []).filter(e => [e.address, e.owner, e.mls].join(' ').toLowerCase().includes(q) || (d10.length >= 4 && allPhones(e).some(p => mDigits(p).includes(d10)))).slice(0, 20);
+  box.innerHTML = `${expSearchDupeHtml(exps)}${exps.length ? `<div class="card" style="margin-bottom:12px"><b class="small">Expired listings matching "${esc(pipeQ.trim())}"</b><ul class="rows" style="margin-top:6px">${exps.slice(0, 6).map(e => `<li class="row"><div class="row-main"><div class="row-t">${expWho(e)}</div></div><div class="row-act"><button class="btn sm" data-act="open-expired" data-id="${e.id}">Open</button><button class="btn sm" data-act="exp-merge-pick" data-id="${e.id}">Merge with…</button></div></li>`).join('')}</ul></div>` : ''}${dealPairs.length ? `<div class="callout" style="margin-bottom:10px"><b>Deal cards that may be the same deal</b><ul class="rows" style="margin-top:6px">${dealPairs.slice(0, 6).map(([a, b]) => `<li class="row"><div class="row-main"><div class="row-t">${esc(a.name)}: ${esc(DEAL_TYPES[a.type] || a.type)} · ${esc(a.stage)}</div><div class="row-t">${esc(b.name)}: ${esc(DEAL_TYPES[b.type] || b.type)} · ${esc(b.stage)}</div></div><div class="row-act"><button class="btn sm pri" data-act="deal-merge" data-a="${a.id}" data-b="${b.id}">Merge…</button></div></li>`).join('')}</ul></div>` : ''}
   ${dupeSearchHtml(people)}
   ${people.length ? `<div class="card" style="margin-bottom:12px"><b class="small">People matching "${esc(pipeQ.trim())}"</b><ul class="rows" style="margin-top:6px">${people.slice(0, 8).map(c => `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${esc([c.source, ...allPhones(c), c.email].filter(Boolean).join(' · ')) || '<span class="muted">No phone or email</span>'}</div></div><div class="row-act"><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}">Merge with…</button></div></li>`).join('')}</ul></div>` : ''}`;
 }
@@ -162,16 +166,162 @@ document.addEventListener('click', e => {
   switch (d.act) {
     case 'dupe-review': dupeShown = 25; dupeReview(); break;
     case 'dupe-merge': { e.preventDefault(); const inList = !!a.closest('#modal'); closeModal(); mergeReview(d.a, d.b, false, inList ? () => dupeReview() : undefined); break; }
-    case 'dupe-no': { markNotDupe(d.a, d.b); toast("Got it, they're two different people"); if (a.closest('#modal')) dupeReview(); else refresh(); break; }
+    case 'dupe-no': { markNotDupe(d.a, d.b); toast("Got it, they're not the same"); if (a.closest('#modal')) { if (/Expired/.test(($('#modal h2') || {}).textContent || '')) expDupeReview(); else dupeReview(); } else refresh(); break; }
     case 'soi-bulk-merge': { const ids = [...soiUI.sel]; if (ids.length === 2) { soiUI.sel.clear(); mergeReview(ids[0], ids[1]); } else toast('Select exactly two people to merge'); break; }
     case 'soi-bulk-hs': { let n = 0; S.contacts.forEach(c => { if (soiUI.sel.has(c.id) && !isHS(c)) { setTag(c, HS_TAG, true); n++; } }); save(); toast(n ? `Tagged ${n} High school` : 'They already have the High school tag'); rerender(); break; }
     case 'toggle-hs': { const c = byId('contacts', d.id); if (!c) break; const on = !isHS(c); setTag(c, HS_TAG, on); save(); toast(on ? 'Tagged High school' : 'High school tag removed'); refresh(); break; }
     case 'hs-download': reunionCSV(S.contacts.filter(isHS)); break;
-    case 'hs-copy': { const t = S.contacts.filter(isHS).map(fullName).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Names copied'), () => toast("Couldn't copy here")); break; }
+    case 'hs-copy': { const t = [...S.contacts.filter(isHS).map(fullName), ...(S.expireds || []).filter(e => isHS(e) && e.owner && !(e.cid && isHS(byId('contacts', e.cid) || {}))).map(e => e.owner)].join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Names copied'), () => toast("Couldn't copy here")); break; }
     case 'phone-del': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); rerender(); break; }
     case 'phone-main': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); rerender(); break; }
     case 'deal-merge': dealMergeReview(d.a, d.b); break;
     case 'deal-merge-pick': e.preventDefault(); dealMergePick(d.id); break;
     case 'open-contact': if (d.close) closeModal(); break;
+  }
+});
+
+/* ============================================================
+   The same clean-up for expired-listing owners (MLS expireds and
+   Goals page sellers): duplicate listings, merging two of them,
+   owners who are also someone in your sphere, and the High school tag.
+   ============================================================ */
+const expStreet = e => normAddr(String(e.address || '').split(',')[0]);
+const OWNER_STOP = new Set(['llc', 'inc', 'trust', 'trustee', 'trustees', 'estate', 'of', 'the', 'and', 'etal', 'et', 'al', 'living', 'revocable', 'family', 'bank', 'homeowner', 'owner', 'jr', 'sr', 'ii', 'iii', 'mr', 'mrs', 'ms']);
+const ownerTokens = e => new Set(mTokens(e.owner).filter(t => !OWNER_STOP.has(t)));
+function expDupReasons(a, b) {
+  if (!a || !b || a.id === b.id) return [];
+  const why = [];
+  if (a.mls && String(a.mls) === String(b.mls)) why.push('same MLS number');
+  if (expStreet(a) && expStreet(a) === expStreet(b) && (!a.zip || !b.zip || a.zip === b.zip)) why.push('same address');
+  const ph = new Set(allPhones(a).map(mDigits).filter(p => p.length === 10)); if (allPhones(b).map(mDigits).some(p => ph.has(p))) why.push('same phone');
+  if (!why.length) return why; /* one owner with two homes is not a duplicate listing */
+  const ta = ownerTokens(a), tb = [...ownerTokens(b)]; if (ta.size && tb.length && tb.filter(t => ta.has(t)).length >= Math.min(2, ta.size, tb.length)) why.push('same owner');
+  return why;
+}
+function findExpPairs() {
+  const E = S.expireds || []; const groups = new Map(); const add = (k, e) => { let g = groups.get(k); if (!g) groups.set(k, g = []); if (!g.includes(e)) g.push(e); };
+  for (const e of E) { if (e.mls) add('m:' + e.mls, e); if (expStreet(e)) add('a:' + expStreet(e), e); allPhones(e).map(mDigits).filter(p => p.length === 10).forEach(p => add('p:' + p, e)); }
+  const seen = new Set(), out = [];
+  for (const g of groups.values()) { if (g.length < 2 || g.length > 6) continue; for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) { const pk = pairKey(g[i].id, g[j].id); if (seen.has(pk) || isNotDupe(g[i].id, g[j].id)) continue; seen.add(pk); const why = expDupReasons(g[i], g[j]); if (why.length) out.push({ a: g[i], b: g[j], why }); } }
+  return out;
+}
+/* Sphere people who look like the owner of an expired listing */
+function sphereMatchesFor(e) {
+  const ph = new Set(allPhones(e).map(mDigits).filter(p => p.length === 10)); const em = String(e.email || '').trim().toLowerCase();
+  const ot = ownerTokens(e); const out = [];
+  for (const c of S.contacts) {
+    if (e.cid === c.id) { out.push({ c, why: ['linked'] }); continue; }
+    if (isNotDupe(e.id, c.id)) continue;
+    const why = [];
+    if (allPhones(c).map(mDigits).some(p => ph.has(p))) why.push('same phone');
+    if (em && String(c.email || '').trim().toLowerCase() === em) why.push('same email');
+    const f1 = mTokens(c.first)[0], sur = mSurnames(c.last);
+    if (f1 && sur.length && ot.has(f1) && sur.some(t => ot.has(t))) why.push('owner name matches');
+    if (why.length) out.push({ c, why });
+  }
+  return out.slice(0, 4);
+}
+function findCrossPairs() {
+  const out = []; for (const e of S.expireds || []) for (const m of sphereMatchesFor(e)) if (!m.why.includes('linked')) out.push({ e, c: m.c, why: m.why }); return out;
+}
+const expWho = e => `<b>${esc(e.address || '(no address)')}</b> <span class="small muted">${esc([e.owner, EXP_STATUS[e.status], e.mls ? 'MLS ' + e.mls : '', allPhones(e)[0]].filter(Boolean).join(' · '))}</span>`;
+const expPairRow = p => `<li class="row"><div class="row-main"><div class="row-t">${expWho(p.a)}</div><div class="row-t">${expWho(p.b)}</div><div class="row-s"><span class="tag acc">${esc(p.why.join(', '))}</span></div></div><div class="row-act"><button class="btn sm pri" data-act="exp-merge" data-a="${p.a.id}" data-b="${p.b.id}">Merge…</button><button class="btn sm ghost" data-act="dupe-no" data-a="${p.a.id}" data-b="${p.b.id}">Not the same</button></div></li>`;
+const crossRow = p => `<li class="row"><div class="row-main"><div class="row-t">${expWho(p.e)}</div><div class="row-t">In your sphere: ${dupeWho(p.c)}</div><div class="row-s"><span class="tag acc">${esc(p.why.join(', '))}</span></div></div><div class="row-act"><button class="btn sm pri" data-act="exp-link" data-e="${p.e.id}" data-c="${p.c.id}">Link them</button><button class="btn sm" data-act="open-contact" data-close="1" data-id="${p.c.id}">Open person</button><button class="btn sm ghost" data-act="dupe-no" data-a="${p.e.id}" data-b="${p.c.id}">Not the same</button></div></li>`;
+function expDupeSummaryHtml() {
+  const a = findExpPairs().length, b = findCrossPairs().length; if (!a && !b) return '';
+  return `<div class="callout" style="margin-top:12px"><b>${[a ? `${a} expired listing${a === 1 ? '' : 's'} may be listed twice` : '', b ? `${b} owner${b === 1 ? '' : 's'} may already be in your sphere` : ''].filter(Boolean).join(', and ')}.</b> <span class="small muted">Nothing merges or links until you choose.</span> <button class="btn sm" data-act="exp-dupe-review">Review</button></div>`;
+}
+function expDupeReview() {
+  const pairs = findExpPairs(), cross = findCrossPairs(); closeModal();
+  if (!pairs.length && !cross.length) { toast('No likely duplicates left'); rerender(); return; }
+  const m = modal(`<h2>Expired listings: possible duplicates</h2>
+  ${pairs.length ? `<h3>Listed twice</h3><p class="small muted">Merge keeps one listing and folds the other in: every phone number, note, step and bit of history moves over, and anything that differs is saved in the notes.</p><ul class="rows">${pairs.slice(0, 40).map(expPairRow).join('')}</ul>` : ''}
+  ${cross.length ? `<h3>Owners who may already be in your sphere</h3><p class="small muted">Link them keeps both records (one is a listing, one is a person), shows each on the other's card, and puts every phone number on both.</p><ul class="rows">${cross.slice(0, 40).map(crossRow).join('')}</ul>` : ''}
+  <div class="mf"><button class="btn ghost" data-x>Done</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
+}
+function expSearchDupeHtml(list) {
+  if (!list || list.length < 2 || list.length > 80) return '';
+  const pairs = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { if (isNotDupe(list[i].id, list[j].id)) continue; const why = expDupReasons(list[i], list[j]); if (why.length) pairs.push({ a: list[i], b: list[j], why }); }
+  return pairs.length ? `<div class="callout" style="margin-bottom:10px"><b>These look like the same listing</b><ul class="rows" style="margin-top:6px">${pairs.slice(0, 6).map(expPairRow).join('')}</ul></div>` : '';
+}
+/* On an expired listing's card */
+function expCardHtml(e) {
+  const twins = (S.expireds || []).filter(o => o.id !== e.id && !isNotDupe(e.id, o.id)).map(o => ({ o, why: expDupReasons(e, o) })).filter(x => x.why.length).slice(0, 3);
+  const people = sphereMatchesFor(e);
+  const linked = people.filter(p => p.why.includes('linked')), maybe = people.filter(p => !p.why.includes('linked'));
+  return `${linked.map(p => `<div class="callout good" style="margin-bottom:12px"><b>Owner is ${esc(fullName(p.c))} in your sphere</b><div class="inline" style="margin-top:6px"><button class="btn sm" data-act="open-contact" data-id="${p.c.id}">Open ${esc(fullName(p.c))}</button><button class="btn sm ghost" data-act="exp-unlink" data-e="${e.id}">Unlink</button></div></div>`).join('')}
+  ${maybe.length ? `<div class="callout warn" style="margin-bottom:12px"><b>This owner may be someone in your sphere</b><div class="small muted">${maybe.map(p => `${esc(fullName(p.c))}: ${esc(p.why.join(', '))}`).join('<br>')}</div><div class="inline" style="margin-top:8px">${maybe.map(p => `<button class="btn sm pri" data-act="exp-link" data-e="${e.id}" data-c="${p.c.id}">Link to ${esc(fullName(p.c))}</button><button class="btn sm" data-act="open-contact" data-id="${p.c.id}">Open</button><button class="btn sm ghost" data-act="dupe-no" data-a="${e.id}" data-b="${p.c.id}">Not the same</button>`).join('')}</div></div>` : ''}
+  ${twins.length ? `<div class="callout warn" style="margin-bottom:12px"><b>This listing may be in Porchside twice</b><div class="small muted">${twins.map(x => `${esc(x.o.address)}: ${esc(x.why.join(', '))}`).join('<br>')}</div><div class="inline" style="margin-top:8px">${twins.map(x => `<button class="btn sm pri" data-act="exp-merge" data-a="${e.id}" data-b="${x.o.id}">Merge with ${esc(x.o.address || 'the other')}</button><button class="btn sm ghost" data-act="dupe-no" data-a="${e.id}" data-b="${x.o.id}">Not the same</button>`).join('')}</div></div>` : ''}`;
+}
+/* On a sphere person's card: listings they own */
+function contactExpHtml(c) {
+  const own = (S.expireds || []).filter(e => e.cid === c.id);
+  const maybe = (S.expireds || []).filter(e => e.cid !== c.id).map(e => ({ e, m: sphereMatchesFor(e).find(x => x.c.id === c.id) })).filter(x => x.m).slice(0, 3);
+  return `${own.length ? `<div class="callout" style="margin-bottom:12px"><b>Owns an expired listing</b><div class="inline" style="margin-top:6px">${own.map(e => `<button class="btn sm" data-act="open-expired" data-id="${e.id}">${esc(e.address || 'Listing')}</button>`).join('')}</div></div>` : ''}
+  ${maybe.length ? `<div class="callout warn" style="margin-bottom:12px"><b>May be the owner of an expired listing</b><div class="small muted">${maybe.map(x => `${esc(x.e.address || '')}${x.e.owner ? ' (owner ' + esc(x.e.owner) + ')' : ''}: ${esc(x.m.why.join(', '))}`).join('<br>')}</div><div class="inline" style="margin-top:8px">${maybe.map(x => `<button class="btn sm pri" data-act="exp-link" data-e="${x.e.id}" data-c="${c.id}">Link to ${esc(x.e.address || 'listing')}</button><button class="btn sm" data-act="open-expired" data-id="${x.e.id}">Open</button><button class="btn sm ghost" data-act="dupe-no" data-a="${x.e.id}" data-b="${c.id}">Not the same</button>`).join('')}</div></div>` : ''}`;
+}
+function expMergeReview(aId, bId) {
+  const a = byId('expireds', aId), b = byId('expireds', bId); if (!a || !b) return;
+  const card = e => `<div class="card" style="flex:1;min-width:220px">${expWho(e)}<div class="small" style="margin-top:4px">${esc([e.price ? fmt$(e.price) : '', e.expDate ? 'Expired ' + niceDate(e.expDate) : '', (e.attempts || 0) + ' attempts', allPhones(e).length + ' phone number' + (allPhones(e).length === 1 ? '' : 's')].filter(Boolean).join(' · '))}</div><button class="btn sm pri" style="margin-top:8px" data-keep="${e.id}">Keep this one</button></div>`;
+  closeModal();
+  const m = modal(`<h2>Merge two expired listings</h2><p class="small muted">Pick the one that stays. Every phone number, note, plan step and bit of history from the other moves over; anything that differs is saved in the notes.</p><div class="inline" style="align-items:stretch">${card(a)}${card(b)}</div><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.querySelectorAll('[data-keep]').forEach(x => x.onclick = () => { const k = x.dataset.keep; mergeExpireds(k, k === aId ? bId : aId); closeModal(); toast('Expired listings merged'); rerender(); openExpired(k); });
+}
+function mergeExpireds(keepId, dupId) {
+  const keep = byId('expireds', keepId), dup = byId('expireds', dupId); if (!keep || !dup || keep === dup) return false;
+  const phones = [...allPhones(keep), ...allPhones(dup)]; const left = [];
+  const LABEL = { owner: 'Owner', address: 'Address', city: 'City', zip: 'ZIP', mls: 'MLS', email: 'Email', price: 'List price', dom: 'Days on market', expDate: 'Expired on', listAgent: 'Listed with', mailAddr: 'Mail to', status: 'Status', source: 'Source', beds: 'Beds', baths: 'Baths', sqft: 'Sq ft' };
+  for (const k of Object.keys(LABEL)) {
+    const blank = v => v === undefined || v === null || v === '' || v === 0;
+    if (blank(dup[k])) continue;
+    if (blank(keep[k])) keep[k] = dup[k]; else if (String(keep[k]) !== String(dup[k])) left.push(`${LABEL[k]}: ${k === 'status' ? EXP_STATUS[dup[k]] || dup[k] : k === 'price' ? fmt$(dup[k]) : dup[k]}`);
+  }
+  setPhones(keep, phones);
+  keep.attempts = (+keep.attempts || 0) + (+dup.attempts || 0);
+  if (dup.lastTouch && (!keep.lastTouch || dup.lastTouch > keep.lastTouch)) keep.lastTouch = dup.lastTouch;
+  if (dup.created && (!keep.created || dup.created < keep.created)) keep.created = dup.created;
+  if (!keep.cid && dup.cid) keep.cid = dup.cid;
+  if ((keep.lat == null || keep.lat === '') && dup.lat != null && dup.lat !== '') { keep.lat = dup.lat; keep.lng = dup.lng; }
+  const tags = [...new Set([keep.tags, dup.tags].flatMap(t => String(t || '').split(',')).map(t => t.trim()).filter(Boolean))]; if (tags.length) keep.tags = tags.join(', ');
+  const extra = [dup.notes, left.length ? 'From the merged listing (' + today() + '): ' + left.join('; ') : ''].filter(x => String(x || '').trim()).join('\n');
+  if (extra && !String(keep.notes || '').includes(extra)) keep.notes = [keep.notes, extra].filter(x => String(x || '').trim()).join('\n\n');
+  S.acts.forEach(x => { if (x.type === 'expired' && x.tid === dupId) x.tid = keepId; });
+  const active = new Set(S.enroll.filter(x => x.tid === keepId && x.status === 'active').map(x => x.planId));
+  S.enroll.forEach(x => { if (x.type !== 'expired' || x.tid !== dupId) return; if (x.status === 'active' && active.has(x.planId)) x.status = 'stopped'; x.tid = keepId; });
+  S.deals.forEach(d => { if (d.srcType === 'expired' && d.srcId === dupId) d.srcId = keepId; });
+  (S.intake || []).forEach(x => { if (x.expId === dupId) x.expId = keepId; }); /* so the Goals page pull doesn't put the merged one back */
+  S.expireds = S.expireds.filter(x => x.id !== dupId);
+  if (Array.isArray(S.notDupes)) S.notDupes = S.notDupes.filter(k => !k.split('|').includes(dupId));
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'expired', tid: keepId, kind: 'merged', outcome: '', note: 'Merged in duplicate listing: ' + (dup.address || '') + [...allPhones(dup), dup.owner].filter(Boolean).map(x => ' · ' + x).join('') });
+  save(); return true;
+}
+function expMergePick(id) {
+  const e = byId('expireds', id); if (!e) return; closeModal();
+  const rank = o => expDupReasons(e, o).length;
+  const others = S.expireds.filter(o => o.id !== id).sort((x, y) => rank(y) - rank(x));
+  const item = o => `<li class="row"><div class="row-main"><div class="row-t">${expWho(o)}${rank(o) ? ` <span class="tag acc">${esc(expDupReasons(e, o).join(', '))}</span>` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-pick="${o.id}">Choose</button></div></li>`;
+  const m = modal(`<h2>Merge ${esc(e.address || 'this listing')} with…</h2><label class="f wide"><span>Search address, owner, MLS # or phone</span><input id="emq" autocomplete="off"></label><ul class="rows" id="emres">${others.slice(0, 15).map(item).join('')}</ul><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.querySelector('#emq').oninput = ev => { const t = ev.target.value.toLowerCase().trim(), dg = t.replace(/\D/g, ''); m.querySelector('#emres').innerHTML = others.filter(o => !t || [o.address, o.owner, o.mls, o.city].join(' ').toLowerCase().includes(t) || (dg.length >= 4 && allPhones(o).some(p => mDigits(p).includes(dg)))).slice(0, 15).map(item).join('') || '<li class="empty">No match.</li>'; };
+  m.addEventListener('click', ev => { const b = ev.target.closest('[data-pick]'); if (b) expMergeReview(id, b.dataset.pick); });
+}
+function linkExpired(eId, cId) {
+  const e = byId('expireds', eId), c = byId('contacts', cId); if (!e || !c) return;
+  e.cid = c.id; const all = [...allPhones(e), ...allPhones(c)];
+  setPhones(e, [e.phone, ...all]); setPhones(c, [c.phone, ...all]);
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'expired', tid: e.id, kind: 'linked', outcome: '', note: 'Owner linked to ' + fullName(c) + ' in your sphere' }); save(); /* not a touch: status stays as it is */
+}
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-act]'); if (!a) return; const d = a.dataset;
+  switch (d.act) {
+    case 'exp-dupe-review': expDupeReview(); break;
+    case 'exp-merge': { ev.preventDefault(); expMergeReview(d.a, d.b); break; }
+    case 'exp-merge-pick': expMergePick(d.id); break;
+    case 'exp-link': { linkExpired(d.e, d.c); toast('Linked; phone numbers are on both'); if (a.closest('#modal')) expDupeReview(); else { rerender(); if (detailOpen) reopenDetail(); } break; }
+    case 'exp-unlink': { const e = byId('expireds', d.e); if (e) { delete e.cid; save(); toast('Unlinked'); rerender(); reopenDetail(); } break; }
+    case 'exp-toggle-hs': { const e = byId('expireds', d.id); if (!e) break; const on = !isHS(e); setTag(e, HS_TAG, on); save(); toast(on ? 'Tagged High school' : 'High school tag removed'); rerender(); reopenDetail(); break; }
+    case 'exp-bulk-merge': { const ids = [...expUI.sel]; if (ids.length === 2) { expUI.sel.clear(); expMergeReview(ids[0], ids[1]); } else toast('Select exactly two listings to merge'); break; }
   }
 });

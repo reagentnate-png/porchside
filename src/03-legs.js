@@ -112,11 +112,12 @@ views.expireds = (main) => {
    <div class="card"><h3>Last 30 days</h3><ul class="funnel">${[['Calls made', calls, calls], ['Conversations', convs, calls], ['Appointments', appts, calls]].map(([l, v, mx]) => `<li><span>${l}</span><span class="bar"><i style="width:${mx ? v / mx * 100 : 0}%"></i></span><b>${v}</b></li>`).join('')}</ul><p class="small muted" style="margin-top:6px">${calls ? `${pct(convs / calls * 100)} of calls became conversations; ${convs ? pct(appts / convs * 100) : '0%'} of those became appointments.` : 'Log calls to see your conversion rates.'}</p></div>
    <div class="card"><h3>Your annual expired plan</h3><ul class="funnel">${[['Expireds worked', f.leads], ['Conversations', f.convs], ['Appointments', f.appts], ['Listings taken', f.listings], ['Listings sold', f.sold]].map(([l, v]) => `<li><span>${l}</span><span class="bar t2"><i style="width:${f.leads ? v / f.leads * 100 : 0}%"></i></span><b>${Math.round(v)}</b></li>`).join('')}</ul><p class="small" style="margin-top:6px">= <b>${fmtK(f.gci)} GCI</b> from ${s.perMonth} expireds a month. <button class="linkb" data-act="go" data-to="goals">Change assumptions</button></p></div>
   </div>
+  ${expDupeSummaryHtml()}
   <h2>Expired listings</h2>
   <div class="tools"><div class="chips">${[['open', 'Open'], ['new', 'New'], ['working', 'Working'], ['talked', 'Talked'], ['appt', 'Appt set'], ['listed', 'Listed'], ['dead', 'Dead / relisted'], ['all', 'All']].map(([k, l]) => `<button class="chip${expUI.st === k ? ' on' : ''}" data-act="exp-st" data-s="${k}">${l}</button>`).join('')}</div>
   <button class="chip${expUI.phone ? ' on' : ''}" data-act="exp-phone">Has phone</button><input class="grow" type="search" id="expq" placeholder="Search address, owner, city, MLS #" value="${esc(expUI.q)}">
   <select id="expsort"><option value="score"${expUI.sort === 'score' ? ' selected' : ''}>Best leads first</option><option value="date"${expUI.sort === 'date' ? ' selected' : ''}>Newest expired</option><option value="price"${expUI.sort === 'price' ? ' selected' : ''}>Highest price</option><option value="touch"${expUI.sort === 'touch' ? ' selected' : ''}>Longest since touched</option></select></div>
-  <div id="expbulk"></div><div id="exptable"></div></div>`;
+  <div id="expbulk"></div><div id="expdupe"></div><div id="exptable"></div></div>`;
   $('#expq').oninput = e => { expUI.q = e.target.value; drawExpTable(); };
   $('#expsort').onchange = e => { expUI.sort = e.target.value; drawExpTable(); };
   drawExpTable();
@@ -128,7 +129,7 @@ function expFiltered() {
     if (expUI.st === 'dead' && !['dead', 'relisted'].includes(e.status)) return false;
     if (!['open', 'all', 'dead'].includes(expUI.st) && e.status !== expUI.st) return false;
     if (expUI.phone && !allPhones(e).length) return false;
-    if (q && ![e.address, e.city, e.zip, e.owner, e.mls, e.listAgent].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![e.address, e.city, e.zip, e.owner, e.mls, e.listAgent, e.tags, ...allPhones(e), allPhones(e).map(p => p.replace(/\D/g, '')).join(' ')].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
   const by = { score: (a, b) => expScore(b) - expScore(a), date: (a, b) => (b.expDate || '').localeCompare(a.expDate || ''), price: (a, b) => (+b.price || 0) - (+a.price || 0), touch: (a, b) => (a.lastTouch || '').localeCompare(b.lastTouch || '') };
@@ -136,6 +137,7 @@ function expFiltered() {
 }
 function drawExpTable() {
   const list = expFiltered();
+  const xd = $('#expdupe'); if (xd) xd.innerHTML = expUI.q.trim().length >= 2 ? expSearchDupeHtml(list) : '';
   $('#exptable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="expall" aria-label="Select all"></th><th>Score</th><th>Address</th><th>Owner</th><th class="n">Was listed</th><th class="n">DOM</th><th>Expired</th><th>Phone</th><th>Status</th><th class="n">Tries</th><th>Last touch</th></tr></thead><tbody>${list.map(e => {
     const sc = expScore(e); const d = e.expDate ? daysBetween(e.expDate, today()) : null;
     return `<tr class="click" data-act="open-expired" data-id="${e.id}"><td data-stop><input type="checkbox" class="expsel" value="${e.id}"${expUI.sel.has(e.id) ? ' checked' : ''} aria-label="Select"></td><td><span class="score ${scoreCls(sc)}">${sc}</span></td><td><b>${esc(e.address)}</b><br><small class="muted">${esc([e.city, e.zip].filter(Boolean).join(' '))}</small></td><td>${esc(e.owner || '')}</td><td class="n">${e.price ? fmtK(e.price) : ''}</td><td class="n">${e.dom || ''}</td><td>${d == null ? '' : d <= 0 ? '<b class="crit-t">Today</b>' : d <= 3 ? `<b class="warn-t">${d}d ago</b>` : niceDate(e.expDate)}</td><td>${e.phone ? `<a href="${telHref(e.phone)}" data-stop data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">${esc(e.phone)}</a>${allPhones(e).length > 1 ? ` <span class="small muted" title="${esc(allPhones(e).slice(1).join(', '))}">+${allPhones(e).length - 1}</span>` : ''}` : '<span class="muted">—</span>'}</td><td data-stop><select class="sm" data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td class="n">${e.attempts || 0}</td><td>${ago(e.lastTouch)}</td></tr>`;
@@ -146,7 +148,7 @@ function drawExpTable() {
 }
 function drawExpBulk() {
   const n = expUI.sel.size; const el = $('#expbulk'); if (!el) return;
-  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="expbplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'contact').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><select id="expbst"><option value="">Set status…</option>${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><button class="btn sm pri" data-act="exp-route">Build door-knock route</button><button class="btn sm" data-act="exp-export">Export CSV</button><button class="btn sm ghost" data-act="exp-del">Delete</button><button class="btn sm ghost" data-act="exp-clear">Clear</button></div></div>` : '';
+  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="expbplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'contact').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><select id="expbst"><option value="">Set status…</option>${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>${n === 2 ? '<button class="btn sm pri" data-act="exp-bulk-merge">Merge these 2</button>' : ''}<button class="btn sm pri" data-act="exp-route">Build door-knock route</button><button class="btn sm" data-act="exp-export">Export CSV</button><button class="btn sm ghost" data-act="exp-del">Delete</button><button class="btn sm ghost" data-act="exp-clear">Clear</button></div></div>` : '';
   if (!n) return;
   $('#expbplan').onchange = e => { if (!e.target.value) return; const k = enroll(e.target.value, 'expired', [...expUI.sel]); toast(k + ' started'); rerender(); };
   $('#expbst').onchange = e => { const v = e.target.value; if (!v) return; S.expireds.forEach(x => { if (expUI.sel.has(x.id)) x.status = v; }); save(); toast('Status updated'); rerender(); };
