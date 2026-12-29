@@ -39,7 +39,7 @@ function matchLead(ev) {
   const L = ev.lead || {}; const lid = String(ev.leadId || L.id || '');
   let c = lid && S.contacts.find(x => String(x.loftyId || '') === lid);
   if (!c) { const em = (L.emails || []).map(e => e.toLowerCase()); if (em.length) c = S.contacts.find(x => x.email && em.includes(String(x.email).toLowerCase())); }
-  if (!c) { const ph = (L.phones || []).map(digits10).filter(p => p.length === 10); if (ph.length) c = S.contacts.find(x => [x.phone, x.phone2].some(p => p && ph.includes(digits10(p)))); }
+  if (!c) { const ph = (L.phones || []).map(digits10).filter(p => p.length === 10); if (ph.length) c = S.contacts.find(x => allPhones(x).some(p => ph.includes(digits10(p)))); }
   if (!c && (L.first || L.last)) { const f = (L.first || '').toLowerCase().trim(), l = (L.last || '').toLowerCase().trim(); const hits = S.contacts.filter(x => (x.first || '').toLowerCase().trim() === f && (x.last || '').toLowerCase().trim() === l); if (hits.length === 1) c = hits[0]; }
   if (c && lid && !c.loftyId) c.loftyId = lid;
   return c || null;
@@ -202,7 +202,7 @@ function planLoftyImport(leads) {
     if (!L.first && !L.last && !(L.emails || []).length) { plan.skip++; continue; }
     let c = S.contacts.find(x => String(x.loftyId || '') === L.id);
     if (!c && L.emails.length) c = S.contacts.find(x => x.email && L.emails.map(e => e.toLowerCase()).includes(String(x.email).toLowerCase()));
-    if (!c && L.phones.length) c = S.contacts.find(x => [x.phone, x.phone2].some(p => p && L.phones.map(digits10).includes(digits10(p))));
+    if (!c && L.phones.length) c = S.contacts.find(x => allPhones(x).some(p => L.phones.map(digits10).includes(digits10(p))));
     if (!c) c = byName.get(normName(L.first) + '|' + normName(L.last)) || null;
     (c ? plan.match : plan.add).push({ L, c });
   }
@@ -220,13 +220,14 @@ async function runLoftyImport(plan, progress) {
   for (const { L, c } of plan.match) {
     c.loftyId = L.id;
     if (!c.email && L.emails[0]) { c.email = L.emails[0]; filled++; }
-    if (!c.phone && L.phones[0]) c.phone = typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0];
+    if (L.phones.length) setPhones(c, [...allPhones(c), ...L.phones]); /* every number Lofty has, kept beside the ones already here */
     const n = note(L.id); if (n) { c.loftyNote = n; withNotes++; }
   }
   for (const { L } of plan.add) {
     const n = note(L.id); if (n) withNotes++;
-    S.contacts.push({ id: uid(), first: L.first || '', last: L.last || '', phone: L.phones[0] ? (typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0]) : '', email: L.emails[0] || '', address: '', birthday: '',
-      tags: '', tier: '', source: 'Lofty', loftyId: L.id, loftyNote: n || undefined, lastTouch: '', created: today(), lat: null, lng: null });
+    const nc = { id: uid(), first: L.first || '', last: L.last || '', phone: '', email: L.emails[0] || '', address: '', birthday: '',
+      tags: '', tier: '', source: 'Lofty', loftyId: L.id, loftyNote: n || undefined, lastTouch: '', created: today(), lat: null, lng: null };
+    setPhones(nc, L.phones || []); S.contacts.push(nc);
     added++;
   }
   S.loftyImport = { at: today(), added, matched: plan.match.length, withNotes };

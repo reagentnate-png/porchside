@@ -218,6 +218,7 @@ async function afterSignIn(user) {
     if (row && row.data && row.data.v) {
       S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
       for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
+      if (fixContactPhones()) { cloudDirty = true; setTimeout(pushCloud, 3000); }
     } else {
       /* A brand-new account always starts empty. Nothing is carried over from this browser or from any
          other account: only the built-in touch-plan templates and default settings. */

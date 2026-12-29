@@ -61,6 +61,7 @@ function load() {
   S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
   for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
   if (!S.settings.rhythmStart) { S.settings.rhythmStart = today(); save(); }
+  if (fixContactPhones()) save();
 }
 function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') a[k] = deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
@@ -101,6 +102,8 @@ function soiGCI(size, s = S.settings.soi) { return size * (s.yieldPct / 100) * s
 function soiPeopleFor(gci, s = S.settings.soi) { const per = (s.yieldPct / 100) * s.price * (s.commPct / 100); return per ? Math.ceil(gci / per) : 0; }
 /* The SOI that counts: tiered people who are not referral partners and not do-not-contact */
 const activeSOI = () => S.contacts.filter(c => TIERS.includes(c.tier) && !c.dnc && !isPartner(c));
+/* The people who count toward the sphere-size goal (201+): 1st tier (Tier A) only. 2nd and 3rd+ stay on their rhythm but don't count. */
+const goalSOI = () => activeSOI().filter(c => c.tier === '1st');
 /* ---------- relationship rhythm: which touches each tier gets, and when each is due ---------- */
 const BUCKETS = {
   call: { label: 'Call', kinds: ['call'], skip: ['noans', 'bad'] },
@@ -276,6 +279,36 @@ function parseCSV(text) {
 function toCSV(rows) { return rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 const normPhone = p => { const d = String(p || '').replace(/\D/g, ''); const t = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return t.length === 10 ? '(' + t.slice(0, 3) + ') ' + t.slice(3, 6) + '-' + t.slice(6) : String(p || '').trim(); };
+/* Several numbers typed or imported into one phone field ("313-555-1212 / 734 555 9876") come apart into separate numbers */
+const PHONE_RE = /(?:\+?1[\s.\-]*)?\(?\d{3}\)?[\s.\-]*\d{3}[\s.\-]*\d{4}(?:\s*(?:x|ext\.?|extension)\s*\d{1,6})?/gi;
+const phoneKey = p => String(p || '').replace(/\D/g, '').slice(-10) || String(p || '').trim().toLowerCase();
+function splitPhones(v) {
+  const s = String(v ?? '').trim(); if (!s) return [];
+  const hits = s.match(PHONE_RE); if (!hits) return [s];
+  const out = [], seen = new Set(); for (const h of hits) { const n = normPhone(h.trim()); const k = phoneKey(n); if (!seen.has(k)) { seen.add(k); out.push(n); } }
+  return out;
+}
+/* Every number on a contact: the main one first, then the others */
+function allPhones(c) {
+  const out = [], seen = new Set(); if (!c) return out;
+  for (const p of [c.phone, ...(Array.isArray(c.phones) ? c.phones : []), c.phone2]) { if (!p || !String(p).trim()) continue; const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(String(p).trim()); } }
+  return out;
+}
+/* Put a list of numbers on a contact: the first is the main phone, the rest go to phones */
+function setPhones(c, list) {
+  const out = [], seen = new Set(); for (const p of list.flatMap(splitPhones)) { const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(p); } }
+  c.phone = out[0] || ''; if (out.length > 1) c.phones = out.slice(1); else delete c.phones; delete c.phone2;
+}
+/* Contacts with several numbers stuck in one field get them split, once. Returns how many changed. */
+function fixContactPhones() {
+  let n = 0; if (!S || !Array.isArray(S.contacts)) return 0;
+  for (const c of S.contacts) {
+    const jammed = splitPhones(c.phone).length > 1 || (c.phone2 && String(c.phone2).trim()) || (Array.isArray(c.phones) && c.phones.some(p => splitPhones(p).length > 1 || !String(p || '').trim()));
+    if (!jammed) { if ('phone2' in c && !String(c.phone2 || '').trim()) delete c.phone2; continue; }
+    const before = JSON.stringify([c.phone, c.phones]); setPhones(c, allPhones(c)); if (JSON.stringify([c.phone, c.phones]) !== before) n++;
+  }
+  return n;
+}
 const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 const smsHref = (p, body) => 'sms:' + String(p || '').replace(/[^\d+]/g, '') + (body ? '?&body=' + encodeURIComponent(body) : '');
 const normAddr = a => String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '');

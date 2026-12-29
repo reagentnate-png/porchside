@@ -7,6 +7,11 @@ A residential real estate CRM built for two ways of growing a business:
 
 Home inspections are tracked in the same pipeline, since they carry the income between closings.
 
+## Contacts
+
+- **Several phone numbers.** Each contact keeps a main phone and any number of other phones, each on its own line with Call and Text. Numbers pasted or imported together ("313-555-1212 / 734-555-9876") are split into separate numbers, and older records are split the first time the app opens.
+- **Merging.** Merge with… on a card, Merge… next to a likely duplicate in a search, Merge these 2 after selecting two people, or Review possible duplicates on Sphere. You pick which details stay; every phone number moves over, and any detail you don't pick is saved in the notes. Not the same person hides a pair for good. Pipeline cards for the same deal can be merged from the Pipeline search or the deal's edit window.
+
 ## Porchside and Lofty
 
 Porchside runs beside Lofty. **Lofty runs the higher-pressure sales work**: the automated SOI Insider Year emails, letters and texts, the seller, buyer and investor paths, and lead intake from ads, portals, referral programs and social. **Porchside runs the relationships**: the manual touches from the Sphere 250+ playbook (calls, personal videos and handwritten notes, pop-bys, social engagement, face-to-face) on a rhythm by tier, events, dates, and the hand-raises you notice along the way. A hand-raise is routed to the right Lofty plan and tags (for example Path-Seller, Seller-Planning, Timeline-3-6), waits on Today until you apply it in Lofty, and then Lofty takes the sales follow-up.
@@ -24,7 +29,7 @@ With Lofty's roughly 182 automated touches a year, that puts each relationship a
 | Tab | What it does |
 |---|---|
 | **Today** | Hand-raises to give Lofty, your 30-minute relationship block (calls with this month's Insider talking points, videos and notes, five social posts, pop-bys, coffees), this month's Insider content, birthdays, home anniversaries and referral-fee end dates, plus fresh expireds. The porch light shows how much of your sphere is on rhythm. |
-| **Your sphere** | Progress toward 201 people, projected GCI, on-rhythm rate and touches a year by tier, smart lists (homeowners 5+ years, renters, past clients, raised a hand, no touch in 30 days), and quarterly events with RSVPs and attendance. |
+| **Your sphere** | Progress toward 201 first-tier (Tier A) people (2nd and 3rd+ stay on rhythm but don't count toward the goal), a duplicate finder that suggests merges (same phone, email, Facebook or Instagram link, or the same or a close name such as a maiden name; nothing merges until you choose), merge from a search or by selecting two people, a High school list with a reunion download, projected GCI, on-rhythm rate and touches a year by tier, smart lists (homeowners 5+ years, renters, past clients, raised a hand, no touch in 30 days), and quarterly events with RSVPs and attendance. |
 | **Expireds** | MLS expireds scored by freshness, phone, days on market and price, with status from New to Listed, a 30-day call funnel and an annual expired plan. |
 | **Pipeline** | Drag-and-drop boards for listings, buyers and inspections. |
 | **Map & routes** | Expireds and sphere on a map. Build door-knock and pop-by routes, put them in shortest order, open them in Google Maps, and log the whole route at once. |

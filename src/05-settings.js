@@ -69,7 +69,7 @@ function mapStep(kind, fname, rows) {
   };
 }
 function rowObj(r, cols) {
-  const o = {}; cols.forEach((f, i) => { if (!f) return; const v = String(r[i] ?? '').trim(); if (!v) return; if (f === 'phone' && o.phone) { if (!o.phone2) o.phone2 = v; return; } o[f] = o[f] ? o[f] + ' ' + v : v; }); return o;
+  const o = {}; cols.forEach((f, i) => { if (!f) return; const v = String(r[i] ?? '').trim(); if (!v) return; if (f === 'phone' && o.phone) { o.phone2 = o.phone2 ? o.phone2 + ' / ' + v : v; return; } o[f] = o[f] ? o[f] + ' ' + v : v; }); return o;
 }
 function importSOI(data, cols, defTier, defSrc) {
   let added = 0, updated = 0, skipped = 0, untiered = 0;
@@ -80,7 +80,8 @@ function importSOI(data, cols, defTier, defSrc) {
     if (o.name && !o.first) { const p = o.name.split(/\s+/); o.first = p.shift(); o.last = p.join(' '); }
     if (!o.first && !o.last) { skipped++; continue; }
     const t = (o.tier || '').toLowerCase(); o.tier = /^1/.test(t) ? '1st' : /^2/.test(t) ? '2nd' : /^3/.test(t) ? '3rd+' : defTier;
-    if (o.birthday) o.birthday = normDate(o.birthday); if (o.phone) o.phone = normPhone(o.phone);
+    if (o.birthday) o.birthday = normDate(o.birthday);
+    { const ph = [...splitPhones(o.phone), ...splitPhones(o.phone2)]; delete o.phone2; delete o.phone; if (ph.length) { o.phone = ph[0]; if (ph.length > 1) o.phones = ph.slice(1); } }
     if (o.homeowner) { const h = o.homeowner.toLowerCase(); o.homeowner = /homeowner|owner|seller|landlord/.test(h) ? true : /rent/.test(h) ? false : null; }
     if (!o.source) o.source = defSrc;
     if (o.purchaseDate) o.purchaseDate = normDate(o.purchaseDate); if (o.closeDate) { o.closeDate = normDate(o.closeDate); o.pastClient = true; }
@@ -88,7 +89,7 @@ function importSOI(data, cols, defTier, defSrc) {
     const c = { id: uid(), first: '', last: '', phone: '', email: '', address: '', tier: '', source: '', tags: '', segment: '', fb: '', ig: '', notes: '', birthday: '', lastTouch: '', homeowner: null, lat: null, lng: null, created: today(), ...o };
     c.first = String(c.first).trim(); c.last = String(c.last || '').trim(); delete c.name; delete c.phone2;
     const k = keyOf(c); const ex = idx.get(k);
-    if (ex) { for (const f in o) if (o[f] !== '' && o[f] != null && f !== 'name' && f !== 'phone2') ex[f] = c[f]; updated++; }
+    if (ex) { for (const f in o) if (o[f] !== '' && o[f] != null && !['name', 'phone2', 'phone', 'phones'].includes(f)) ex[f] = c[f]; if (o.phone) setPhones(ex, [o.phone, ...allPhones(ex), ...(o.phones || [])]); updated++; }
     else { S.contacts.push(c); idx.set(k, c); added++; if (!c.tier) untiered++; }
   }
   return { added, updated, skipped, untiered };
@@ -205,7 +206,7 @@ document.addEventListener('click', e => {
     case 'wipe': confirmBox('Erase every contact, expired, deal, plan and setting in this browser? Download a backup first if you might want it.', 'Erase everything', () => { localStorage.removeItem(KEY); S = null; load(); wipeSample(); render(); toast('Erased'); }); break;
   }
 });
-function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
+function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, allPhones(c).slice(1).join('; '), c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
 function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
 
 /* ---------- init ---------- */

@@ -284,6 +284,9 @@ body.authmode .app { visibility: hidden; }
 .soc-add { margin-top: auto; align-self: flex-start; border: 1px dashed var(--rule); background: transparent; color: var(--muted); border-radius: 6px; width: 28px; height: 24px; cursor: pointer; font: 600 .9rem var(--body); }
 @media (max-width: 760px) { .soc-cal { grid-template-columns: minmax(0, 1fr); } .soc-day { min-height: 0; } .soc-day.past { display: none; } }
 
+/* several phone numbers on a card */
+.phonerow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; } .phonerow input { flex: 1 1 160px; width: auto; min-width: 140px; }
+
 .check { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
 .dangerl { color: var(--crit); }
 </style>
@@ -366,6 +369,7 @@ function load() {
   S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
   for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
   if (!S.settings.rhythmStart) { S.settings.rhythmStart = today(); save(); }
+  if (fixContactPhones()) save();
 }
 function deepMerge(a, b) { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') a[k] = deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
@@ -406,6 +410,8 @@ function soiGCI(size, s = S.settings.soi) { return size * (s.yieldPct / 100) * s
 function soiPeopleFor(gci, s = S.settings.soi) { const per = (s.yieldPct / 100) * s.price * (s.commPct / 100); return per ? Math.ceil(gci / per) : 0; }
 /* The SOI that counts: tiered people who are not referral partners and not do-not-contact */
 const activeSOI = () => S.contacts.filter(c => TIERS.includes(c.tier) && !c.dnc && !isPartner(c));
+/* The people who count toward the sphere-size goal (201+): 1st tier (Tier A) only. 2nd and 3rd+ stay on their rhythm but don't count. */
+const goalSOI = () => activeSOI().filter(c => c.tier === '1st');
 /* ---------- relationship rhythm: which touches each tier gets, and when each is due ---------- */
 const BUCKETS = {
   call: { label: 'Call', kinds: ['call'], skip: ['noans', 'bad'] },
@@ -581,6 +587,36 @@ function parseCSV(text) {
 function toCSV(rows) { return rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n'); }
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 const normPhone = p => { const d = String(p || '').replace(/\D/g, ''); const t = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return t.length === 10 ? '(' + t.slice(0, 3) + ') ' + t.slice(3, 6) + '-' + t.slice(6) : String(p || '').trim(); };
+/* Several numbers typed or imported into one phone field ("313-555-1212 / 734 555 9876") come apart into separate numbers */
+const PHONE_RE = /(?:\+?1[\s.\-]*)?\(?\d{3}\)?[\s.\-]*\d{3}[\s.\-]*\d{4}(?:\s*(?:x|ext\.?|extension)\s*\d{1,6})?/gi;
+const phoneKey = p => String(p || '').replace(/\D/g, '').slice(-10) || String(p || '').trim().toLowerCase();
+function splitPhones(v) {
+  const s = String(v ?? '').trim(); if (!s) return [];
+  const hits = s.match(PHONE_RE); if (!hits) return [s];
+  const out = [], seen = new Set(); for (const h of hits) { const n = normPhone(h.trim()); const k = phoneKey(n); if (!seen.has(k)) { seen.add(k); out.push(n); } }
+  return out;
+}
+/* Every number on a contact: the main one first, then the others */
+function allPhones(c) {
+  const out = [], seen = new Set(); if (!c) return out;
+  for (const p of [c.phone, ...(Array.isArray(c.phones) ? c.phones : []), c.phone2]) { if (!p || !String(p).trim()) continue; const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(String(p).trim()); } }
+  return out;
+}
+/* Put a list of numbers on a contact: the first is the main phone, the rest go to phones */
+function setPhones(c, list) {
+  const out = [], seen = new Set(); for (const p of list.flatMap(splitPhones)) { const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(p); } }
+  c.phone = out[0] || ''; if (out.length > 1) c.phones = out.slice(1); else delete c.phones; delete c.phone2;
+}
+/* Contacts with several numbers stuck in one field get them split, once. Returns how many changed. */
+function fixContactPhones() {
+  let n = 0; if (!S || !Array.isArray(S.contacts)) return 0;
+  for (const c of S.contacts) {
+    const jammed = splitPhones(c.phone).length > 1 || (c.phone2 && String(c.phone2).trim()) || (Array.isArray(c.phones) && c.phones.some(p => splitPhones(p).length > 1 || !String(p || '').trim()));
+    if (!jammed) { if ('phone2' in c && !String(c.phone2 || '').trim()) delete c.phone2; continue; }
+    const before = JSON.stringify([c.phone, c.phones]); setPhones(c, allPhones(c)); if (JSON.stringify([c.phone, c.phones]) !== before) n++;
+  }
+  return n;
+}
 const telHref = p => 'tel:' + String(p || '').replace(/[^\d+]/g, '');
 const smsHref = (p, body) => 'sms:' + String(p || '').replace(/[^\d+]/g, '') + (body ? '?&body=' + encodeURIComponent(body) : '');
 const normAddr = a => String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -788,9 +824,10 @@ function openContact(id) {
   const tierSel = `<select data-field="tier" data-id="${c.id}" data-list="contacts" aria-label="Connection tier"><option value="">No tier</option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
   const rh = rhythmFor(c);
   drawer(`<div class="eyebrow">In your sphere</div><h2 style="margin:0 0 4px">${esc(fullName(c))}</h2>
-  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}${c.paused ? '<span class="tag warn">Paused</span>' : ''}</div>
+  <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}${c.paused ? '<span class="tag warn">Paused</span>' : ''}${isHS(c) ? '<span class="tag">High school</span>' : ''}${allPhones(c).length > 1 ? `<span class="tag">${allPhones(c).length} phone numbers</span>` : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
   ${c.paused ? `<div class="callout warn" style="margin-bottom:12px"><b>Check-ins paused</b> since ${niceDate(c.paused.since)}${c.paused.reason ? ': ' + esc(c.paused.reason) : ''}<div class="small muted">No calls, videos, pop-bys or plan steps come due for them. They come back automatically when they save a home, search or ask for something in Lofty, book an appointment, change stage, or you log a conversation.</div><div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="resume-contact" data-id="${c.id}">Resume check-ins</button></div></div>` : ''}
+  ${typeof dupeCardHtml === 'function' ? dupeCardHtml(c) : ''}
   ${typeof enrichCardHtml === 'function' ? enrichCardHtml(c) : ''}
   ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : c.handoff === 'sent' ? (() => { const st = handoffState(c); return `In Lofty since ${niceDate(c.handoffSent)}${handoffPlans(c).length ? ' on ' + handoffPlans(c).map(esc).join(' + ') : ''}. <b class="${st.ok ? 'good-t' : 'crit-t'}">${esc(st.why)}.</b>${c.loftyTaskId ? ` Follow-up task ${c.handoffTaskDone ? 'done' : 'due ' + niceDate(c.handoffDue)}.` : ''}`; })() : 'In Lofty since ' + niceDate(c.handoffDone || c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? (relayOn() ? `<button class="btn sm pri" data-act="send-lofty" data-id="${c.id}">Send to Lofty</button><button class="btn sm ghost" data-act="handoff-done" data-id="${c.id}">I did it in Lofty</button>` : `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>`) : ''}${c.handoff === 'sent' ? `<button class="btn sm ghost" data-act="ho-close" data-id="${c.id}">Done watching</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
@@ -800,12 +837,13 @@ function openContact(id) {
   <h3>Log a touch</h3>${logButtons('contact', c.id)}
   <h3>Touch plan</h3>${planPicker('contact', c.id)}
   <h3>Details</h3>
-  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
+  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts" value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
+  ${phoneEditorHtml(c)}
   <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
   <label class="f"><span>Referral fee period ends</span><input data-field="tailEnd" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.tailEnd))}" placeholder="MM/DD/YYYY"></label>
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${c.id}" data-list="contacts">${esc(c.notes)}</textarea></label></div>
-  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button>${c.paused ? '' : `<button class="btn sm" data-act="pause-contact" data-id="${c.id}">Pause check-ins</button>`}<button class="btn sm" data-act="mark-partner" data-id="${c.id}" title="${isPartner(c) ? 'Put them back in your sphere' : 'Stop sphere touches and their touch plan, and track them as a referral partner'}">${isPartner(c) ? 'Back to my sphere' : 'Mark as referral partner'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}" title="Fold a duplicate record into this person">Merge with…</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
+  <div class="inline"><button class="btn sm" data-act="flag-engaged" data-id="${c.id}">${c.engaged && daysBetween(c.engaged, today()) < 8 ? 'Clear "engaged in Lofty"' : 'Opened or clicked in Lofty this week'}</button>${c.paused ? '' : `<button class="btn sm" data-act="pause-contact" data-id="${c.id}">Pause check-ins</button>`}<button class="btn sm" data-act="mark-partner" data-id="${c.id}" title="${isPartner(c) ? 'Put them back in your sphere' : 'Stop sphere touches and their touch plan, and track them as a referral partner'}">${isPartner(c) ? 'Back to my sphere' : 'Mark as referral partner'}</button><button class="btn sm" data-act="toggle-dnc" data-id="${c.id}">${c.dnc ? 'Allow contact again' : 'Mark do not contact'}</button><button class="btn sm" data-act="toggle-hs" data-id="${c.id}" title="High school acquaintance, for a reunion list">${isHS(c) ? 'Remove High school tag' : 'Tag High school'}</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}" title="Fold a duplicate record into this person">Merge with…</button><button class="btn sm ghost dangerl" data-act="del-contact" data-id="${c.id}">Delete contact</button></div>
   <h3>History</h3>${timeline('contact', c.id)}`);
 }
 function handRaiseForm(id) {
@@ -861,6 +899,7 @@ document.addEventListener('change', e => {
   if (['birthday', 'expDate', 'purchaseDate', 'closeDate', 'tailEnd'].includes(f)) v = normDate(v);
   if (f === 'lofty') v = v !== '0';
   if (f === 'closeDate' && v) item.pastClient = true; if (f === 'phone' || f === 'phone2') v = normPhone(v);
+  if (f === 'phone' && el.dataset.list === 'contacts' && splitPhones(el.value).length > 1) { setPhones(item, [...splitPhones(el.value), ...allPhones(item).slice(1)]); save(); toast('Saved'); reopenDetail(); return; }
   if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
   if (f === 'homeowner') v = v === '' ? null : v === '1';
   if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
@@ -982,7 +1021,7 @@ function section(title, kcls, klabel, items, foot, emptyMsg) {
 const soiUI = { tier: 'all', q: '', due: false, src: '', sort: 'due', limit: 150, sel: new Set() };
 const RH_WORDS = d => d <= 7 ? 'weekly' : d <= 14 ? 'every 2 weeks' : d <= 31 ? 'monthly' : d <= 92 ? 'quarterly' : 'yearly';
 views.soi = (main) => {
-  const s = S.settings.soi; const SOI = activeSOI(); const n = SOI.length;
+  const s = S.settings.soi; const SOI = activeSOI(); const n = goalSOI().length; const others = SOI.length - n;
   const gci = soiGCI(n); const need = Math.max(0, s.target - n);
   const byTier = TIERS.map(t => { const list = SOI.filter(c => c.tier === t); const ok = list.filter(c => overdueDays(c) <= 0).length; const avg = list.length ? Math.round(list.reduce((a, c) => a + touchesThisYear(c).total, 0) / list.length) : 0; return { t, n: list.length, ok, pct: list.length ? Math.round(ok / list.length * 100) : 0, avg }; });
   const untiered = S.contacts.filter(c => !TIERS.includes(c.tier) && !c.dnc).length;
@@ -991,25 +1030,26 @@ views.soi = (main) => {
   const past = S.events.filter(e => e.date < today()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Leg one: your sphere of influence</div><h1>201 people who know, like and trust you</h1>
-  <p class="lede">Keep <b>${s.target}+ people</b> on rhythm and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Your goal is ${goal} touches a year per person, counted from real history: what you log here and what Lofty reports from your linked account.</p></div>
+  <p class="lede">Keep <b>${s.target}+ first-tier people</b> on rhythm and your sphere alone can produce about <b>${fmtK(soiGCI(s.target))} GCI</b> a year. Your goal is ${goal} touches a year per person, counted from real history: what you log here and what Lofty reports from your linked account.</p></div>
   <div class="inline"><button class="btn" data-act="import" data-kind="soi">Import SOI sheet</button><button class="btn pri" data-act="add-contact">Add a contact</button></div></div>
   <div class="split">
    <div>
-    <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more people to reach ' + s.target}</b>. Counts 1st, 2nd and 3rd+ tiers, not partners or do-not-contacts.</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
+    <div class="card"><div class="bigmeter"><b>${n}</b><div><div class="small"><b>${n >= s.target ? 'Target reached' : need + ' more first-tier people to reach ' + s.target}</b>. Counts only your 1st tier (Tier A), not partners or do-not-contacts. Your ${others.toLocaleString()} 2nd and 3rd+ tier people stay on their rhythm but don't count toward the ${s.target}.</div><div class="progress acc" style="margin-top:6px"><i style="width:${clamp(n / s.target * 100, 0, 100)}%"></i></div></div></div></div>
     <div class="cols3" style="margin-top:12px">${byTier.map(b => { const r = S.settings.rhythm[b.t] || {}; return `<button class="card tile" data-act="soi-tier" data-t="${b.t}" style="cursor:pointer;text-align:left"><div class="inline"><span class="tier ${tierCls(b.t)}">${b.t}</span><span class="small muted">${b.t === '1st' ? 'Tier A' : b.t === '2nd' ? 'Tier B' : 'Tier C'}</span></div><b style="font:560 1.8rem/1.1 var(--disp);margin-top:6px">${b.n}</b><span class="small muted">${b.pct}% on rhythm · ${b.avg} touches each in the last 12 months</span><div class="progress" style="margin-top:4px"><i style="width:${b.pct}%"></i></div><span class="small" style="margin-top:6px;color:var(--ink)">${Object.entries(r).map(([k, d]) => `${BUCKETS[k].label.replace('Personal video or note', 'Video or note').replace('Social engagement', 'Social')} ${RH_WORDS(d)}`).join(' · ')}</span></button>`; }).join('')}</div>
-    ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>. They don't count toward your ${s.target} until they do.</p>` : ''}
+    ${untiered ? `<p class="small" style="margin-top:8px"><span class="warn-t">${untiered} contacts have no tier.</span> <button class="linkb" data-act="soi-tier" data-t="none">Sort them now</button>. Only 1st tier counts toward your ${s.target}.</p>` : ''}
+    ${dupeSummaryHtml()}
    </div>
-   <div><div class="calc-out"><span>At ${n} people, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year: ${s.yieldPct}% of your sphere buys, sells or refers each year, at ${fmtK(s.price)} average and ${s.commPct}% commission. Each new person adds about ${fmt$(per)}.</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
+   <div><div class="calc-out"><span>At ${n} first-tier ${n === 1 ? 'person' : 'people'}, your sphere should produce</span><b>${fmtK(gci)}</b><span>${(n * s.yieldPct / 100).toFixed(1)} closings a year: ${s.yieldPct}% of your sphere buys, sells or refers each year, at ${fmtK(s.price)} average and ${s.commPct}% commission. Each new first-tier person adds about ${fmt$(per)}.</span><span><button class="linkb" data-act="go" data-to="goals">Change these assumptions</button></span></div>
    <section class="card" style="margin-top:14px"><div class="inline" style="justify-content:space-between"><h3 style="margin:0">Events</h3><button class="btn sm" data-act="new-event">Plan an event</button></div>
    <p class="small muted" style="margin:4px 0 8px">One a quarter: spring shred or plant day, summer pop-up, fall client party, winter drive. Send invites from Lofty; track who comes here.</p>
    ${upcoming.length || past.length ? `<ul class="evlist">${[...upcoming, ...past].map(e => { const d = parseD(e.date); return `<li><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${e.date < today() ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes of ${(e.invited || []).length} invited`}</div></div><button class="btn sm" data-act="open-event" data-id="${e.id}">${e.date < today() ? 'Attendance' : 'Guest list'}</button></li>`; }).join('')}</ul>` : '<p class="empty">No events yet.</p>'}</section></div>
   </div>
   <h2>Everyone in your sphere</h2>
-  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['paused', `Paused (${S.contacts.filter(c => c.paused).length})`], ['lofty', 'From Lofty'], ['partner', 'Partners']].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
+  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['paused', `Paused (${S.contacts.filter(c => c.paused).length})`], ['lofty', 'From Lofty'], ['partner', 'Partners'], ['hs', `High school (${S.contacts.filter(isHS).length})`]].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
   <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Past due only</button>
   <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
   <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
-  <div id="soibulk"></div><div id="soitable"></div>
+  <div id="soibulk"></div><div id="soidupe"></div><div id="soitable"></div>
   <p class="small muted" style="margin-top:8px">Smart lists match the ones in your Lofty playbook. Change tier rhythms in Goals.</p>
   </div>`;
   $('#soiq').oninput = e => { soiUI.q = e.target.value; soiUI.limit = 150; drawSoiTable(); };
@@ -1018,11 +1058,11 @@ views.soi = (main) => {
 };
 function soiFiltered() {
   const q = soiUI.q.toLowerCase().trim(); const t30 = addDays(today(), -30);
-  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, paused: c => !!c.paused, lofty: c => c.source === 'Lofty', quiet: c => TIERS.includes(c.tier) && !c.paused && (!c.lastTouch || c.lastTouch < t30) };
+  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, hs: c => isHS(c), owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, paused: c => !!c.paused, lofty: c => c.source === 'Lofty', quiet: c => TIERS.includes(c.tier) && !c.paused && (!c.lastTouch || c.lastTouch < t30) };
   let list = S.contacts.filter(c => {
     if (F[soiUI.tier]) { if (!F[soiUI.tier](c)) return false; } else if (c.tier !== soiUI.tier) return false;
     if (soiUI.due && !(TIERS.includes(c.tier) && overdueDays(c) > 0)) return false;
-    if (q && ![fullName(c), c.phone, c.email, c.tags, c.source, c.segment, c.address].join(' ').toLowerCase().includes(q)) return false;
+    if (q && ![fullName(c), ...allPhones(c), allPhones(c).map(p => p.replace(/\D/g, '')).join(' '), c.email, c.tags, c.source, c.segment, c.address].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
   const od = c => TIERS.includes(c.tier) ? overdueDays(c) : -999;
@@ -1031,9 +1071,10 @@ function soiFiltered() {
 }
 function drawSoiTable() {
   const list = soiFiltered(); const shown = list.slice(0, soiUI.limit); const goal = S.settings.touchGoal;
+  const dz = $('#soidupe'); if (dz) dz.innerHTML = (soiUI.tier === 'hs' ? reunionHtml() : '') + (soiUI.q.trim().length >= 2 ? dupeSearchHtml(list) : '');
   $('#soitable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="soiall" aria-label="Select all shown"></th><th>Tier</th><th>Name</th><th>Phone</th><th>Next touch</th><th class="n">Touches / yr</th><th>Birthday</th><th>In Lofty</th></tr></thead><tbody>${shown.map(c => {
     const nd = TIERS.includes(c.tier) ? nextDue(c) : null; const n = nd ? daysBetween(nd.due, today()) : null; const ty = touchesThisYear(c);
-    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${c.pastClient ? ' <span class="tag good">Past client</span>' : ''}${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td><td>${c.paused ? '<span class="tag warn">Paused</span>' : nd ? `${BUCKETS[nd.b].label.replace('Personal video or note', 'Video or note')}: ${n > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : n === 0 ? 'today' : niceDate(nd.due)}` : '<span class="muted">—</span>'}</td><td class="n">${TIERS.includes(c.tier) ? `<span class="${ty.total >= goal ? 'good-t' : ''}">${ty.total}</span>` : ''}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td class="small">${c.handoff ? `<span class="tag${c.handoff === 'pending' ? ' acc' : ''}">${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}${c.handoff === 'pending' ? ': to send' : ''}</span>` : c.lofty === false ? '<span class="muted">Off</span>' : 'Insider Year'}</td></tr>`;
+    return `<tr class="click" data-act="open-contact" data-id="${c.id}"><td data-stop><input type="checkbox" class="soisel" value="${c.id}"${soiUI.sel.has(c.id) ? ' checked' : ''} aria-label="Select ${esc(fullName(c))}"></td><td data-stop><select data-field="tier" data-id="${c.id}" data-list="contacts" class="sm" aria-label="Tier"><option value=""></option>${TIERS.map(t => `<option${c.tier === t ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><b>${esc(fullName(c))}</b>${c.pastClient ? ' <span class="tag good">Past client</span>' : ''}${isPartner(c) ? ' <span class="tag acc">Partner</span>' : ''}${c.dnc ? ' <span class="tag crit">DNC</span>' : ''}</td><td>${c.phone ? `<a href="${telHref(c.phone)}" data-stop data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">${esc(c.phone)}</a>${allPhones(c).length > 1 ? ` <span class="small muted" title="${esc(allPhones(c).slice(1).join(', '))}">+${allPhones(c).length - 1}</span>` : ''}` : '<span class="muted">—</span>'}</td><td>${c.paused ? '<span class="tag warn">Paused</span>' : nd ? `${BUCKETS[nd.b].label.replace('Personal video or note', 'Video or note')}: ${n > 0 ? `<span class="${c.tier === '1st' ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : n === 0 ? 'today' : niceDate(nd.due)}` : '<span class="muted">—</span>'}</td><td class="n">${TIERS.includes(c.tier) ? `<span class="${ty.total >= goal ? 'good-t' : ''}">${ty.total}</span>` : ''}</td><td>${c.birthday ? niceDate(nextBirthday(c.birthday)) : '<span class="muted">—</span>'}</td><td class="small">${c.handoff ? `<span class="tag${c.handoff === 'pending' ? ' acc' : ''}">${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}${c.handoff === 'pending' ? ': to send' : ''}</span>` : c.lofty === false ? '<span class="muted">Off</span>' : 'Insider Year'}</td></tr>`;
   }).join('')}</tbody></table></div>${list.length > shown.length ? `<p style="margin-top:8px"><button class="btn sm" data-act="soi-more">Show ${Math.min(300, list.length - shown.length)} more of ${list.length - shown.length}</button></p>` : `<p class="small muted" style="margin-top:6px">${list.length} contacts</p>`}` : '<div class="rows"><p class="empty">No one matches.</p></div>';
   const all = $('#soiall'); if (all) all.onchange = () => { shown.forEach(c => all.checked ? soiUI.sel.add(c.id) : soiUI.sel.delete(c.id)); drawSoiTable(); };
   $$('.soisel').forEach(x => x.onchange = () => { x.checked ? soiUI.sel.add(x.value) : soiUI.sel.delete(x.value); drawSoiBulk(); });
@@ -1065,7 +1106,7 @@ function openEvent(id) {
 }
 function drawSoiBulk() {
   const n = soiUI.sel.size; const el = $('#soibulk'); if (!el) return;
-  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="bulktier"><option value="">Set tier…</option>${TIERS.map(t => `<option>${t}</option>`).join('')}</select><select id="bulkplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'expired').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><button class="btn sm" data-act="soi-bulk-map">Show on map</button><button class="btn sm" data-act="soi-bulk-export">Export CSV</button><button class="btn sm ghost" data-act="soi-bulk-clear">Clear</button></div></div>` : '';
+  el.innerHTML = n ? `<div class="callout" style="margin-bottom:10px"><div class="inline"><b>${n} selected</b><select id="bulktier"><option value="">Set tier…</option>${TIERS.map(t => `<option>${t}</option>`).join('')}</select><select id="bulkplan"><option value="">Start plan…</option>${S.plans.filter(p => p.audience !== 'expired').map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>${n === 2 ? '<button class="btn sm pri" data-act="soi-bulk-merge">Merge these 2</button>' : ''}<button class="btn sm" data-act="soi-bulk-hs">Tag high school</button><button class="btn sm" data-act="soi-bulk-map">Show on map</button><button class="btn sm" data-act="soi-bulk-export">Export CSV</button><button class="btn sm ghost" data-act="soi-bulk-clear">Clear</button></div></div>` : '';
   if (!n) return;
   $('#bulktier').onchange = e => { const t = e.target.value; if (!t) return; S.contacts.forEach(c => { if (soiUI.sel.has(c.id)) c.tier = t; }); save(); toast(n + ' set to ' + t); rerender(); };
   $('#bulkplan').onchange = e => { const p = e.target.value; if (!p) return; const k = enroll(p, 'contact', [...soiUI.sel]); toast(k + ' started on ' + byId('plans', p).name); rerender(); };
@@ -1132,7 +1173,7 @@ function drawExpBulk() {
 function addContactForm() {
   const b = modal(`<h2>Add someone to your sphere</h2><form id="cf"><div class="grid2"><label class="f"><span>First name</span><input name="first" required></label><label class="f"><span>Last name</span><input name="last"></label><label class="f"><span>Phone</span><input name="phone" inputmode="tel"></label><label class="f"><span>Email</span><input name="email" type="email"></label><label class="f wide"><span>Address</span><input name="address"></label><label class="f"><span>Tier</span><select name="tier"><option>1st</option><option selected>2nd</option><option>3rd+</option></select></label><label class="f"><span>Birthday</span><input name="birthday" placeholder="MM/DD"></label><label class="f"><span>Source</span><input name="source" value="Nate SOI"></label><label class="f"><span>Start plan</span><select name="plan"><option value="">None</option>${S.plans.filter(p => p.audience !== 'expired').map(p => `<option value="${p.id}"${/welcome/i.test(p.name) ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div><div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Add contact</button></div></form>`);
   b.querySelector('[data-x]').onclick = closeModal;
-  $('#cf').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const c = { id: uid(), first: d.first.trim(), last: d.last.trim(), phone: normPhone(d.phone), email: d.email.trim(), address: d.address.trim(), tier: d.tier, birthday: normDate(d.birthday), source: d.source.trim(), tags: '', lastTouch: '', created: today(), lat: null, lng: null }; S.contacts.push(c); if (d.plan) enroll(d.plan, 'contact', [c.id]); save(); closeModal(); toast('Added ' + fullName(c)); rerender(); };
+  $('#cf').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const c = { id: uid(), first: d.first.trim(), last: d.last.trim(), phone: '', email: d.email.trim(), address: d.address.trim(), tier: d.tier, birthday: normDate(d.birthday), source: d.source.trim(), tags: '', lastTouch: '', created: today(), lat: null, lng: null }; setPhones(c, [d.phone]); S.contacts.push(c); if (d.plan) enroll(d.plan, 'contact', [c.id]); save(); closeModal(); toast('Added ' + fullName(c)); rerender(); };
 }
 function addExpiredForm() {
   const blitz = S.plans.find(p => p.audience === 'expired');
@@ -1158,8 +1199,10 @@ views.pipeline = (main) => {
   <div class="head"><div><div class="eyebrow">Pipeline</div><h1>Deals in motion</h1><p class="lede">Drag a card to move it. Each stage shows the Lofty transaction stage it matches, so you can set the same stage there.</p></div>
   <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">Add a deal</button></div></div>
   <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection' && isPending(d)).reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI (under contract to clear to close)</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year</span></div><div class="tile"><b>${open.filter(isPending).length}</b><span>deals pending</span></div></div>
+  <div class="tools" style="margin-bottom:10px"><input class="grow" type="search" id="pipeq" placeholder="Search a name on your deals and in your sphere" value="${esc(pipeQ)}" autocomplete="off"></div><div id="pipedupe"></div>
   <div class="board">${cols.map(st => { const list = deals.filter(d => d.stage === st); return `<section class="bcol" data-stage="${esc(st)}"><h3>${esc(st)}${LOFTY_STAGE[st] ? ` <span class="small muted" title="Lofty transaction stage">Lofty: ${esc(LOFTY_STAGE[st])}</span>` : ''} <small>${list.length}${list.length ? ' · ' + fmtK(list.reduce((a, d) => a + dealGCI(d), 0)) : ''}</small></h3>${list.map(d => `<article class="bcard" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}" tabindex="0"><b>${esc(d.name)}</b><small>${d.type === 'inspection' ? fmt$(dealGCI(d)) + ' fee' : (d.price ? fmtK(d.price) + ' · ' : '') + fmtK(dealGCI(d)) + ' GCI'}</small><div class="inline"><span class="tag${d.source === 'Expired' ? ' acc' : ''}">${esc(d.source || '—')}</span><small>${ago(d.updated || d.created)}</small></div></article>`).join('')}</section>`; }).join('')}</div>
   </div>`;
+  $('#pipeq').oninput = e => { pipeQ = e.target.value; pipeSearch(); }; pipeSearch();
   let dragId = null;
   $$('.bcard').forEach(c => { c.ondragstart = e => { dragId = c.dataset.deal; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); }; });
   $$('.bcol').forEach(col => {
@@ -1175,7 +1218,7 @@ function dealForm(id) {
   <label class="f"><span>Price</span><input name="price" inputmode="numeric" value="${esc(d.price)}"></label><label class="f"><span>Commission %</span><input name="commPct" inputmode="decimal" value="${esc(d.commPct)}"></label>
   <label class="f"><span>Source</span><input name="source" list="srcs" value="${esc(d.source)}"><datalist id="srcs"><option>SOI</option><option>Expired</option><option>Facebook</option><option>Instagram</option><option>Agent referral</option><option>Open house</option></datalist></label>
   <label class="f"><span>Close / paid date</span><input type="date" name="closeDate" value="${esc(d.closeDate)}"></label><label class="f wide"><span>Notes</span><textarea name="notes" rows="2">${esc(d.notes)}</textarea></label></div>
-  <div class="mf">${id ? '<button type="button" class="btn ghost" data-del>Delete</button>' : ''}<button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form>`);
+  <div class="mf">${id ? `<button type="button" class="btn ghost" data-act="deal-merge-pick" data-id="${d.id}">Merge with another card</button>${d.srcType === 'contact' && byId('contacts', d.srcId) ? `<button type="button" class="btn ghost" data-act="open-contact" data-close="1" data-id="${d.srcId}">Open contact</button>` : ''}<button type="button" class="btn ghost" data-del>Delete</button>` : ''}<button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form>`);
   const fillStages = () => { const t = $('#dtype').value; $('#dstage').innerHTML = [...STAGES[t], 'Lost'].map(s => `<option${s === d.stage ? ' selected' : ''}>${s}</option>`).join(''); };
   fillStages(); $('#dtype').onchange = fillStages;
   b.querySelector('[data-x]').onclick = closeModal;
@@ -1319,7 +1362,7 @@ function dailyTargets() {
 function weekly(fn, weeksBack) { const end = addDays(today(), -weeksBack * 7), start = addDays(end, -6); return S.acts.filter(a => a.at >= start && a.at <= end && fn(a)).length; }
 views.goals = (main) => {
   const s = S.settings; const yr = String(new Date().getFullYear()); const SOI = activeSOI();
-  const soiN = SOI.length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = 0; /* inspections are a deal stage now, not income */
+  const soiN = goalSOI().length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = 0; /* inspections are a deal stage now, not income */
   const proj = soiG + f.gci + insG; const gap = s.goal.gci - proj; const tgt = dailyTargets();
   const closed = S.deals.filter(d => isClosed(d) && (d.closeDate || d.updated || '').startsWith(yr));
   const closedBy = src => closed.filter(src).reduce((a, d) => a + dealGCI(d), 0);
@@ -1354,7 +1397,7 @@ views.goals = (main) => {
   <p class="small muted" style="margin-top:6px">Averages per person, from history only. "Your plan" is the rhythm you set below for touches you make yourself.</p>
   <h2>Where the money comes from</h2>
   <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
-  <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
+  <tr><td><b>Sphere</b></td><td class="wrap">${soiN} first-tier people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
   <tr><td><b>Expired listings</b></td><td class="wrap">${s.exp.perMonth} expireds a month → ${Math.round(f.appts)} appointments → ${Math.round(f.listings)} listings → ${Math.round(f.sold)} sold</td><td class="n">${fmtK(f.gci)}</td><td class="n">${fmtK(cExp)}</td><td><div class="bar"><i style="width:${clamp(f.gci / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
   </tbody></table></div>
   ${gap > 0 ? `<div class="callout warn" style="margin-top:10px"><b>To close the ${fmtK(gap)} gap</b>, any one of these gets you there: grow your sphere by <b>${soiPeopleFor(gap)} people</b>, or work <b>${Math.ceil(gap / (f.gci / s.exp.perMonth || 1))} more expireds a month</b>.</div>` : ''}
@@ -1367,7 +1410,7 @@ views.goals = (main) => {
   <div class="grid3" style="margin-top:10px">${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
   <div class="cols3" style="margin-top:14px">
    <div class="card calc"><h3 style="margin-top:0">Goal</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}</div>
-   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
+   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target (1st tier people)')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
    <div class="card calc"><h3 style="margin-top:0">Expireds</h3>${num('exp.perMonth', s.exp.perMonth, 1, 'Expireds worked a month')}${num('exp.contactPct', s.exp.contactPct, 1, '% you reach')}${num('exp.apptPct', s.exp.apptPct, 1, '% of conversations → appointment')}${num('exp.listPct', s.exp.listPct, 1, '% of appointments → listing')}${num('exp.soldPct', s.exp.soldPct, 1, '% of listings that sell')}${num('exp.price', s.exp.price, 5000, 'Average list price ($)')}${num('exp.commPct', s.exp.commPct, .1, 'Listing commission (%)')}</div>
   </div></div>`;
   $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });
@@ -1445,7 +1488,7 @@ function mapStep(kind, fname, rows) {
   };
 }
 function rowObj(r, cols) {
-  const o = {}; cols.forEach((f, i) => { if (!f) return; const v = String(r[i] ?? '').trim(); if (!v) return; if (f === 'phone' && o.phone) { if (!o.phone2) o.phone2 = v; return; } o[f] = o[f] ? o[f] + ' ' + v : v; }); return o;
+  const o = {}; cols.forEach((f, i) => { if (!f) return; const v = String(r[i] ?? '').trim(); if (!v) return; if (f === 'phone' && o.phone) { o.phone2 = o.phone2 ? o.phone2 + ' / ' + v : v; return; } o[f] = o[f] ? o[f] + ' ' + v : v; }); return o;
 }
 function importSOI(data, cols, defTier, defSrc) {
   let added = 0, updated = 0, skipped = 0, untiered = 0;
@@ -1456,7 +1499,8 @@ function importSOI(data, cols, defTier, defSrc) {
     if (o.name && !o.first) { const p = o.name.split(/\s+/); o.first = p.shift(); o.last = p.join(' '); }
     if (!o.first && !o.last) { skipped++; continue; }
     const t = (o.tier || '').toLowerCase(); o.tier = /^1/.test(t) ? '1st' : /^2/.test(t) ? '2nd' : /^3/.test(t) ? '3rd+' : defTier;
-    if (o.birthday) o.birthday = normDate(o.birthday); if (o.phone) o.phone = normPhone(o.phone);
+    if (o.birthday) o.birthday = normDate(o.birthday);
+    { const ph = [...splitPhones(o.phone), ...splitPhones(o.phone2)]; delete o.phone2; delete o.phone; if (ph.length) { o.phone = ph[0]; if (ph.length > 1) o.phones = ph.slice(1); } }
     if (o.homeowner) { const h = o.homeowner.toLowerCase(); o.homeowner = /homeowner|owner|seller|landlord/.test(h) ? true : /rent/.test(h) ? false : null; }
     if (!o.source) o.source = defSrc;
     if (o.purchaseDate) o.purchaseDate = normDate(o.purchaseDate); if (o.closeDate) { o.closeDate = normDate(o.closeDate); o.pastClient = true; }
@@ -1464,7 +1508,7 @@ function importSOI(data, cols, defTier, defSrc) {
     const c = { id: uid(), first: '', last: '', phone: '', email: '', address: '', tier: '', source: '', tags: '', segment: '', fb: '', ig: '', notes: '', birthday: '', lastTouch: '', homeowner: null, lat: null, lng: null, created: today(), ...o };
     c.first = String(c.first).trim(); c.last = String(c.last || '').trim(); delete c.name; delete c.phone2;
     const k = keyOf(c); const ex = idx.get(k);
-    if (ex) { for (const f in o) if (o[f] !== '' && o[f] != null && f !== 'name' && f !== 'phone2') ex[f] = c[f]; updated++; }
+    if (ex) { for (const f in o) if (o[f] !== '' && o[f] != null && !['name', 'phone2', 'phone', 'phones'].includes(f)) ex[f] = c[f]; if (o.phone) setPhones(ex, [o.phone, ...allPhones(ex), ...(o.phones || [])]); updated++; }
     else { S.contacts.push(c); idx.set(k, c); added++; if (!c.tier) untiered++; }
   }
   return { added, updated, skipped, untiered };
@@ -1581,7 +1625,7 @@ document.addEventListener('click', e => {
     case 'wipe': confirmBox('Erase every contact, expired, deal, plan and setting in this browser? Download a backup first if you might want it.', 'Erase everything', () => { localStorage.removeItem(KEY); S = null; load(); wipeSample(); render(); toast('Erased'); }); break;
   }
 });
-function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
+function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, allPhones(c).slice(1).join('; '), c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
 function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
 
 /* ---------- init ---------- */
@@ -1628,7 +1672,7 @@ function matchLead(ev) {
   const L = ev.lead || {}; const lid = String(ev.leadId || L.id || '');
   let c = lid && S.contacts.find(x => String(x.loftyId || '') === lid);
   if (!c) { const em = (L.emails || []).map(e => e.toLowerCase()); if (em.length) c = S.contacts.find(x => x.email && em.includes(String(x.email).toLowerCase())); }
-  if (!c) { const ph = (L.phones || []).map(digits10).filter(p => p.length === 10); if (ph.length) c = S.contacts.find(x => [x.phone, x.phone2].some(p => p && ph.includes(digits10(p)))); }
+  if (!c) { const ph = (L.phones || []).map(digits10).filter(p => p.length === 10); if (ph.length) c = S.contacts.find(x => allPhones(x).some(p => ph.includes(digits10(p)))); }
   if (!c && (L.first || L.last)) { const f = (L.first || '').toLowerCase().trim(), l = (L.last || '').toLowerCase().trim(); const hits = S.contacts.filter(x => (x.first || '').toLowerCase().trim() === f && (x.last || '').toLowerCase().trim() === l); if (hits.length === 1) c = hits[0]; }
   if (c && lid && !c.loftyId) c.loftyId = lid;
   return c || null;
@@ -1791,7 +1835,7 @@ function planLoftyImport(leads) {
     if (!L.first && !L.last && !(L.emails || []).length) { plan.skip++; continue; }
     let c = S.contacts.find(x => String(x.loftyId || '') === L.id);
     if (!c && L.emails.length) c = S.contacts.find(x => x.email && L.emails.map(e => e.toLowerCase()).includes(String(x.email).toLowerCase()));
-    if (!c && L.phones.length) c = S.contacts.find(x => [x.phone, x.phone2].some(p => p && L.phones.map(digits10).includes(digits10(p))));
+    if (!c && L.phones.length) c = S.contacts.find(x => allPhones(x).some(p => L.phones.map(digits10).includes(digits10(p))));
     if (!c) c = byName.get(normName(L.first) + '|' + normName(L.last)) || null;
     (c ? plan.match : plan.add).push({ L, c });
   }
@@ -1809,13 +1853,14 @@ async function runLoftyImport(plan, progress) {
   for (const { L, c } of plan.match) {
     c.loftyId = L.id;
     if (!c.email && L.emails[0]) { c.email = L.emails[0]; filled++; }
-    if (!c.phone && L.phones[0]) c.phone = typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0];
+    if (L.phones.length) setPhones(c, [...allPhones(c), ...L.phones]); /* every number Lofty has, kept beside the ones already here */
     const n = note(L.id); if (n) { c.loftyNote = n; withNotes++; }
   }
   for (const { L } of plan.add) {
     const n = note(L.id); if (n) withNotes++;
-    S.contacts.push({ id: uid(), first: L.first || '', last: L.last || '', phone: L.phones[0] ? (typeof normPhone === 'function' ? normPhone(L.phones[0]) : L.phones[0]) : '', email: L.emails[0] || '', address: '', birthday: '',
-      tags: '', tier: '', source: 'Lofty', loftyId: L.id, loftyNote: n || undefined, lastTouch: '', created: today(), lat: null, lng: null });
+    const nc = { id: uid(), first: L.first || '', last: L.last || '', phone: '', email: L.emails[0] || '', address: '', birthday: '',
+      tags: '', tier: '', source: 'Lofty', loftyId: L.id, loftyNote: n || undefined, lastTouch: '', created: today(), lat: null, lng: null };
+    setPhones(nc, L.phones || []); S.contacts.push(nc);
     added++;
   }
   S.loftyImport = { at: today(), added, matched: plan.match.length, withNotes };
@@ -2165,6 +2210,7 @@ async function afterSignIn(user) {
     if (row && row.data && row.data.v) {
       S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
       for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
+      if (fixContactPhones()) { cloudDirty = true; setTimeout(pushCloud, 3000); }
     } else {
       /* A brand-new account always starts empty. Nothing is carried over from this browser or from any
          other account: only the built-in touch-plan templates and default settings. */
@@ -2372,7 +2418,7 @@ document.addEventListener('click', e => {
    links and pause/wake records all move to the kept person. For details
    that differ you pick which value stays; notes are combined, tags joined.
    ============================================================ */
-const MERGE_FIELDS = [['tier', 'Tier'], ['first', 'First name'], ['last', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['address', 'Address'], ['birthday', 'Birthday'], ['purchaseDate', 'Bought their home'], ['homeowner', 'Owns or rents'], ['segment', 'Segment'], ['source', 'Source'], ['closeDate', 'Past client: closed on'], ['tailEnd', 'Referral fee period ends'], ['fb', 'Facebook link'], ['ig', 'Instagram link'], ['loftyId', 'Lofty lead']];
+const MERGE_FIELDS = [['tier', 'Tier'], ['first', 'First name'], ['last', 'Last name'], ['phone', 'Main phone'], ['email', 'Email'], ['address', 'Address'], ['birthday', 'Birthday'], ['purchaseDate', 'Bought their home'], ['homeowner', 'Owns or rents'], ['segment', 'Segment'], ['source', 'Source'], ['closeDate', 'Past client: closed on'], ['tailEnd', 'Referral fee period ends'], ['fb', 'Facebook link'], ['ig', 'Instagram link'], ['loftyId', 'Lofty lead']];
 Object.assign(ACT_KINDS, { merged: 'Merged duplicate' }); NOT_TOUCH.add('merged');
 
 const mDigits = p => String(p || '').replace(/\D/g, '').slice(-10);
@@ -2387,19 +2433,40 @@ function mShow(k, v) {
 }
 const mHistory = id => S.acts.filter(a => a.type === 'contact' && a.tid === id).length;
 
+/* Why two records look like the same person ([] if they don't). Shared with the duplicate finder. */
+const mTokens = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z]+/).filter(t => t.length > 1);
+const mLink = s => { const t = String(s || '').trim().toLowerCase().replace(/^https?:\/\/(www\.|m\.|mobile\.)?/, ''); const id = t.match(/[?&]id=(\d+)/); return (t.replace(/[?#].*$/, '').replace(/\/+$/, '') + (id ? '?id=' + id[1] : '')); };
+/* Surname keys: the last word of the last name, with hyphenated parts ("Hill-Boyd" -> hill, boyd), skipping words like Realtor */
+const M_STOP = new Set(['realtor', 'realty', 'mi', 'llc', 'inc', 'jr', 'sr', 'ii', 'iii', 'iv', 'real', 'estate', 'homes', 'group', 'the', 'official']);
+function mSurnames(last) {
+  const words = String(last || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).map(w => w.replace(/[^a-z-]/g, '')).filter(w => w && !M_STOP.has(w.replace(/-/g, '')));
+  const lastWord = words[words.length - 1]; return lastWord ? lastWord.split('-').filter(t => t.length > 1 && !M_STOP.has(t)) : [];
+}
+function dupReasons(c, o) {
+  if (!c || !o || c.id === o.id) return [];
+  const why = [];
+  const ph = new Set(allPhones(c).map(mDigits).filter(p => p.length === 10));
+  if (allPhones(o).map(mDigits).some(p => ph.has(p))) why.push('same phone');
+  const em = String(c.email || '').trim().toLowerCase(); if (em && String(o.email || '').trim().toLowerCase() === em) why.push('same email');
+  if (c.loftyId && String(o.loftyId || '') === String(c.loftyId)) why.push('same Lofty lead');
+  if (c.fb && mLink(c.fb) && mLink(c.fb) === mLink(o.fb)) why.push('same Facebook');
+  if (c.ig && mLink(c.ig) && mLink(c.ig) === mLink(o.ig)) why.push('same Instagram');
+  const fn = mName(c.first), ln = mName(c.last), ofn = mName(o.first), oln = mName(o.last);
+  if (fn && ln && fn === ofn && ln === oln) why.push('same name');
+  else {
+    const f1 = mTokens(c.first)[0], f2 = mTokens(o.first)[0];
+    const sameFirst = f1 && f2 && (f1 === f2 || (f1.length > 2 && f2.length > 2 && (f1.startsWith(f2) || f2.startsWith(f1))));
+    const lt = new Set(mSurnames(c.last)), olt = mSurnames(o.last);
+    if (sameFirst && olt.some(t => lt.has(t))) why.push('similar name');
+    else if (sameFirst && why.length && ln && oln && ln !== oln) why.push('same first name, different last name (maybe a maiden or married name)');
+    else if (sameFirst && /^\d{4}-\d\d-\d\d$/.test(String(c.birthday || '')) && c.birthday === o.birthday) why.push('same first name and birthday');
+  }
+  return why;
+}
 /* People who look like the same person as c */
 function likelyDupes(c) {
-  const fn = mName(c.first), ln = mName(c.last), ph = mDigits(c.phone), em = String(c.email || '').trim().toLowerCase();
   const out = [];
-  for (const o of S.contacts) {
-    if (o.id === c.id) continue; const why = [];
-    if (ph.length === 10 && mDigits(o.phone) === ph) why.push('same phone');
-    if (em && String(o.email || '').trim().toLowerCase() === em) why.push('same email');
-    if (c.loftyId && String(o.loftyId || '') === String(c.loftyId)) why.push('same Lofty lead');
-    if (ln && mName(o.last) === ln && fn && mName(o.first) === fn) why.push('same name');
-    else if (ln && mName(o.last) === ln && fn && mName(o.first) && (mName(o.first).startsWith(fn) || fn.startsWith(mName(o.first)))) why.push('similar name');
-    if (why.length) out.push({ o, why });
-  }
+  for (const o of S.contacts) { if (o.id === c.id || (typeof isNotDupe === 'function' && isNotDupe(c.id, o.id))) continue; const why = dupReasons(c, o); if (why.length) out.push({ o, why }); }
   return out.sort((a, b) => b.why.length - a.why.length).slice(0, 8);
 }
 
@@ -2407,7 +2474,7 @@ function likelyDupes(c) {
 function mergePick(id) {
   const c = byId('contacts', id); if (!c) return;
   const sugg = likelyDupes(c);
-  const item = (o, why) => `<li class="row"><span class="tier ${tierCls(o.tier)}">${o.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(o))}${why ? ` <span class="tag acc">${esc(why)}</span>` : ''}</div><div class="row-s">${[o.phone, o.email, o.source].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No phone or email</span>'} · ${mHistory(o.id)} history items</div></div><div class="row-act"><button class="btn sm pri" data-pick="${o.id}">Choose</button></div></li>`;
+  const item = (o, why) => `<li class="row"><span class="tier ${tierCls(o.tier)}">${o.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(o))}${why ? ` <span class="tag acc">${esc(why)}</span>` : ''}</div><div class="row-s">${[...allPhones(o), o.email, o.source].filter(Boolean).map(esc).join(' · ') || '<span class="muted">No phone or email</span>'} · ${mHistory(o.id)} history items</div></div><div class="row-act"><button class="btn sm pri" data-pick="${o.id}">Choose</button></div></li>`;
   const m = modal(`<h2>Merge ${esc(fullName(c))} with…</h2>
   <p class="muted small">Pick the other record for the same person. You'll choose which details to keep on the next step; nothing changes until you confirm.</p>
   ${sugg.length ? `<h3>Likely the same person</h3><ul class="rows">${sugg.map(s => item(s.o, s.why.join(', '))).join('')}</ul>` : ''}
@@ -2419,7 +2486,7 @@ function mergePick(id) {
   q.oninput = () => {
     const t = q.value.trim().toLowerCase(); if (t.length < 2) { res.innerHTML = ''; return; }
     const d = t.replace(/\D/g, '');
-    const hits = S.contacts.filter(o => o.id !== c.id && (fullName(o).toLowerCase().includes(t) || String(o.email || '').toLowerCase().includes(t) || (d.length >= 4 && mDigits(o.phone).includes(d)))).slice(0, 12);
+    const hits = S.contacts.filter(o => o.id !== c.id && (fullName(o).toLowerCase().includes(t) || String(o.email || '').toLowerCase().includes(t) || (d.length >= 4 && allPhones(o).some(p => mDigits(p).includes(d))))).slice(0, 12);
     res.innerHTML = hits.length ? hits.map(o => item(o)).join('') : '<li class="empty">No one matches.</li>';
   };
   m.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) mergeReview(c.id, b.dataset.pick); });
@@ -2432,7 +2499,7 @@ function mergeDefaultKeep(a, b) {
 }
 
 /* Step 2: review and choose values */
-function mergeReview(idA, idB, swap) {
+function mergeReview(idA, idB, swap, after) {
   let [keep, dup] = mergeDefaultKeep(byId('contacts', idA), byId('contacts', idB));
   if (swap) [keep, dup] = [dup, keep];
   const rows = MERGE_FIELDS.filter(([k]) => !(mBlank(keep[k]) && mBlank(dup[k])));
@@ -2448,15 +2515,17 @@ function mergeReview(idA, idB, swap) {
     ${plans ? `<li>${plans} active touch plan${plans === 1 ? '' : 's'}</li>` : ''}${deals ? `<li>${deals} pipeline deal${deals === 1 ? '' : 's'}</li>` : ''}
     ${dup.notes ? '<li>Their notes, added under the kept notes</li>' : ''}${dup.tags ? '<li>Their tags</li>' : ''}
     ${dup.loftyNote && dup.loftyNote.text ? '<li>Their latest Lofty note, if it\'s newer</li>' : ''}
-    <li>Event invites and attendance</li></ul>
+    <li>Event invites and attendance</li>
+    ${allPhones(dup).filter(p => !allPhones(keep).map(mDigits).includes(mDigits(p))).length ? '<li>Their phone number' + (allPhones(dup).length > 1 ? 's' : '') + ', as extra numbers on the card</li>' : ''}
+    ${differ.some(([k]) => !['tier', 'phone', 'homeowner'].includes(k)) ? '<li>Any detail you don\'t pick is saved in the notes, so nothing is lost</li>' : ''}</ul>
   <p class="small muted">This can't be undone.</p>
   <div class="mf"><button class="btn ghost" data-x>Cancel</button><button class="btn pri" data-y>Merge</button></div>`, { wide: true });
   m.querySelector('[data-x]').onclick = closeModal;
-  m.querySelector('[data-swap]').onclick = () => mergeReview(idA, idB, !swap);
+  m.querySelector('[data-swap]').onclick = () => mergeReview(idA, idB, !swap, after);
   m.querySelector('[data-y]').onclick = () => {
     const pick = {}; differ.forEach(([k]) => { const r = m.querySelector(`input[name="m_${k}"]:checked`); pick[k] = r ? r.value : 'keep'; });
     const name = fullName(dup); mergeContacts(keep.id, dup.id, pick); closeModal();
-    toast(name === fullName(keep) ? `Merged the duplicate ${name} record` : `Merged ${name} into ${fullName(keep)}`); rerender(); openContact(keep.id);
+    toast(name === fullName(keep) ? `Merged the duplicate ${name} record` : `Merged ${name} into ${fullName(keep)}`); rerender(); if (typeof after === 'function') after(keep.id); else openContact(keep.id);
   };
 }
 
@@ -2464,10 +2533,22 @@ function mergeReview(idA, idB, swap) {
 function mergeContacts(keepId, dupId, pick = {}) {
   const keep = byId('contacts', keepId), dup = byId('contacts', dupId);
   if (!keep || !dup || keep === dup) return false;
-  for (const [k] of MERGE_FIELDS) {
+  const phonesBefore = [...allPhones(keep), ...allPhones(dup)];
+  const leftover = [];
+  for (const [k, label] of MERGE_FIELDS) {
     if (mBlank(dup[k])) continue;
+    const both = !mBlank(keep[k]) && String(keep[k]) !== String(dup[k]);
+    const lost = both ? (pick[k] === 'dup' ? keep[k] : dup[k]) : null;
     if (mBlank(keep[k]) || pick[k] === 'dup') keep[k] = dup[k];
+    if (both && !['tier', 'phone', 'homeowner'].includes(k)) {
+      if (k === 'loftyId') { S.loftyLeadMap = S.loftyLeadMap || {}; S.loftyLeadMap[lost] = keepId; }
+      leftover.push(`${label}: ${k === 'loftyId' ? 'Lofty lead #' + lost : ['birthday', 'purchaseDate', 'closeDate', 'tailEnd'].includes(k) ? fmtBday(lost) : lost}`);
+    }
   }
+  /* Every phone number from both records stays: the picked main phone first, the rest as extra numbers */
+  setPhones(keep, [keep.phone, ...phonesBefore]);
+  if (mName(keep.first) + mName(keep.last) !== mName(dup.first) + mName(dup.last) && !leftover.some(l => /^(First|Last) name/.test(l))) leftover.push('Also listed as: ' + fullName(dup));
+  if (leftover.length) dup.notes = [dup.notes, 'From the merged record (' + today() + '): ' + leftover.join('; ')].filter(x => String(x || '').trim()).join('\n');
   if (dup.notes && String(dup.notes).trim() && !String(keep.notes || '').includes(String(dup.notes).trim())) keep.notes = [keep.notes, dup.notes].filter(x => String(x || '').trim()).join('\n\n');
   const tags = [...new Set([keep.tags, dup.tags].flatMap(t => String(t || '').split(',')).map(t => t.trim()).filter(Boolean))];
   keep.tags = tags.join(', ');
@@ -2493,7 +2574,8 @@ function mergeContacts(keepId, dupId, pick = {}) {
   for (const k in S.loftyLeadMap || {}) if (S.loftyLeadMap[k] === dupId) S.loftyLeadMap[k] = keepId;
 
   S.contacts = S.contacts.filter(x => x.id !== dupId);
-  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: keepId, kind: 'merged', outcome: '', note: 'Merged in duplicate record: ' + fullName(dup) + [dup.phone, dup.email].filter(Boolean).map(x => ' · ' + x).join('') });
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: keepId, kind: 'merged', outcome: '', note: 'Merged in duplicate record: ' + fullName(dup) + [...allPhones(dup), dup.email].filter(Boolean).map(x => ' · ' + x).join('') });
+  if (Array.isArray(S.notDupes)) S.notDupes = S.notDupes.filter(k => !k.split('|').includes(dupId));
   if (typeof bumpRhythm === 'function') bumpRhythm();
   save(); return true;
 }
@@ -3055,6 +3137,182 @@ document.addEventListener('click', e => {
   if (a.dataset.act === 'enrich-missing') { enrichMissingModal(); return; }
   enrichDecide(a.dataset.id, a.dataset.act === 'enrich-use');
 }, true);
+
+/* ============================================================
+   Contact clean-up: several phone numbers per person, a High school
+   tag for a reunion list, a duplicate finder that suggests merges
+   (never merges by itself), merging from a search, and merging two
+   pipeline cards for the same deal.
+   ============================================================ */
+Object.assign(ACT_KINDS, { mergedDeal: 'Merged duplicate deal' }); NOT_TOUCH.add('mergedDeal');
+
+/* ---------- "not the same person" answers ---------- */
+const pairKey = (a, b) => [a, b].sort().join('|');
+function isNotDupe(a, b) { return Array.isArray(S.notDupes) && S.notDupes.includes(pairKey(a, b)); }
+function markNotDupe(a, b) { S.notDupes = Array.isArray(S.notDupes) ? S.notDupes : []; const k = pairKey(a, b); if (!S.notDupes.includes(k)) S.notDupes.push(k); save(); }
+
+/* ---------- the duplicate finder ---------- */
+const DUPE_STRONG = ['same phone', 'same email', 'same Lofty lead', 'same Facebook', 'same Instagram', 'same name'];
+let dupeCache = null;
+function findDupePairs() {
+  const sig = S.contacts.length + ':' + (S.notDupes || []).length + ':' + S.contacts.reduce((a, c) => a + (c.first || '').length + (c.last || '').length + allPhones(c).length + (c.email ? 1 : 0), 0);
+  if (dupeCache && dupeCache.sig === sig && dupeCache.S === S) return dupeCache.pairs;
+  const groups = new Map(); const add = (k, c) => { if (!k) return; let g = groups.get(k); if (!g) groups.set(k, g = []); if (!g.includes(c)) g.push(c); };
+  for (const c of S.contacts) {
+    allPhones(c).map(mDigits).filter(p => p.length === 10).forEach(p => add('p:' + p, c));
+    const em = String(c.email || '').trim().toLowerCase(); if (em) add('e:' + em, c);
+    if (c.loftyId) add('l:' + c.loftyId, c);
+    if (c.fb && mLink(c.fb)) add('f:' + mLink(c.fb), c);
+    if (c.ig && mLink(c.ig)) add('i:' + mLink(c.ig), c);
+    const f1 = mTokens(c.first)[0];
+    if (f1) mSurnames(c.last).forEach(t => add('n:' + f1 + '|' + t, c));
+    if (f1 && /^\d{4}-\d\d-\d\d$/.test(String(c.birthday || ''))) add('b:' + f1 + '|' + c.birthday, c);
+  }
+  const seen = new Set(), pairs = [];
+  for (const [k, g] of groups) {
+    if (g.length < 2 || g.length > (k[0] === 'n' ? 4 : 6)) continue; /* a name shared by many people, or an office line, says nothing */
+    for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+      const a = g[i], b = g[j], pk = pairKey(a.id, b.id); if (seen.has(pk)) continue; seen.add(pk);
+      if (isNotDupe(a.id, b.id)) continue;
+      const why = dupReasons(a, b); if (why.length) pairs.push({ a, b, why, strong: why.some(w => DUPE_STRONG.includes(w)) });
+    }
+  }
+  const rank = p => (p.strong ? 10 : 0) + p.why.length + (TIERS.includes(p.a.tier) || TIERS.includes(p.b.tier) ? 0.5 : 0);
+  pairs.sort((x, y) => rank(y) - rank(x) || fullName(x.a).localeCompare(fullName(y.a)));
+  dupeCache = { sig, S, pairs }; return pairs;
+}
+const dupeWho = c => `<b>${esc(fullName(c))}</b> <span class="small muted">${esc([c.tier || 'No tier', c.source, allPhones(c)[0], c.email].filter(Boolean).join(' · '))} · ${mHistory(c.id)} history</span>`;
+function dupeRow(p) {
+  return `<li class="row"><div class="row-main"><div class="row-t">${dupeWho(p.a)}</div><div class="row-t">${dupeWho(p.b)}</div><div class="row-s"><span class="tag acc">${esc(p.why.join(', '))}</span></div></div><div class="row-act"><button class="btn sm pri" data-act="dupe-merge" data-a="${p.a.id}" data-b="${p.b.id}">Merge…</button><button class="btn sm ghost" data-act="dupe-no" data-a="${p.a.id}" data-b="${p.b.id}">Not the same person</button></div></li>`;
+}
+/* The callout on Sphere: how many likely duplicates there are */
+function dupeSummaryHtml() {
+  const n = findDupePairs().length; if (!n) return '';
+  return `<div class="callout" style="margin-top:12px"><b>${n} ${n === 1 ? 'pair looks' : 'pairs look'} like the same person listed twice.</b> <span class="small muted">Same phone, email, Facebook or Instagram link, or the same or a close name. Nothing merges until you choose.</span> <button class="btn sm" data-act="dupe-review">Review possible duplicates</button></div>`;
+}
+let dupeShown = 25;
+function dupeReview() {
+  const pairs = findDupePairs(); closeModal();
+  if (!pairs.length) { toast('No likely duplicates left'); rerender(); return; }
+  const m = modal(`<h2>Possible duplicates</h2><p class="muted small">${pairs.length} ${pairs.length === 1 ? 'pair' : 'pairs'}. Merge folds one record into the other and keeps every phone number, note and bit of history. You pick which details stay on the next step.</p>
+  <ul class="rows">${pairs.slice(0, dupeShown).map(dupeRow).join('')}</ul>
+  ${pairs.length > dupeShown ? `<p><button class="btn sm" data-more>Show ${Math.min(25, pairs.length - dupeShown)} more</button></p>` : ''}
+  <div class="mf"><button class="btn ghost" data-x>Done</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
+  const more = m.querySelector('[data-more]'); if (more) more.onclick = () => { dupeShown += 25; dupeReview(); };
+}
+/* In a search: people in the results who look like the same person */
+function dupeSearchHtml(list) {
+  if (!list || list.length < 2 || list.length > 80) return '';
+  const pairs = [];
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if (isNotDupe(a.id, b.id)) continue; const why = dupReasons(a, b); if (why.length) pairs.push({ a, b, why }); }
+  if (!pairs.length) return '';
+  return `<div class="callout" style="margin-bottom:10px"><b>These look like the same person</b><ul class="rows" style="margin-top:6px">${pairs.slice(0, 6).map(dupeRow).join('')}</ul></div>`;
+}
+/* On a contact's card */
+function dupeCardHtml(c) {
+  const d = likelyDupes(c).filter(x => x.why.some(w => DUPE_STRONG.includes(w)) || x.why.includes('similar name')).slice(0, 3); if (!d.length) return '';
+  return `<div class="callout warn" style="margin-bottom:12px"><b>This may be the same person as ${d.map(x => esc(fullName(x.o))).join(', ')}</b><div class="small muted">${d.map(x => `${esc(fullName(x.o))}: ${esc(x.why.join(', '))}${x.o.source ? ' · ' + esc(x.o.source) : ''}`).join('<br>')}</div><div class="inline" style="margin-top:8px">${d.map(x => `<button class="btn sm pri" data-act="dupe-merge" data-a="${c.id}" data-b="${x.o.id}">Merge with ${esc(fullName(x.o))}${d.length > 1 ? ' (' + esc(x.o.source || x.o.tier || '') + ')' : ''}</button><button class="btn sm ghost" data-act="dupe-no" data-a="${c.id}" data-b="${x.o.id}">Not the same</button>`).join('')}</div></div>`;
+}
+
+/* ---------- several phone numbers ---------- */
+function phoneEditorHtml(c) {
+  const list = allPhones(c);
+  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" data-id="${c.id}" value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" data-id="${c.id}" data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" data-id="${c.id}" data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
+  return `<div class="f wide"><span>Phone numbers</span>${list.map(row).join('')}<div class="phonerow"><input data-phone-i="${list.length}" data-id="${c.id}" inputmode="tel" placeholder="${list.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
+}
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-phone-i]'); if (!el) return;
+  const c = byId('contacts', el.dataset.id); if (!c) return;
+  const list = allPhones(c); const i = +el.dataset.phoneI; const v = el.value.trim();
+  list.splice(i, i < list.length ? 1 : 0, ...splitPhones(v)); setPhones(c, list); save(); toast(v ? 'Saved' : 'Number removed'); reopenDetail();
+});
+
+/* ---------- High school tag and reunion list ---------- */
+const HS_TAG = 'High school';
+const hasTag = (c, t) => tagList(c).some(x => x.toLowerCase() === t.toLowerCase());
+function setTag(c, t, on) { const l = tagList(c).filter(x => x.toLowerCase() !== t.toLowerCase()); if (on) l.push(t); c.tags = l.join(', '); }
+const isHS = c => hasTag(c, HS_TAG);
+function reunionCSV(list) {
+  download('reunion-list-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Facebook', 'Instagram', 'Mailing Address', 'Tier'], ...list.map(c => { const ph = allPhones(c); return [c.first, c.last, ph[0] || '', ph.slice(1).join('; '), c.email, c.fb, c.ig, c.address, c.tier]; })]));
+}
+function reunionHtml() {
+  const list = S.contacts.filter(isHS);
+  const withWay = list.filter(c => allPhones(c).length || c.email || c.fb || c.ig).length;
+  return `<div class="callout" style="margin-bottom:10px"><b>Reunion list: ${list.length} ${list.length === 1 ? 'person' : 'people'} tagged High school</b><div class="small muted">${withWay} of them have a phone, email, Facebook or Instagram on their card. Tag more from any card, or select people below and tap Tag high school.</div>${list.length ? `<div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="hs-download">Download reunion list (CSV)</button><button class="btn sm" data-act="hs-copy">Copy names</button></div>` : ''}</div>`;
+}
+
+/* ---------- merging two pipeline cards for the same deal ---------- */
+const dealKey = d => (d.type || '') + '|' + mName(d.name);
+function dealMergeReview(aId, bId) {
+  const a = byId('deals', aId), b = byId('deals', bId); if (!a || !b) return;
+  const card = d => `<div class="card" style="flex:1;min-width:220px"><b>${esc(d.name)}</b><div class="small">${esc(DEAL_TYPES[d.type] || d.type)} · ${esc(d.stage)}</div><div class="small muted">${[d.price ? fmt$(d.price) : '', d.source, d.closeDate ? 'Close ' + niceDate(d.closeDate) : '', d.updated ? 'Updated ' + niceDate(d.updated) : ''].filter(Boolean).map(esc).join(' · ') || 'No price or dates'}</div>${d.notes ? `<div class="small" style="margin-top:6px">${esc(String(d.notes).slice(0, 200))}</div>` : ''}<button class="btn sm pri" style="margin-top:8px" data-keep="${d.id}">Keep this card</button></div>`;
+  const m = modal(`<h2>Merge two deal cards</h2><p class="small muted">Pick the card that stays. Its stage and price stay; anything only the other card has fills in, and the other card's stage, price and notes are saved in the notes. Its history moves over too.</p><div class="inline" style="align-items:stretch">${card(a)}${card(b)}</div><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.querySelectorAll('[data-keep]').forEach(x => x.onclick = () => { const keep = x.dataset.keep; mergeDeals(keep, keep === aId ? bId : aId); closeModal(); toast('Deal cards merged'); rerender(); });
+}
+function mergeDeals(keepId, dupId) {
+  const keep = byId('deals', keepId), dup = byId('deals', dupId); if (!keep || !dup || keep === dup) return false;
+  const left = [];
+  for (const k of ['name', 'type', 'stage', 'price', 'commPct', 'fee', 'source', 'closeDate', 'srcType', 'srcId']) {
+    const blank = v => v === undefined || v === null || v === '' || v === 0;
+    if (blank(dup[k])) continue;
+    if (blank(keep[k])) keep[k] = dup[k];
+    else if (String(keep[k]) !== String(dup[k]) && ['stage', 'price', 'source', 'closeDate', 'name'].includes(k)) left.push(`${k === 'closeDate' ? 'close date' : k}: ${k === 'price' ? fmt$(dup[k]) : dup[k]}`);
+  }
+  const extra = [dup.notes, left.length ? 'From the merged card (' + today() + '): ' + left.join('; ') : ''].filter(x => String(x || '').trim()).join('\n');
+  if (extra && !String(keep.notes || '').includes(extra)) keep.notes = [keep.notes, extra].filter(x => String(x || '').trim()).join('\n\n');
+  S.acts.forEach(x => { if (x.type === 'deal' && x.tid === dupId) x.tid = keepId; });
+  S.enroll.forEach(x => { if (x.type === 'deal' && x.tid === dupId) x.tid = keepId; });
+  for (const k in S) if (Array.isArray(S[k]) && k !== 'deals') S[k].forEach(o => { if (o && typeof o === 'object' && o.dealId === dupId) o.dealId = keepId; });
+  S.deals = S.deals.filter(d => d.id !== dupId); keep.updated = today();
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'deal', tid: keepId, kind: 'mergedDeal', outcome: '', note: 'Merged in duplicate card: ' + dup.name + ' (' + dup.stage + ')' });
+  save(); return true;
+}
+function dealMergePick(id) {
+  const d = byId('deals', id); if (!d) return;
+  const others = S.deals.filter(x => x.id !== id).sort((x, y) => (dealKey(y) === dealKey(d)) - (dealKey(x) === dealKey(d)) || (y.type === d.type) - (x.type === d.type));
+  closeModal();
+  const m = modal(`<h2>Merge ${esc(d.name)} with…</h2><p class="small muted">Pick the other card for the same deal.</p><ul class="rows">${others.slice(0, 30).map(o => `<li class="row"><div class="row-main"><div class="row-t">${esc(o.name)}${dealKey(o) === dealKey(d) ? ' <span class="tag acc">same name and type</span>' : ''}</div><div class="row-s">${esc(DEAL_TYPES[o.type] || o.type)} · ${esc(o.stage)}${o.price ? ' · ' + fmt$(o.price) : ''}</div></div><div class="row-act"><button class="btn sm pri" data-pick="${o.id}">Choose</button></div></li>`).join('') || '<li class="empty">No other deals.</li>'}</ul><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { closeModal(); dealMergeReview(id, b.dataset.pick); } });
+}
+/* Pipeline search: hides cards that don't match, and offers merges for look-alike cards and people */
+let pipeQ = '';
+function pipeSearch() {
+  const q = pipeQ.toLowerCase().trim();
+  $$('.bcard').forEach(el => { const d = byId('deals', el.dataset.deal); el.hidden = !!q && !!d && ![d.name, d.source, d.notes].join(' ').toLowerCase().includes(q); });
+  const box = $('#pipedupe'); if (!box) return;
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  const deals = S.deals.filter(d => [d.name, d.source, d.notes].join(' ').toLowerCase().includes(q));
+  const dealPairs = []; for (let i = 0; i < deals.length; i++) for (let j = i + 1; j < deals.length; j++) if (mName(deals[i].name) && mName(deals[i].name) === mName(deals[j].name)) dealPairs.push([deals[i], deals[j]]);
+  const d10 = q.replace(/\D/g, '');
+  const people = S.contacts.filter(c => fullName(c).toLowerCase().includes(q) || (d10.length >= 4 && allPhones(c).some(p => mDigits(p).includes(d10))) || String(c.email || '').toLowerCase().includes(q)).slice(0, 40);
+  box.innerHTML = `${dealPairs.length ? `<div class="callout" style="margin-bottom:10px"><b>Deal cards that may be the same deal</b><ul class="rows" style="margin-top:6px">${dealPairs.slice(0, 6).map(([a, b]) => `<li class="row"><div class="row-main"><div class="row-t">${esc(a.name)}: ${esc(DEAL_TYPES[a.type] || a.type)} · ${esc(a.stage)}</div><div class="row-t">${esc(b.name)}: ${esc(DEAL_TYPES[b.type] || b.type)} · ${esc(b.stage)}</div></div><div class="row-act"><button class="btn sm pri" data-act="deal-merge" data-a="${a.id}" data-b="${b.id}">Merge…</button></div></li>`).join('')}</ul></div>` : ''}
+  ${dupeSearchHtml(people)}
+  ${people.length ? `<div class="card" style="margin-bottom:12px"><b class="small">People matching "${esc(pipeQ.trim())}"</b><ul class="rows" style="margin-top:6px">${people.slice(0, 8).map(c => `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">${esc([c.source, ...allPhones(c), c.email].filter(Boolean).join(' · ')) || '<span class="muted">No phone or email</span>'}</div></div><div class="row-act"><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button><button class="btn sm" data-act="merge-contact" data-id="${c.id}">Merge with…</button></div></li>`).join('')}</ul></div>` : ''}`;
+}
+
+/* ---------- buttons ---------- */
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return; const d = a.dataset;
+  const refresh = () => { rerender(); if (detailOpen && $('#drawer')) reopenDetail(); };
+  switch (d.act) {
+    case 'dupe-review': dupeShown = 25; dupeReview(); break;
+    case 'dupe-merge': { e.preventDefault(); const inList = !!a.closest('#modal'); closeModal(); mergeReview(d.a, d.b, false, inList ? () => dupeReview() : undefined); break; }
+    case 'dupe-no': { markNotDupe(d.a, d.b); toast("Got it, they're two different people"); if (a.closest('#modal')) dupeReview(); else refresh(); break; }
+    case 'soi-bulk-merge': { const ids = [...soiUI.sel]; if (ids.length === 2) { soiUI.sel.clear(); mergeReview(ids[0], ids[1]); } else toast('Select exactly two people to merge'); break; }
+    case 'soi-bulk-hs': { let n = 0; S.contacts.forEach(c => { if (soiUI.sel.has(c.id) && !isHS(c)) { setTag(c, HS_TAG, true); n++; } }); save(); toast(n ? `Tagged ${n} High school` : 'They already have the High school tag'); rerender(); break; }
+    case 'toggle-hs': { const c = byId('contacts', d.id); if (!c) break; const on = !isHS(c); setTag(c, HS_TAG, on); save(); toast(on ? 'Tagged High school' : 'High school tag removed'); refresh(); break; }
+    case 'hs-download': reunionCSV(S.contacts.filter(isHS)); break;
+    case 'hs-copy': { const t = S.contacts.filter(isHS).map(fullName).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Names copied'), () => toast("Couldn't copy here")); break; }
+    case 'phone-del': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); break; }
+    case 'phone-main': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); break; }
+    case 'deal-merge': dealMergeReview(d.a, d.b); break;
+    case 'deal-merge-pick': e.preventDefault(); dealMergePick(d.id); break;
+    case 'open-contact': if (d.close) closeModal(); break;
+  }
+});
 
 /* ---------- init: runs last, after every module has loaded ---------- */
 window.addEventListener('hashchange', () => { if (document.body.classList.contains('authmode')) return; closeDrawer(); detailOpen = null; render(); if (me) renderAccountBar(); });

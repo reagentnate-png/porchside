@@ -15,8 +15,10 @@ views.pipeline = (main) => {
   <div class="head"><div><div class="eyebrow">Pipeline</div><h1>Deals in motion</h1><p class="lede">Drag a card to move it. Each stage shows the Lofty transaction stage it matches, so you can set the same stage there.</p></div>
   <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">Add a deal</button></div></div>
   <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection' && isPending(d)).reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI (under contract to clear to close)</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year</span></div><div class="tile"><b>${open.filter(isPending).length}</b><span>deals pending</span></div></div>
+  <div class="tools" style="margin-bottom:10px"><input class="grow" type="search" id="pipeq" placeholder="Search a name on your deals and in your sphere" value="${esc(pipeQ)}" autocomplete="off"></div><div id="pipedupe"></div>
   <div class="board">${cols.map(st => { const list = deals.filter(d => d.stage === st); return `<section class="bcol" data-stage="${esc(st)}"><h3>${esc(st)}${LOFTY_STAGE[st] ? ` <span class="small muted" title="Lofty transaction stage">Lofty: ${esc(LOFTY_STAGE[st])}</span>` : ''} <small>${list.length}${list.length ? ' · ' + fmtK(list.reduce((a, d) => a + dealGCI(d), 0)) : ''}</small></h3>${list.map(d => `<article class="bcard" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}" tabindex="0"><b>${esc(d.name)}</b><small>${d.type === 'inspection' ? fmt$(dealGCI(d)) + ' fee' : (d.price ? fmtK(d.price) + ' · ' : '') + fmtK(dealGCI(d)) + ' GCI'}</small><div class="inline"><span class="tag${d.source === 'Expired' ? ' acc' : ''}">${esc(d.source || '—')}</span><small>${ago(d.updated || d.created)}</small></div></article>`).join('')}</section>`; }).join('')}</div>
   </div>`;
+  $('#pipeq').oninput = e => { pipeQ = e.target.value; pipeSearch(); }; pipeSearch();
   let dragId = null;
   $$('.bcard').forEach(c => { c.ondragstart = e => { dragId = c.dataset.deal; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); }; });
   $$('.bcol').forEach(col => {
@@ -32,7 +34,7 @@ function dealForm(id) {
   <label class="f"><span>Price</span><input name="price" inputmode="numeric" value="${esc(d.price)}"></label><label class="f"><span>Commission %</span><input name="commPct" inputmode="decimal" value="${esc(d.commPct)}"></label>
   <label class="f"><span>Source</span><input name="source" list="srcs" value="${esc(d.source)}"><datalist id="srcs"><option>SOI</option><option>Expired</option><option>Facebook</option><option>Instagram</option><option>Agent referral</option><option>Open house</option></datalist></label>
   <label class="f"><span>Close / paid date</span><input type="date" name="closeDate" value="${esc(d.closeDate)}"></label><label class="f wide"><span>Notes</span><textarea name="notes" rows="2">${esc(d.notes)}</textarea></label></div>
-  <div class="mf">${id ? '<button type="button" class="btn ghost" data-del>Delete</button>' : ''}<button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form>`);
+  <div class="mf">${id ? `<button type="button" class="btn ghost" data-act="deal-merge-pick" data-id="${d.id}">Merge with another card</button>${d.srcType === 'contact' && byId('contacts', d.srcId) ? `<button type="button" class="btn ghost" data-act="open-contact" data-close="1" data-id="${d.srcId}">Open contact</button>` : ''}<button type="button" class="btn ghost" data-del>Delete</button>` : ''}<button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save</button></div></form>`);
   const fillStages = () => { const t = $('#dtype').value; $('#dstage').innerHTML = [...STAGES[t], 'Lost'].map(s => `<option${s === d.stage ? ' selected' : ''}>${s}</option>`).join(''); };
   fillStages(); $('#dtype').onchange = fillStages;
   b.querySelector('[data-x]').onclick = closeModal;
@@ -176,7 +178,7 @@ function dailyTargets() {
 function weekly(fn, weeksBack) { const end = addDays(today(), -weeksBack * 7), start = addDays(end, -6); return S.acts.filter(a => a.at >= start && a.at <= end && fn(a)).length; }
 views.goals = (main) => {
   const s = S.settings; const yr = String(new Date().getFullYear()); const SOI = activeSOI();
-  const soiN = SOI.length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = 0; /* inspections are a deal stage now, not income */
+  const soiN = goalSOI().length; const soiG = soiGCI(soiN); const f = expFunnel(); const insG = 0; /* inspections are a deal stage now, not income */
   const proj = soiG + f.gci + insG; const gap = s.goal.gci - proj; const tgt = dailyTargets();
   const closed = S.deals.filter(d => isClosed(d) && (d.closeDate || d.updated || '').startsWith(yr));
   const closedBy = src => closed.filter(src).reduce((a, d) => a + dealGCI(d), 0);
@@ -211,7 +213,7 @@ views.goals = (main) => {
   <p class="small muted" style="margin-top:6px">Averages per person, from history only. "Your plan" is the rhythm you set below for touches you make yourself.</p>
   <h2>Where the money comes from</h2>
   <div class="tablewrap"><table class="tbl"><thead><tr><th>Leg</th><th>Driver</th><th class="n">Projected</th><th class="n">Closed YTD</th><th style="width:30%">Share of goal</th></tr></thead><tbody>
-  <tr><td><b>Sphere</b></td><td class="wrap">${soiN} people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
+  <tr><td><b>Sphere</b></td><td class="wrap">${soiN} first-tier people × ${s.soi.yieldPct}% a year × ${fmtK(s.soi.price)} × ${s.soi.commPct}%${soiN < s.soi.target ? ` · <span class="warn-t">${s.soi.target - soiN} short of ${s.soi.target}</span>` : ''}</td><td class="n">${fmtK(soiG)}</td><td class="n">${fmtK(cSOI)}</td><td><div class="bar t2"><i style="width:${clamp(soiG / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
   <tr><td><b>Expired listings</b></td><td class="wrap">${s.exp.perMonth} expireds a month → ${Math.round(f.appts)} appointments → ${Math.round(f.listings)} listings → ${Math.round(f.sold)} sold</td><td class="n">${fmtK(f.gci)}</td><td class="n">${fmtK(cExp)}</td><td><div class="bar"><i style="width:${clamp(f.gci / s.goal.gci * 100, 0, 100)}%"></i></div></td></tr>
   </tbody></table></div>
   ${gap > 0 ? `<div class="callout warn" style="margin-top:10px"><b>To close the ${fmtK(gap)} gap</b>, any one of these gets you there: grow your sphere by <b>${soiPeopleFor(gap)} people</b>, or work <b>${Math.ceil(gap / (f.gci / s.exp.perMonth || 1))} more expireds a month</b>.</div>` : ''}
@@ -224,7 +226,7 @@ views.goals = (main) => {
   <div class="grid3" style="margin-top:10px">${num('touchGoal', s.touchGoal, 1, 'Touches a year goal')}</div></div>
   <div class="cols3" style="margin-top:14px">
    <div class="card calc"><h3 style="margin-top:0">Goal</h3>${num('goal.gci', s.goal.gci, 1000, 'Annual GCI goal ($)')}</div>
-   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
+   <div class="card calc"><h3 style="margin-top:0">Sphere</h3>${num('soi.target', s.soi.target, 1, 'Sphere size target (1st tier people)')}${num('soi.yieldPct', s.soi.yieldPct, .1, '% of sphere that transacts or refers each year')}${num('soi.price', s.soi.price, 5000, 'Average sale price ($)')}${num('soi.commPct', s.soi.commPct, .1, 'Commission per side (%)')}</div>
    <div class="card calc"><h3 style="margin-top:0">Expireds</h3>${num('exp.perMonth', s.exp.perMonth, 1, 'Expireds worked a month')}${num('exp.contactPct', s.exp.contactPct, 1, '% you reach')}${num('exp.apptPct', s.exp.apptPct, 1, '% of conversations → appointment')}${num('exp.listPct', s.exp.listPct, 1, '% of appointments → listing')}${num('exp.soldPct', s.exp.soldPct, 1, '% of listings that sell')}${num('exp.price', s.exp.price, 5000, 'Average list price ($)')}${num('exp.commPct', s.exp.commPct, .1, 'Listing commission (%)')}</div>
   </div></div>`;
   $$('[data-set]').forEach(inp => inp.onchange = () => { const path = inp.dataset.set.split('.'); let o = S.settings; while (path.length > 1) { const k = path.shift(); o = o[k]; } o[path[0]] = +inp.value || 0; save(); rerender(); });

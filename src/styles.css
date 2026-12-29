@@ -268,3 +268,6 @@ body.authmode .app { visibility: hidden; }
 .soc-chip.st-review, .soc-chip.st-editing { background: var(--honey-soft); } .soc-chip.st-scheduled { background: var(--sage-soft); } .soc-chip.st-posted { background: var(--sage-soft); opacity: .8; } .soc-chip.st-ext { background: transparent; border-style: dashed; cursor: default; }
 .soc-add { margin-top: auto; align-self: flex-start; border: 1px dashed var(--rule); background: transparent; color: var(--muted); border-radius: 6px; width: 28px; height: 24px; cursor: pointer; font: 600 .9rem var(--body); }
 @media (max-width: 760px) { .soc-cal { grid-template-columns: minmax(0, 1fr); } .soc-day { min-height: 0; } .soc-day.past { display: none; } }
+
+/* several phone numbers on a card */
+.phonerow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; } .phonerow input { flex: 1 1 160px; width: auto; min-width: 140px; }
