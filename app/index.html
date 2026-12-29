@@ -2891,7 +2891,7 @@ document.addEventListener('click', e => {
    done: those who didn't opt in to calls get "Reach out yourself".
    Porchside sends nothing to them.
    ============================================================ */
-Object.assign(ACT_KINDS, { goalspage: 'Filled out your goals page' }); NOT_TOUCH.add('goalspage');
+Object.assign(ACT_KINDS, { goalspage: 'Filled out your goals page', mlsintake: 'Added from your MLS expired search' }); NOT_TOUCH.add('goalspage'); NOT_TOUCH.add('mlsintake');
 const SITUATIONS = { expired: 'Listing ended', fisbo: 'Selling on their own', other: 'Something else' };
 let goalsPulled = 0, goalsBusy = false;
 async function pullGoals(force) {
@@ -2905,6 +2905,10 @@ async function pullGoals(force) {
     const { data, error } = await sb.from('seller_intake').select('*').order('received_at').limit(5000);
     if (error || !data || !data.length) return;
     S.intake = S.intake || [];
+    /* One-time repair: earlier imports logged a note, which moved untouched sellers to Working */
+    let fixed = 0;
+    for (const x of S.intake) { if (x.statusFixed) continue; x.statusFixed = true; const e = byId('expireds', x.expId); if (e && e.status === 'working' && !e.attempts && !S.acts.some(a => a.tid === e.id && !['note', 'mlsintake', 'goalspage'].includes(a.kind))) { e.status = 'new'; e.lastTouch = ''; fixed++; } }
+    if (fixed) save();
     const ids = [], unmarked = [];
     for (const r of data) {
       if (!r.imported_at) unmarked.push(r.id);
@@ -2919,9 +2923,10 @@ async function pullGoals(force) {
         price: r.list_price || 0, dom: 0, expDate: r.expired_on || '', beds: 0, baths: 0, sqft: 0, listAgent: '', status: 'new', attempts: 0, lastTouch: '', notes: note, created: today(), source: mls ? 'MLS expired' : 'Goals page' };
       S.expireds.unshift(e);
       S.intake.unshift({ id: uid(), rowId: r.id, expId: e.id, at, consent: !!r.consent, consentText: r.consent_text || '', situation: r.situation || '', timeline: r.timeline || '', goal: r.goal || '', source: r.source || '', mls, done: false });
-      logAct('expired', e.id, mls ? 'note' : 'goalspage', mls ? '' : r.consent ? 'optin' : 'nooptin', note);
+      logAct('expired', e.id, mls ? 'mlsintake' : 'goalspage', mls ? '' : r.consent ? 'optin' : 'nooptin', note);
+      e.status = 'new'; e.lastTouch = ''; /* being added isn't a touch: a new seller stays New until you reach out */
     }
-    if (!ids.length && !unmarked.length) return;
+    if (!ids.length && !unmarked.length) { if (fixed && (route === 'today' || route === 'expireds')) rerender(); return; }
     if (ids.length) {
       save();
       /* Save to the account now, not after the usual delay, and mark rows imported only once that worked */
@@ -2929,7 +2934,7 @@ async function pullGoals(force) {
     }
     const mark = unmarked.filter(id => S.intake.some(x => x.rowId === id) || ids.includes(id));
     if (mark.length) await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', mark);
-    if (ids.length && (route === 'today' || route === 'expireds')) rerender();
+    if ((ids.length || fixed) && (route === 'today' || route === 'expireds')) rerender();
   } catch (e) { /* try again on the next visit to Today */ }
   finally { goalsBusy = false; }
 }
