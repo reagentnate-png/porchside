@@ -100,7 +100,7 @@ views.expireds = (main) => {
   const f = expFunnel(); const s = S.settings.exp;
   const acts = S.acts.filter(a => a.type === 'expired' && daysBetween(a.at, today()) < 30);
   const calls = acts.filter(a => a.kind === 'call').length, convs = acts.filter(a => a.outcome === 'conv' || a.outcome === 'appt').length, appts = acts.filter(a => a.outcome === 'appt').length;
-  const listings = S.deals.filter(d => d.type === 'listing' && d.source === 'Expired' && ['Signed', 'Active', 'Under contract', 'Closed'].includes(d.stage) && (d.created || '').startsWith(yr)).length;
+  const listings = S.deals.filter(d => d.type === 'listing' && d.source === 'Expired' && [...PREP_STAGES, ...PENDING_STAGES, 'Closed'].includes(d.stage) && (d.created || '').startsWith(yr)).length;
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Leg two: listings from expireds</div><h1>Expired listing outreach</h1>
   <p class="lede">These owners already raised their hand: they wanted to sell and it didn't happen. Call <b>the day it expires</b>, follow a 14-day plan, and win the listing. Listings keep you in business when the market slows.</p></div>

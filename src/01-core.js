@@ -207,12 +207,17 @@ function expFunnel(s = S.settings.exp) {
 }
 
 /* ---------- deals ---------- */
-const DEAL_TYPES = { listing: 'Listing', buyer: 'Buyer', inspection: 'Inspection' };
+const DEAL_TYPES = { listing: 'Listing', buyer: 'Buyer' };
 const STAGES = {
-  listing: ['Appointment', 'Signed', 'Active', 'Under contract', 'Closed'],
-  buyer: ['Consult', 'Signed', 'Showing', 'Under contract', 'Closed'],
-  inspection: ['Booked', 'Inspected', 'Report sent', 'Paid']
+  listing: ['Appointment', 'Signed', 'Photography', 'Staging', 'Coming soon', 'Active', 'Under contract', 'Inspection', 'Mortgage contingency', 'Clear to close', 'Closed'],
+  buyer: ['Consult', 'Signed', 'Showing', 'Under contract', 'Inspection', 'Mortgage contingency', 'Clear to close', 'Closed']
 };
+/* From an accepted purchase agreement up to closing: these count as pending GCI */
+const PENDING_STAGES = ['Under contract', 'Inspection', 'Mortgage contingency', 'Clear to close'];
+const isPending = d => PENDING_STAGES.includes(d.stage);
+const PREP_STAGES = ['Signed', 'Photography', 'Staging', 'Coming soon', 'Active'];
+/* Each Porchside stage and the Lofty transaction stage it matches (Lofty's list is fixed and can't be edited) */
+const LOFTY_STAGE = { Consult: 'Buyer Consultation', Showing: 'Showing', Appointment: 'Appt Set', Signed: 'Signed', Photography: 'Pre-Contract', Staging: 'Pre-Contract', 'Coming soon': 'Pre-Contract', Active: 'Active', 'Under contract': 'Under Contract', Inspection: 'Pending Inspection', 'Mortgage contingency': 'Loan Commitment', 'Clear to close': 'Closing Scheduled', Closed: 'Closed', Lost: 'Cancelled' };
 const isClosed = d => d.stage === 'Closed' || d.stage === 'Paid';
 function dealGCI(d) { return d.type === 'inspection' ? (+d.fee || S.settings.goal.inspFee) : (+d.price || 0) * (+d.commPct || 2.5) / 100; }
 function ensureDealFromExpired(e) {
@@ -318,10 +323,7 @@ function sampleData() {
     { type: 'listing', name: 'Hollis · 27760 Joy Rd', stage: 'Appointment', price: 315000, commPct: 2.5, source: 'Expired' },
     { type: 'buyer', name: 'Novak family', stage: 'Showing', price: 340000, commPct: 2.5, source: 'SOI' },
     { type: 'buyer', name: 'Ortega · first home', stage: 'Under contract', price: 229000, commPct: 2.5, source: 'Instagram' },
-    { type: 'listing', name: 'Ellison · 9021 Haggerty Rd', stage: 'Closed', price: 412000, commPct: 2.5, source: 'SOI', closeDate: addDays(t0, -40) },
-    { type: 'inspection', name: 'Inspection · 553 Wayne Rd', stage: 'Booked', fee: 425, source: 'Agent referral' },
-    { type: 'inspection', name: 'Inspection · 18240 Six Mile Rd', stage: 'Paid', fee: 450, source: 'Agent referral', closeDate: addDays(t0, -9) },
-    { type: 'inspection', name: 'Inspection · 7712 Lilley Rd', stage: 'Report sent', fee: 400, source: 'SOI' }
+    { type: 'listing', name: 'Ellison · 9021 Haggerty Rd', stage: 'Closed', price: 412000, commPct: 2.5, source: 'SOI', closeDate: addDays(t0, -40) }
   ].map(d => ({ id: uid(), created: addDays(t0, -int(5, 60)), updated: addDays(t0, -int(0, 14)), closeDate: '', ...d }));
   const plans = [
     { name: 'Expired: 14-day blitz', audience: 'expired', repeat: false, steps: [
