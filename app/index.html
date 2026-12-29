@@ -2894,6 +2894,36 @@ document.addEventListener('click', e => {
 Object.assign(ACT_KINDS, { goalspage: 'Filled out your goals page', mlsintake: 'Added from your MLS expired search' }); NOT_TOUCH.add('goalspage'); NOT_TOUCH.add('mlsintake');
 const SITUATIONS = { expired: 'Listing ended', fisbo: 'Selling on their own', other: 'Something else' };
 let goalsPulled = 0, goalsBusy = false;
+/* Expired owners from the MLS search start with a letter to their mailing address. The letter is a
+   starter draft: swap in a letter from your brand package any time by editing the plan in Touch plans. */
+const LETTER_PLAN = 'expLetter';
+const LETTER_BODY = 'Mail to: {owner}\n{mailto}\n\nDear {first},\n\nI noticed your home on {street} came off the market without selling. That can be frustrating, especially after the work of getting it ready.\n\nI\'m not writing to pitch you. I\'d like to understand your goals first: whether you still want to sell, on what timeline, and what got in the way last time. Some owners decide to wait, some want a fresh plan, and some just want an honest second opinion. Any of those is fine with me.\n\nIf you\'d like to talk it through, call or text me at {phone}.\n\n{agent}\n{brokerage}\n\nIf your home is currently listed with another agent, please disregard this letter.';
+function letterPlan() {
+  let p = S.plans.find(x => x.key === LETTER_PLAN);
+  if (!p) { p = { id: uid(), key: LETTER_PLAN, name: 'Expired owner: letter first', audience: 'expired', repeat: false, steps: [
+    { day: 0, kind: 'mailer', title: 'Send a letter', body: LETTER_BODY },
+    { day: 7, kind: 'doorknock', title: 'Door knock if the owner lives there', body: 'Only if the letter went to the property itself. Bring a one-page sheet of recent solds nearby. Ask about their goals, not the listing.' },
+    { day: 14, kind: 'mailer', title: 'Send a follow-up letter', body: 'Mail to: {owner}\n{mailto}\n\nDear {first},\n\nA quick follow-up on my letter about {street}. If selling is still on your mind, I\'d be glad to share what similar homes nearby sold for and what I\'d do differently. No pressure either way.\n\n{agent} · {phone}\n{brokerage}' },
+    { day: 21, kind: 'task', title: 'Find a phone number and check Do Not Call', body: 'Look the owner up in Forewarn. Run any number through Do Not Call before calling.' }
+  ] }; S.plans.push(p); }
+  return p;
+}
+/* Start the letter plan for MLS expireds that haven't had it yet. Returns how many started. */
+function startLetters() {
+  const p = letterPlan(); let n = 0;
+  for (const e of S.expireds) {
+    if (e.source !== 'MLS expired') continue;
+    if (S.enroll.some(x => x.planId === p.id && x.tid === e.id)) continue;
+    S.enroll.push({ id: uid(), planId: p.id, type: 'expired', tid: e.id, start: today(), next: 0, status: 'active' }); n++;
+  }
+  return n;
+}
+const _mergeText0 = mergeText;
+mergeText = function (t, type, id) {
+  const x = (type === 'expired' && byId('expireds', id)) || {};
+  t = String(t || '').replace(/\{mailto\}/g, x.mailAddr || x.address || '').replace(/\{owner\}/g, x.owner || 'Homeowner').replace(/\{phone\}/g, (S.settings && S.settings.phone) || '[your phone: add it in Settings]');
+  return _mergeText0(t, type, id);
+};
 async function pullGoals(force) {
   if (goalsBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
   if (!force && Date.now() - goalsPulled < 5 * 60 * 1000) return;
@@ -2908,7 +2938,8 @@ async function pullGoals(force) {
     /* One-time repair: earlier imports logged a note, which moved untouched sellers to Working */
     let fixed = 0;
     for (const x of S.intake) { if (x.statusFixed) continue; x.statusFixed = true; const e = byId('expireds', x.expId); if (e && e.status === 'working' && !e.attempts && !S.acts.some(a => a.tid === e.id && !['note', 'mlsintake', 'goalspage'].includes(a.kind))) { e.status = 'new'; e.lastTouch = ''; fixed++; } }
-    if (fixed) save();
+    const started0 = startLetters();
+    if (fixed || started0) save();
     const ids = [], unmarked = [];
     for (const r of data) {
       if (!r.imported_at) unmarked.push(r.id);
@@ -2926,7 +2957,8 @@ async function pullGoals(force) {
       logAct('expired', e.id, mls ? 'mlsintake' : 'goalspage', mls ? '' : r.consent ? 'optin' : 'nooptin', note);
       e.status = 'new'; e.lastTouch = ''; /* being added isn't a touch: a new seller stays New until you reach out */
     }
-    if (!ids.length && !unmarked.length) { if (fixed && (route === 'today' || route === 'expireds')) rerender(); return; }
+    if (ids.length) startLetters();
+    if (!ids.length && !unmarked.length) { if ((fixed || started0) && (route === 'today' || route === 'expireds')) rerender(); return; }
     if (ids.length) {
       save();
       /* Save to the account now, not after the usual delay, and mark rows imported only once that worked */
@@ -2934,7 +2966,7 @@ async function pullGoals(force) {
     }
     const mark = unmarked.filter(id => S.intake.some(x => x.rowId === id) || ids.includes(id));
     if (mark.length) await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', mark);
-    if ((ids.length || fixed) && (route === 'today' || route === 'expireds')) rerender();
+    if ((ids.length || fixed || started0) && (route === 'today' || route === 'expireds')) rerender();
   } catch (e) { /* try again on the next visit to Today */ }
   finally { goalsBusy = false; }
 }
