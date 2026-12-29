@@ -32,7 +32,7 @@ views.soi = (main) => {
   <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Past due only</button>
   <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
   <select id="soisrc" aria-label="Lead source"><option value="">Every source</option>${[...new Set(S.contacts.map(c => leadSource(c, 'contact')).filter(Boolean))].sort().map(x => `<option${soiUI.src === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
-  <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
+  <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option><option value="move"${soiUI.sort === 'move' ? ' selected' : ''}>Most likely to move</option></select></div>
   <div id="soibulk"></div><div id="soidupe"></div><div id="soitable"></div>
   <p class="small muted" style="margin-top:8px">Smart lists match the ones in your Lofty playbook. Change tier rhythms in Goals.</p>
   </div>`;
@@ -52,7 +52,7 @@ function soiFiltered() {
     return true;
   });
   const od = c => TIERS.includes(c.tier) ? overdueDays(c) : -999;
-  const by = { due: (a, b) => od(b) - od(a), name: (a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''), tier: (a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9) || (a.last || '').localeCompare(b.last || ''), touches: (a, b) => touchesThisYear(a).mine - touchesThisYear(b).mine, bday: (a, b) => (nextBirthday(a.birthday) || '9').localeCompare(nextBirthday(b.birthday) || '9') };
+  const by = { due: (a, b) => od(b) - od(a), name: (a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''), tier: (a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9) || (a.last || '').localeCompare(b.last || ''), touches: (a, b) => touchesThisYear(a).mine - touchesThisYear(b).mine, bday: (a, b) => (nextBirthday(a.birthday) || '9').localeCompare(nextBirthday(b.birthday) || '9'), move: (a, b) => sphereScore(b).score - sphereScore(a).score };
   return list.sort(by[soiUI.sort] || by.due);
 }
 function drawSoiTable() {
