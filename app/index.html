@@ -789,6 +789,7 @@ function openContact(id) {
   <div class="inline small" style="margin-bottom:10px">${tierSel}${c.source ? `<span class="tag">${esc(c.source)}</span>` : ''}${c.pastClient ? '<span class="tag good">Past client</span>' : ''}${isPartner(c) ? '<span class="tag acc">Partner</span>' : ''}${c.dnc ? '<span class="tag crit">Do not contact</span>' : ''}${c.paused ? '<span class="tag warn">Paused</span>' : ''}</div>
   <div class="inline" style="margin-bottom:12px">${c.phone ? `<a class="btn pri sm" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a>` : ''}${c.email ? `<a class="btn sm" href="mailto:${esc(c.email)}">Email</a>` : ''}${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div>
   ${c.paused ? `<div class="callout warn" style="margin-bottom:12px"><b>Check-ins paused</b> since ${niceDate(c.paused.since)}${c.paused.reason ? ': ' + esc(c.paused.reason) : ''}<div class="small muted">No calls, videos, pop-bys or plan steps come due for them. They come back automatically when they save a home, search or ask for something in Lofty, book an appointment, change stage, or you log a conversation.</div><div class="inline" style="margin-top:8px"><button class="btn sm pri" data-act="resume-contact" data-id="${c.id}">Resume check-ins</button></div></div>` : ''}
+  ${typeof enrichCardHtml === 'function' ? enrichCardHtml(c) : ''}
   ${c.handoff ? `<div class="callout${c.handoff === 'pending' ? '' : ' good'}" style="margin-bottom:12px"><b>${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</b><div class="small muted">${c.handoff === 'pending' ? 'Waiting to go to Lofty. ' + esc(NEXT_MOVE[c.timeline] || '') + '.' : c.handoff === 'sent' ? (() => { const st = handoffState(c); return `In Lofty since ${niceDate(c.handoffSent)}${handoffPlans(c).length ? ' on ' + handoffPlans(c).map(esc).join(' + ') : ''}. <b class="${st.ok ? 'good-t' : 'crit-t'}">${esc(st.why)}.</b>${c.loftyTaskId ? ` Follow-up task ${c.handoffTaskDone ? 'done' : 'due ' + niceDate(c.handoffDue)}.` : ''}`; })() : 'In Lofty since ' + niceDate(c.handoffDone || c.handoffAt) + '. Lofty runs the sales follow-up; keep your relationship touches going here.'}</div><div class="inline" style="margin-top:6px">${loftyTags(c).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div><div class="inline" style="margin-top:8px"><button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy Lofty tags</button>${c.handoff === 'pending' ? (relayOn() ? `<button class="btn sm pri" data-act="send-lofty" data-id="${c.id}">Send to Lofty</button><button class="btn sm ghost" data-act="handoff-done" data-id="${c.id}">I did it in Lofty</button>` : `<button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>`) : ''}${c.handoff === 'sent' ? `<button class="btn sm ghost" data-act="ho-close" data-id="${c.id}">Done watching</button>` : ''}<button class="btn sm ghost" data-act="hand-raise" data-id="${c.id}">Update</button></div></div>` : `<button class="btn" style="width:100%;margin-bottom:12px" data-act="hand-raise" data-id="${c.id}">They raised a hand: buying, selling or investing</button>`}
   ${c.tier ? `<h3>Relationship rhythm</h3><ul class="rhythm">${Object.entries(rh).map(([b, iv]) => { const due = bucketDue(c, b); const n = daysBetween(due, today()); return `<li><span>${BUCKETS[b].label}</span><small>${RH_WORDS(iv)[0].toUpperCase() + RH_WORDS(iv).slice(1)} · last ${ago(lt[b])}</small><b class="${n > 0 ? (n > 14 ? 'crit-t' : 'warn-t') : 'good-t'}">${n > 0 ? n + 'd past due' : n === 0 ? 'due today' : 'next ' + niceDate(due)}</b></li>`; }).join('')}</ul>
   <div class="small" style="margin-top:8px"><b>${tY.total}</b> touches in the last 12 months <span class="muted">(${tY.mine} logged here${tY.lofty ? ', ' + tY.lofty + ' reported by Lofty' : ''})</span></div><div class="progress${tY.total >= goal ? '' : ' acc'}" style="margin-top:4px"><i style="width:${clamp(tY.total / goal * 100, 0, 100)}%"></i></div>` : '<div class="callout warn" style="margin-bottom:8px"><b>No tier yet.</b> <span class="small muted">Give them a tier to start a touch rhythm.</span></div>'}
@@ -934,6 +935,7 @@ views.today = (main) => {
   ${wakesSection()}
   ${loftyTodaySection()}
   ${typeof goalsTodaySection === 'function' ? goalsTodaySection() : ''}
+  ${typeof enrichTodaySection === 'function' ? enrichTodaySection() : ''}
   ${T.handoffs.length ? `<h2 id="handoffs">Hand these to Lofty</h2><ul class="rows">${T.handoffs.map(c => `<li class="row sev-3"><span class="tier ${tierCls(c.tier)}">${c.tier || '—'}</span><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${(c.paths || [c.path]).map(p => PATHS[p]).join(' + ')}, ${esc(TIMELINES[c.timeline] || '')}</div><div class="row-s">${esc(NEXT_MOVE[c.timeline] || '')}. Apply in Lofty: ${loftyTags(c).filter(x => /^(Path-|Seller-|Buyer-|Investor-|Timeline-)/.test(x)).map(x => `<span class="tag">${esc(x)}</span>`).join(' ')}</div></div><div class="row-act">${relayOn() ? `<button class="btn sm pri" data-act="send-lofty" data-id="${c.id}">Send to Lofty</button><button class="btn sm ghost" data-act="handoff-done" data-id="${c.id}" title="You already set them up in Lofty by hand">I did it in Lofty</button>` : `<button class="btn sm" data-act="copy-tags" data-id="${c.id}">Copy tags</button><button class="btn sm pri" data-act="handoff-done" data-id="${c.id}">Done in Lofty</button>`}</div></li>`).join('')}</ul>` : ''}
   ${handoffWatchSection()}
   <div class="split" style="margin-top:4px"><div>
@@ -1153,7 +1155,7 @@ views.pipeline = (main) => {
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Pipeline</div><h1>Deals in motion</h1><p class="lede">Drag a card to move it. Inspections live here too, so the income that carries you between closings is in the same place.</p></div>
   <div class="inline"><div class="seg">${Object.entries(DEAL_TYPES).map(([k, v]) => `<button class="${pipeType === k ? 'on' : ''}" data-act="pipe-type" data-t="${k}">${v}s</button>`).join('')}</div><button class="btn pri" data-act="add-deal">Add a deal</button></div></div>
-  <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection').reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year (incl. inspections)</span></div><div class="tile"><b>${closedYTD.filter(d => d.type === 'inspection').length}</b><span>inspections paid this year</span></div></div>
+  <div class="tiles" style="margin-bottom:16px"><div class="tile acc"><b>${listingsActive}</b><span>listings signed or active</span></div><div class="tile"><b>${fmtK(open.filter(d => d.type !== 'inspection' && d.stage === 'Under contract').reduce((a, d) => a + dealGCI(d), 0))}</b><span>pending sales GCI (under contract)</span></div><div class="tile good"><b>${fmtK(closedYTD.reduce((a, d) => a + dealGCI(d), 0))}</b><span>closed this year (incl. inspections)</span></div><div class="tile"><b>${closedYTD.filter(d => d.type === 'inspection').length}</b><span>inspections paid this year</span></div></div>
   <div class="board">${cols.map(st => { const list = deals.filter(d => d.stage === st); return `<section class="bcol" data-stage="${esc(st)}"><h3>${esc(st)} <small>${list.length}${list.length ? ' · ' + fmtK(list.reduce((a, d) => a + dealGCI(d), 0)) : ''}</small></h3>${list.map(d => `<article class="bcard" draggable="true" data-deal="${d.id}" data-act="edit-deal" data-id="${d.id}" tabindex="0"><b>${esc(d.name)}</b><small>${d.type === 'inspection' ? fmt$(dealGCI(d)) + ' fee' : (d.price ? fmtK(d.price) + ' · ' : '') + fmtK(dealGCI(d)) + ' GCI'}</small><div class="inline"><span class="tag${d.source === 'Expired' ? ' acc' : ''}">${esc(d.source || '—')}</span><small>${ago(d.updated || d.created)}</small></div></article>`).join('')}</section>`; }).join('')}</div>
   </div>`;
   let dragId = null;
@@ -2931,6 +2933,76 @@ document.addEventListener('click', ev => {
   ev.preventDefault(); ev.stopPropagation();
   const x = (S.intake || []).find(i => i.id === a.dataset.id); if (!x) return;
   x.done = true; x.doneAt = today(); save(); toast('Marked done'); rerender();
+}, true);
+
+/* ============================================================
+   Filling in missing contact info.
+   A weekly helper looks only in your own records (your mail, your Drive
+   closing files, your Lofty records) for sphere contacts missing an
+   address, phone or email, and leaves what it finds in the table
+   contact_suggestions with where it found it. Nothing changes on a card
+   until you tap Use it. Anyone still missing info is on one list you can
+   look up yourself and type in.
+   ============================================================ */
+Object.assign(ACT_KINDS, { enrich: 'Filled in contact info' }); NOT_TOUCH.add('enrich');
+const ENRICH_FIELDS = { address: 'Mailing address', phone: 'Phone', email: 'Email' };
+let enrichList = [], enrichAt = 0, enrichBusy = false;
+function enrichPull(force) {
+  if (enrichBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
+  if (!force && Date.now() - enrichAt < 5 * 60 * 1000) return;
+  enrichBusy = true;
+  sb.from('contact_suggestions').select('id, contact_id, field, value, source, found_at').eq('status', 'open').order('found_at')
+    .then(({ data, error }) => { enrichAt = Date.now(); if (!error && data) { enrichList = data.filter(r => byId('contacts', r.contact_id)); if (route === 'today' || detailOpen) { rerender(); if (detailOpen && typeof reopenDetail === 'function') reopenDetail(); } } })
+    .catch(() => { enrichAt = Date.now(); })
+    .finally(() => { enrichBusy = false; });
+}
+const enrichFor = id => enrichList.filter(r => r.contact_id === id);
+async function enrichDecide(rowId, use) {
+  const r = enrichList.find(x => x.id === rowId); if (!r) return;
+  const c = byId('contacts', r.contact_id);
+  if (use && c) {
+    const v = r.field === 'phone' ? normPhone(r.value) : String(r.value).trim();
+    c[r.field] = v; logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
+  }
+  enrichList = enrichList.filter(x => x.id !== rowId);
+  try { await sb.from('contact_suggestions').update({ status: use ? 'approved' : 'dismissed', decided_at: new Date().toISOString() }).eq('id', rowId); } catch (e) {}
+  toast(use ? 'Added to their card' : 'Dismissed'); rerender(); if (typeof reopenDetail === 'function') reopenDetail();
+}
+function enrichRow(r) {
+  const c = byId('contacts', r.contact_id) || {}; const has = c[r.field];
+  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">Found in ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
+}
+/* Who in your sphere is still missing a mailing address or phone, closest tier first */
+function missingInfo() {
+  return activeSOI().filter(c => !c.address || !c.phone)
+    .sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || (b.pastClient ? 1 : 0) - (a.pastClient ? 1 : 0) || fullName(a).localeCompare(fullName(b)));
+}
+function enrichTodaySection() {
+  setTimeout(() => enrichPull(false), 0);
+  const open = enrichList.slice(0, 10);
+  const miss = missingInfo(); const close = miss.filter(c => c.tier !== '3rd+').length;
+  if (!open.length && !close) return '';
+  return `<h2 id="enrich">Fill in missing info</h2>${open.length ? `<p class="small muted" style="margin:-4px 0 8px">Found in your own records. Nothing goes on a card until you tap.${enrichList.length > open.length ? ` Showing 10 of ${enrichList.length}.` : ''}</p><ul class="rows">${open.map(enrichRow).join('')}</ul>` : ''}
+  ${close ? `<p class="small" style="margin-top:8px">${close === 1 ? '1 person' : close + ' people'} in your 1st and 2nd tiers still ${close === 1 ? 'has' : 'have'} no address or phone. <button class="linkb" data-act="enrich-missing">See who</button></p>` : ''}`;
+}
+function enrichCardHtml(c) {
+  setTimeout(() => enrichPull(false), 0);
+  const rows = enrichFor(c.id); if (!rows.length) return '';
+  return `<div class="callout" style="margin-bottom:12px"><b>Found in your records</b><ul class="rows" style="margin-top:6px">${rows.map(enrichRow).join('')}</ul></div>`;
+}
+function enrichMissingModal() {
+  const miss = missingInfo(); const list = miss.filter(c => c.tier !== '3rd+'); const rest = miss.length - list.length;
+  const m = modal(`<h2>Still missing info</h2><p class="small muted">Your 1st and 2nd tier people with no mailing address or no phone. Look them up yourself and type what you find on their card.${rest ? ` ${rest} more in your 3rd+ tier are left off.` : ''}</p>
+  <ul class="rows">${list.slice(0, 100).map(c => `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button></div><div class="row-s">Missing ${[!c.address && 'address', !c.phone && 'phone'].filter(Boolean).join(' and ')}</div></div></li>`).join('')}</ul>
+  <div class="mf"><button class="btn" data-copy>Copy names</button><button class="btn pri" data-x>Close</button></div>`, { wide: true });
+  m.querySelector('[data-x]').onclick = closeModal;
+  m.querySelector('[data-copy]').onclick = () => { const t = list.map(fullName).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(`Copied ${list.length} names`), () => toast('Could not copy')); };
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act="enrich-use"],[data-act="enrich-skip"],[data-act="enrich-missing"]'); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  if (a.dataset.act === 'enrich-missing') { enrichMissingModal(); return; }
+  enrichDecide(a.dataset.id, a.dataset.act === 'enrich-use');
 }, true);
 
 /* ---------- init: runs last, after every module has loaded ---------- */
