@@ -325,3 +325,72 @@ document.addEventListener('click', ev => {
     case 'exp-bulk-merge': { const ids = [...expUI.sel]; if (ids.length === 2) { expUI.sel.clear(); expMergeReview(ids[0], ids[1]); } else toast('Select exactly two listings to merge'); break; }
   }
 });
+
+/* ============================================================
+   "Gone quiet": mark that someone stopped answering on a channel
+   (social, texts, email, calls). It's logged in their history, never
+   changes their tier, puts a marker on their card and on Today, and
+   suggests the other ways you have to reach them. Logging a real
+   conversation with them clears it. Add a channel to QUIET_CH to extend.
+   ============================================================ */
+const QUIET_CH = { social: 'social media', text: 'texts', email: 'email', call: 'calls' };
+Object.assign(ACT_KINDS, { quiet: 'Gone quiet', unquiet: 'Back in touch' }); NOT_TOUCH.add('quiet'); NOT_TOUCH.add('unquiet');
+const quietOn = (x, ch) => !!(x && x.quiet && x.quiet[ch]);
+const quietList = x => Object.keys(QUIET_CH).filter(ch => quietOn(x, ch));
+const isQuiet = x => quietList(x).length > 0;
+const quietWords = list => { const w = list.map(ch => QUIET_CH[ch]); return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1] : w[0] || ''; };
+function setQuiet(type, id, ch, on) {
+  const x = byId(type === 'expired' ? 'expireds' : 'contacts', id); if (!x || !QUIET_CH[ch]) return;
+  x.quiet = x.quiet || {};
+  if (on) x.quiet[ch] = today(); else delete x.quiet[ch];
+  if (!Object.keys(x.quiet).length) delete x.quiet;
+  /* written straight into history: it isn't a touch, so it doesn't change tier, status, attempts or when they're next due */
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type, tid: id, kind: on ? 'quiet' : 'unquiet', outcome: '', ch, note: on ? 'Gone quiet on ' + QUIET_CH[ch] : 'Back in touch on ' + QUIET_CH[ch] });
+  if (typeof bumpRhythm === 'function') bumpRhythm(); save();
+}
+/* A real conversation means they're back */
+const _logActQ = logAct;
+logAct = function (type, id, kind, outcome, note) {
+  const a = _logActQ.apply(this, arguments);
+  if (['conv', 'appt', 'attended'].includes(outcome) || ['referral', 'meeting', 'f2f', 'event'].includes(kind)) { const x = target(type, id); if (x && x.quiet) { delete x.quiet; save(); } }
+  return a;
+};
+/* Other ways to reach them, best first; what's missing says what to add */
+function quietSuggestions(x, type) {
+  const ph = allPhones(x)[0], go = [], need = [];
+  const btn = (kind, label, href) => href ? `<a class="btn sm" href="${href}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ''} data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="${kind}">${label}</a>` : `<button class="btn sm" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="${kind}">${label}</button>`;
+  if (!quietOn(x, 'call')) { if (ph) go.push(btn('call', 'Call', telHref(ph))); else need.push('a phone number to call or text'); }
+  if (type === 'expired') {
+    if (x.address) go.push(btn('doorknock', 'Door knock'));
+    go.push(btn('mailer', 'Send a letter'));
+  } else {
+    go.push(btn('meeting', 'Invite to coffee'));
+    if (x.address) { go.push(btn('popby', 'Pop-by')); go.push(btn('handnote', 'Handwritten note')); } else need.push('a mailing address for a pop-by or a handwritten note');
+  }
+  if (!quietOn(x, 'text') && ph) go.push(btn('text', 'Text', smsHref(ph)));
+  if (!quietOn(x, 'email')) { if (x.email) go.push(btn('email', 'Email', 'mailto:' + esc(x.email))); else if (type !== 'expired') need.push('an email'); }
+  if (type !== 'expired' && !quietOn(x, 'social')) { if (x.fb) go.push(btn('social', 'Facebook', esc(x.fb))); if (x.ig) go.push(btn('social', 'Instagram', esc(x.ig))); }
+  return { go, need };
+}
+function quietCardHtml(x, type) {
+  const q = quietList(x); if (!q.length) return '';
+  const s = quietSuggestions(x, type);
+  return `<div class="callout warn" style="margin-bottom:12px"><b>Gone quiet on ${quietWords(q)}</b><div class="small muted">${q.map(ch => `${QUIET_CH[ch][0].toUpperCase() + QUIET_CH[ch].slice(1)} since ${niceDate(x.quiet[ch])}`).join(' · ')}${type === 'contact' && x.tier ? ` · still ${esc(x.tier)} tier` : ''}. Try another way:</div><div class="inline" style="margin-top:8px">${s.go.join('')}</div>${s.need.length ? `<div class="small warn-t" style="margin-top:6px">Add ${s.need.length > 1 ? s.need.slice(0, -1).join(', ') + ' and ' + s.need[s.need.length - 1] : s.need[0]} to reach them more ways.</div>` : ''}</div>`;
+}
+function quietButtonsHtml(x, type) {
+  return `<div class="inline small" style="margin-top:8px"><span class="muted">They've gone quiet on:</span>${Object.entries(QUIET_CH).map(([ch, l]) => `<button class="btn sm${quietOn(x, ch) ? ' pri' : ''}" data-act="quiet-toggle" data-type="${type}" data-id="${x.id}" data-ch="${ch}" aria-pressed="${quietOn(x, ch)}" title="${quietOn(x, ch) ? 'Tap if they answer again on ' + l : 'Logs it, keeps their tier, and suggests other ways to reach them'}">${l[0].toUpperCase() + l.slice(1)}${quietOn(x, ch) ? ' ✓' : ''}</button>`).join('')}</div>`;
+}
+/* Today: people and owners who've gone quiet, with the next way to reach them */
+function quietTodaySection() {
+  const people = S.contacts.filter(c => isQuiet(c) && !c.dnc && !c.paused).sort((a, b) => (TIERS.indexOf(a.tier) + 1 || 9) - (TIERS.indexOf(b.tier) + 1 || 9));
+  const owners = (S.expireds || []).filter(e => isQuiet(e) && !['dead', 'listed', 'relisted'].includes(e.status));
+  if (!people.length && !owners.length) return '';
+  const row = (x, type) => { const s = quietSuggestions(x, type); return `<li class="row">${type === 'contact' ? `<span class="tier ${tierCls(x.tier)}">${x.tier || '—'}</span>` : '<span class="tag">Expired</span>'}<div class="row-main"><div class="row-t"><button class="namelink" data-act="${type === 'contact' ? 'open-contact' : 'open-expired'}" data-id="${x.id}">${esc(type === 'contact' ? fullName(x) : (x.owner || x.address || 'Owner'))}</button></div><div class="row-s">Gone quiet on ${quietWords(quietList(x))}${s.need.length ? ' · <span class="warn-t">needs ' + esc(s.need[0]) + '</span>' : ''}</div></div><div class="row-act">${s.go.slice(0, 3).join('')}</div></li>`; };
+  return `<h2 id="quiet">Gone quiet: try another way</h2><ul class="rows">${[...people.slice(0, 10).map(c => row(c, 'contact')), ...owners.slice(0, 5).map(e => row(e, 'expired'))].join('')}</ul>`;
+}
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-act="quiet-toggle"]'); if (!a) return; const d = a.dataset;
+  const x = byId(d.type === 'expired' ? 'expireds' : 'contacts', d.id); if (!x) return;
+  const on = !quietOn(x, d.ch); setQuiet(d.type, d.id, d.ch, on);
+  toast(on ? `Logged: gone quiet on ${QUIET_CH[d.ch]}. Their tier stays the same` : `Marked back in touch on ${QUIET_CH[d.ch]}`); rerender(); reopenDetail();
+});
