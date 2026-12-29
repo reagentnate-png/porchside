@@ -394,3 +394,104 @@ document.addEventListener('click', ev => {
   const on = !quietOn(x, d.ch); setQuiet(d.type, d.id, d.ch, on);
   toast(on ? `Logged: gone quiet on ${QUIET_CH[d.ch]}. Their tier stays the same` : `Marked back in touch on ${QUIET_CH[d.ch]}`); rerender(); reopenDetail();
 });
+
+/* ============================================================
+   Lead source: where each person, owner and deal came from, kept from
+   first contact through to closing so you can see which source pays.
+   ============================================================ */
+const LEAD_SOURCES = ['Sphere (SOI)', 'Past client', 'Referral', 'Agent referral', 'Expired listing', 'FISBO', 'Website', 'Open house', 'Facebook', 'Instagram', 'TikTok', 'YouTube', 'Lofty', 'Zillow or other portal', 'Door knock', 'Sign call', 'Investor', 'Builder', 'Other'];
+/* What a record's source reads as, from what it already holds */
+function leadSource(x, type) {
+  if (!x) return '';
+  if (type === 'expired') {
+    if (x.leadSrc) return x.leadSrc;
+    if (x.source === 'MLS expired' || (!x.source && x.mls)) return 'Expired listing';
+    if (x.source === 'Goals page') { const i = (S.intake || []).find(r => r.expId === x.id); return i && i.situation === 'fisbo' ? 'FISBO' : i && i.situation === 'expired' ? 'Expired listing' : 'Website'; }
+    return x.source || 'Expired listing';
+  }
+  if (type === 'deal') {
+    if (x.source && !['SOI', 'Expired'].includes(x.source)) return x.source;
+    const t = x.srcType === 'contact' ? byId('contacts', x.srcId) : x.srcType === 'expired' ? byId('expireds', x.srcId) : null;
+    return t ? leadSource(t, x.srcType) || 'Sphere (SOI)' : (x.source === 'SOI' ? 'Sphere (SOI)' : x.source === 'Expired' ? 'Expired listing' : x.source || '');
+  }
+  if (x.source === 'Nate SOI' || x.source === 'SOI' || x.source === 'Sphere list') return 'Sphere (SOI)';
+  return x.source || (x.pastClient ? 'Past client' : '');
+}
+const sourceList = () => `<datalist id="leadsrcs">${[...new Set([...LEAD_SOURCES, ...S.contacts.map(c => c.source), ...S.deals.map(d => d.source)].filter(Boolean))].map(s => `<option>${esc(s)}</option>`).join('')}</datalist>`;
+/* Goals: what each source has produced */
+function sourceReportHtml() {
+  const yr = String(new Date().getFullYear()); const rows = new Map();
+  const get = k => { k = k || 'Unknown'; if (!rows.has(k)) rows.set(k, { people: 0, owners: 0, open: 0, pending: 0, closed: 0, closedN: 0 }); return rows.get(k); };
+  S.contacts.forEach(c => { if (!c.dnc) get(leadSource(c, 'contact')).people++; });
+  (S.expireds || []).forEach(e => get(leadSource(e, 'expired')).owners++);
+  S.deals.forEach(d => { if (d.stage === 'Lost') return; const r = get(leadSource(d, 'deal')); if (isClosed(d)) { if ((d.closeDate || d.updated || '').startsWith(yr)) { r.closed += dealGCI(d); r.closedN++; } } else { r.open++; if (isPending(d)) r.pending += dealGCI(d); } });
+  const list = [...rows.entries()].sort((a, b) => b[1].closed - a[1].closed || b[1].pending - a[1].pending || b[1].open - a[1].open || (b[1].people + b[1].owners) - (a[1].people + a[1].owners));
+  return `<h2>Where your business comes from</h2><p class="lede" style="margin:-4px 0 10px">Every person, expired owner and deal keeps its lead source to closing. Set it on any card or deal.</p>
+  <div class="tablewrap"><table class="tbl"><thead><tr><th>Lead source</th><th class="n">People</th><th class="n">Expired owners</th><th class="n">Open deals</th><th class="n">Pending GCI</th><th class="n">Closed this year</th></tr></thead><tbody>${list.map(([k, r]) => `<tr><td><b>${esc(k)}</b></td><td class="n">${r.people || ''}</td><td class="n">${r.owners || ''}</td><td class="n">${r.open || ''}</td><td class="n">${r.pending ? fmtK(r.pending) : ''}</td><td class="n">${r.closedN ? `${fmtK(r.closed)} <span class="small muted">(${r.closedN})</span>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ============================================================
+   Life events: a new baby, a wedding, a new job and the like often come
+   before a move. One tap adds one to a person; it shows on their card,
+   on Today under Dates this week, and suggests a touch.
+   ============================================================ */
+const LIFE_EVENTS = {
+  baby: { label: 'New baby', touch: 'handnote', say: 'Send a handwritten congratulations note or drop off a small gift. Growing families often need more room.', move: true },
+  expecting: { label: 'Expecting', touch: 'text', say: 'Text congratulations. A growing family often starts looking for more space.', move: true },
+  engaged: { label: 'Engaged', touch: 'text', say: 'Text congratulations. Couples often buy their first home together after a wedding.', move: true },
+  married: { label: 'Married', touch: 'handnote', say: 'Send a congratulations card.', move: true },
+  together: { label: 'Moving in together', touch: 'call', say: 'Call to congratulate them and ask whose place they\'re keeping.', move: true },
+  divorce: { label: 'Divorce or separation', touch: 'call', say: 'Check in privately and kindly. Only talk about the house if they bring it up.', move: true },
+  job: { label: 'New job', touch: 'text', say: 'Text congratulations and ask how the commute is.', move: true },
+  promotion: { label: 'Promotion', touch: 'text', say: 'Text congratulations.', move: false },
+  relocating: { label: 'Relocating', touch: 'call', say: 'Call: they may need to sell here, buy there, or both. You can refer the other side.', move: true },
+  retired: { label: 'Retiring', touch: 'call', say: 'Call to congratulate them. Retirement is a common time to downsize.', move: true },
+  emptynest: { label: 'Kids moving out', touch: 'call', say: 'Call to check in. An empty nest is a common time to downsize.', move: true },
+  graduation: { label: 'Graduation', touch: 'handnote', say: 'Send a congratulations card. New grads often rent or buy soon.', move: false },
+  loss: { label: 'Loss in the family', touch: 'handnote', say: 'Send a handwritten sympathy note. Nothing about real estate.', move: false },
+  home: { label: 'Bought a home elsewhere', touch: 'text', say: 'Text congratulations, and ask who helped them so you can learn from it.', move: false }
+};
+Object.assign(ACT_KINDS, { lifeevent: 'Life event' }); NOT_TOUCH.add('lifeevent');
+const lifeList = x => Array.isArray(x && x.life) ? x.life : [];
+function addLife(type, id, kind) {
+  const x = byId(type === 'expired' ? 'expireds' : 'contacts', id); if (!x || !LIFE_EVENTS[kind]) return;
+  x.life = lifeList(x); x.life.unshift({ id: uid(), kind, at: today(), note: '' });
+  S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type, tid: id, kind: 'lifeevent', outcome: '', note: LIFE_EVENTS[kind].label });
+  save();
+}
+/* Has a real touch happened since the event was flagged? */
+const lifeTouched = (x, type, ev) => S.acts.some(a => a.type === type && a.tid === x.id && a.at >= ev.at && !NOT_TOUCH.has(a.kind) && a.kind !== 'note');
+function lifeTouchBtn(x, type, ev) {
+  const L = LIFE_EVENTS[ev.kind] || {}; const ph = allPhones(x)[0];
+  if (L.touch === 'call' && ph) return `<a class="btn sm pri" href="${telHref(ph)}" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="call">Call</a>`;
+  if (L.touch === 'text' && ph) return `<a class="btn sm pri" href="${smsHref(ph)}" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="text">Text</a>`;
+  if (L.touch === 'handnote' || !ph) return `<button class="btn sm pri" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="handnote">Log a note sent</button>`;
+  return '';
+}
+function lifeCardHtml(x, type) {
+  const evs = lifeList(x);
+  return `<h3>Life events</h3>${evs.length ? `<ul class="rows">${evs.map(ev => { const L = LIFE_EVENTS[ev.kind] || { label: ev.kind, say: '' }; const done = lifeTouched(x, type, ev); return `<li class="row"><div class="row-main"><div class="row-t"><b>${esc(L.label)}</b> <span class="small muted">${niceDate(ev.at)}</span>${L.move ? ' <span class="tag acc">Often comes before a move</span>' : ''}${done ? ' <span class="tag good">Touched since</span>' : ''}</div><div class="row-s">${esc(L.say)}</div><input class="sm" data-life-note="${ev.id}" data-type="${type}" data-id="${x.id}" value="${esc(ev.note)}" placeholder="Add a detail (optional)" style="margin-top:4px;width:100%"></div><div class="row-act">${done ? '' : lifeTouchBtn(x, type, ev)}<button class="btn sm ghost" data-act="life-del" data-type="${type}" data-id="${x.id}" data-ev="${ev.id}" aria-label="Remove ${esc(L.label)}">Remove</button></div></li>`; }).join('')}</ul>` : ''}
+  <div class="inline small" style="margin-top:6px"><span class="muted">Add one:</span>${Object.entries(LIFE_EVENTS).map(([k, v]) => `<button class="btn sm" data-act="life-add" data-type="${type}" data-id="${x.id}" data-k="${k}">${esc(v.label)}</button>`).join('')}</div>`;
+}
+/* Today, under Dates this week: life events flagged in the last 14 days with no touch yet, and the one-year mark of past ones */
+function lifeDateRows() {
+  const t = today(), rows = [];
+  const scan = (x, type) => lifeList(x).forEach(ev => {
+    const L = LIFE_EVENTS[ev.kind] || { label: ev.kind }; const name = type === 'contact' ? fullName(x) : (x.owner || x.address || 'Owner');
+    const open = `<button class="linkb" data-act="${type === 'contact' ? 'open-contact' : 'open-expired'}" data-id="${x.id}">${esc(name)}</button>`;
+    const age = daysBetween(ev.at, t);
+    if (age <= 14 && !lifeTouched(x, type, ev)) rows.push(`<li><span class="kind k-soi">${esc(L.label)}</span><div>${open}<small>Noted ${age === 0 ? 'today' : niceDate(ev.at)} · ${esc(L.say || '')}</small></div>${lifeTouchBtn(x, type, ev)}</li>`);
+    else { const n = nextAnniversary(ev.at); if (n && age > 300 && daysBetween(t, n) <= 7) rows.push(`<li><span class="kind k-soi">${esc(L.label)}</span><div>${open}<small>${niceDate(n)} · a year since. A good reason to reach out.</small></div></li>`); }
+  });
+  S.contacts.forEach(c => { if (!c.dnc) scan(c, 'contact'); }); (S.expireds || []).forEach(e => scan(e, 'expired'));
+  return rows;
+}
+document.addEventListener('click', ev => {
+  const a = ev.target.closest('[data-act]'); if (!a) return; const d = a.dataset;
+  if (d.act === 'life-add') { addLife(d.type, d.id, d.k); toast('Added: ' + LIFE_EVENTS[d.k].label); rerender(); reopenDetail(); }
+  if (d.act === 'life-del') { const x = byId(d.type === 'expired' ? 'expireds' : 'contacts', d.id); if (x) { x.life = lifeList(x).filter(e => e.id !== d.ev); if (!x.life.length) delete x.life; save(); toast('Removed'); rerender(); reopenDetail(); } }
+});
+document.addEventListener('change', ev => {
+  const el = ev.target.closest('[data-life-note]'); if (!el) return;
+  const x = byId(el.dataset.type === 'expired' ? 'expireds' : 'contacts', el.dataset.id); const e = lifeList(x).find(y => y.id === el.dataset.lifeNote); if (e) { e.note = el.value.trim(); save(); toast('Saved'); }
+});

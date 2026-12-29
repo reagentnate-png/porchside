@@ -28,23 +28,26 @@ views.soi = (main) => {
    ${upcoming.length || past.length ? `<ul class="evlist">${[...upcoming, ...past].map(e => { const d = parseD(e.date); return `<li><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div style="flex:1;min-width:0"><b>${esc(e.name)}</b><div class="small muted">${e.date < today() ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes of ${(e.invited || []).length} invited`}</div></div><button class="btn sm" data-act="open-event" data-id="${e.id}">${e.date < today() ? 'Attendance' : 'Guest list'}</button></li>`; }).join('')}</ul>` : '<p class="empty">No events yet.</p>'}</section></div>
   </div>
   <h2>Everyone in your sphere</h2>
-  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['paused', `Paused (${S.contacts.filter(c => c.paused).length})`], ['lofty', 'From Lofty'], ['partner', 'Partners'], ['hs', `High school (${S.contacts.filter(isHS).length})`], ['gonequiet', `Gone quiet (${S.contacts.filter(isQuiet).length})`]].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
+  <div class="tools"><div class="chips">${[['all', 'All'], ['1st', '1st'], ['2nd', '2nd'], ['3rd+', '3rd+'], ['none', 'No tier'], ['owners5', 'Homeowners 5+ years'], ['renters', 'Renters'], ['past', 'Past clients'], ['raised', 'Raised a hand'], ['quiet', 'No touch in 30 days'], ['paused', `Paused (${S.contacts.filter(c => c.paused).length})`], ['lofty', 'From Lofty'], ['partner', 'Partners'], ['hs', `High school (${S.contacts.filter(isHS).length})`], ['gonequiet', `Gone quiet (${S.contacts.filter(isQuiet).length})`], ['life', `Life events (${S.contacts.filter(c => lifeList(c).length).length})`]].map(([k, l]) => `<button class="chip${soiUI.tier === k ? ' on' : ''}" data-act="soi-tier" data-t="${k}">${l}</button>`).join('')}</div>
   <button class="chip${soiUI.due ? ' on' : ''}" data-act="soi-due">Past due only</button>
   <input class="grow" type="search" id="soiq" placeholder="Search name, phone, tag, source" value="${esc(soiUI.q)}">
+  <select id="soisrc" aria-label="Lead source"><option value="">Every source</option>${[...new Set(S.contacts.map(c => leadSource(c, 'contact')).filter(Boolean))].sort().map(x => `<option${soiUI.src === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>
   <select id="soisort"><option value="due"${soiUI.sort === 'due' ? ' selected' : ''}>Most past due</option><option value="tier"${soiUI.sort === 'tier' ? ' selected' : ''}>Tier</option><option value="name"${soiUI.sort === 'name' ? ' selected' : ''}>Last name</option><option value="touches"${soiUI.sort === 'touches' ? ' selected' : ''}>Fewest touches this year</option><option value="bday"${soiUI.sort === 'bday' ? ' selected' : ''}>Next birthday</option></select></div>
   <div id="soibulk"></div><div id="soidupe"></div><div id="soitable"></div>
   <p class="small muted" style="margin-top:8px">Smart lists match the ones in your Lofty playbook. Change tier rhythms in Goals.</p>
   </div>`;
   $('#soiq').oninput = e => { soiUI.q = e.target.value; soiUI.limit = 150; drawSoiTable(); };
   $('#soisort').onchange = e => { soiUI.sort = e.target.value; drawSoiTable(); };
+  $('#soisrc').onchange = e => { soiUI.src = e.target.value; soiUI.limit = 150; drawSoiTable(); };
   drawSoiTable();
 };
 function soiFiltered() {
   const q = soiUI.q.toLowerCase().trim(); const t30 = addDays(today(), -30);
-  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, hs: c => isHS(c), gonequiet: c => isQuiet(c), owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, paused: c => !!c.paused, lofty: c => c.source === 'Lofty', quiet: c => TIERS.includes(c.tier) && !c.paused && (!c.lastTouch || c.lastTouch < t30) };
+  const F = { all: () => true, none: c => !TIERS.includes(c.tier), partner: isPartner, hs: c => isHS(c), gonequiet: c => isQuiet(c), life: c => lifeList(c).length > 0, owners5: c => c.homeowner === true && (yearsOwned(c) || 0) >= 5, renters: c => c.homeowner === false, past: c => !!c.pastClient, raised: c => !!c.handoff, paused: c => !!c.paused, lofty: c => c.source === 'Lofty', quiet: c => TIERS.includes(c.tier) && !c.paused && (!c.lastTouch || c.lastTouch < t30) };
   let list = S.contacts.filter(c => {
     if (F[soiUI.tier]) { if (!F[soiUI.tier](c)) return false; } else if (c.tier !== soiUI.tier) return false;
     if (soiUI.due && !(TIERS.includes(c.tier) && overdueDays(c) > 0)) return false;
+    if (soiUI.src && leadSource(c, 'contact') !== soiUI.src) return false;
     if (q && ![fullName(c), ...allPhones(c), allPhones(c).map(p => p.replace(/\D/g, '')).join(' '), c.email, c.tags, c.source, c.segment, c.address].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
