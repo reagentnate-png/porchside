@@ -2899,16 +2899,20 @@ async function pullGoals(force) {
   if (!force && Date.now() - goalsPulled < 5 * 60 * 1000) return;
   goalsBusy = true; goalsPulled = Date.now();
   try {
-    const { data, error } = await sb.from('seller_intake').select('*').is('imported_at', null).order('received_at');
+    /* Read every intake row, not only the ones never marked imported. The workspace is saved as one
+       record, so another open tab or device with an older copy can save over a fresh import. Checking
+       each row against what this workspace actually holds puts any lost seller back on the next visit. */
+    const { data, error } = await sb.from('seller_intake').select('*').order('received_at').limit(5000);
     if (error || !data || !data.length) return;
     S.intake = S.intake || [];
-    const ids = [];
+    const ids = [], unmarked = [];
     for (const r of data) {
-      ids.push(r.id);
+      if (!r.imported_at) unmarked.push(r.id);
       if (S.intake.some(x => x.rowId === r.id)) continue;
       const at = String(r.received_at || '');
       const mls = r.source === 'mls-expired';
       if (mls && r.mls_number && S.expireds.some(x => x.mls && x.mls === r.mls_number)) continue;
+      ids.push(r.id);
       const note = mls ? ['From your MLS expired search', r.owner_source ? 'Owner from ' + r.owner_source : 'Owner not found yet: check the Tax tab in flexmls', r.mailing_address ? 'Mail to: ' + r.mailing_address : '', 'No phone yet. Run any number through Do Not Call before calling.'].filter(Boolean).join(' · ') : ['From your goals page', SITUATIONS[r.situation], r.timeline, r.goal ? 'Goal: ' + r.goal : '', r.source ? 'Came from: ' + r.source : '',
         r.consent ? 'Agreed to calls and texts on ' + new Date(at).toLocaleString() + ': "' + (r.consent_text || '') + '"' : 'Did not agree to calls or texts from the assistant'].filter(Boolean).join(' · ');
       const e = { id: uid(), address: r.address || '', city: '', zip: '', mls: r.mls_number || '', owner: r.name || '', phone: normPhone(r.phone || ''), phone2: '', email: r.email || '', mailAddr: r.mailing_address || '',
@@ -2917,9 +2921,15 @@ async function pullGoals(force) {
       S.intake.unshift({ id: uid(), rowId: r.id, expId: e.id, at, consent: !!r.consent, consentText: r.consent_text || '', situation: r.situation || '', timeline: r.timeline || '', goal: r.goal || '', source: r.source || '', mls, done: false });
       logAct('expired', e.id, mls ? 'note' : 'goalspage', mls ? '' : r.consent ? 'optin' : 'nooptin', note);
     }
-    save();
-    await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', ids);
-    if (route === 'today' || route === 'expireds') rerender();
+    if (!ids.length && !unmarked.length) return;
+    if (ids.length) {
+      save();
+      /* Save to the account now, not after the usual delay, and mark rows imported only once that worked */
+      if (typeof pushCloud === 'function' && me) { clearTimeout(cloudT); cloudDirty = true; await pushCloud(); if (cloudDirty) return; }
+    }
+    const mark = unmarked.filter(id => S.intake.some(x => x.rowId === id) || ids.includes(id));
+    if (mark.length) await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', mark);
+    if (ids.length && (route === 'today' || route === 'expireds')) rerender();
   } catch (e) { /* try again on the next visit to Today */ }
   finally { goalsBusy = false; }
 }
@@ -2935,6 +2945,9 @@ document.addEventListener('click', ev => {
   const x = (S.intake || []).find(i => i.id === a.dataset.id); if (!x) return;
   x.done = true; x.doneAt = today(); save(); toast('Marked done'); rerender();
 }, true);
+
+/* Check for new sellers when the Expireds tab opens too, not only on Today */
+if (typeof views !== 'undefined' && views.expireds) { const _expView = views.expireds; views.expireds = (main) => { setTimeout(() => pullGoals(false), 0); return _expView(main); }; }
 
 /* ============================================================
    Filling in missing contact info.
