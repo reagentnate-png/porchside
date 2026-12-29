@@ -607,10 +607,10 @@ function setPhones(c, list) {
   const out = [], seen = new Set(); for (const p of list.flatMap(splitPhones)) { const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(p); } }
   c.phone = out[0] || ''; if (out.length > 1) c.phones = out.slice(1); else delete c.phones; delete c.phone2;
 }
-/* Contacts with several numbers stuck in one field get them split, once. Returns how many changed. */
+/* Contacts and expired-listing owners with several numbers stuck in one field (or an old Alt phone) get them split, once. Returns how many changed. */
 function fixContactPhones() {
-  let n = 0; if (!S || !Array.isArray(S.contacts)) return 0;
-  for (const c of S.contacts) {
+  let n = 0; if (!S) return 0;
+  for (const c of [...(S.contacts || []), ...(S.expireds || [])]) {
     const jammed = splitPhones(c.phone).length > 1 || (c.phone2 && String(c.phone2).trim()) || (Array.isArray(c.phones) && c.phones.some(p => splitPhones(p).length > 1 || !String(p || '').trim()));
     if (!jammed) { if ('phone2' in c && !String(c.phone2 || '').trim()) delete c.phone2; continue; }
     const before = JSON.stringify([c.phone, c.phones]); setPhones(c, allPhones(c)); if (JSON.stringify([c.phone, c.phones]) !== before) n++;
@@ -873,12 +873,12 @@ function openExpired(id) {
   const daysOff = e.expDate ? daysBetween(e.expDate, today()) : null;
   drawer(`<div class="eyebrow">Expired listing</div><h2 style="margin:0 0 2px">${esc(e.address || '(no address)')}</h2><p class="muted" style="margin-bottom:8px">${esc([e.city, e.zip].filter(Boolean).join(', '))}${e.mls ? ' · MLS ' + esc(e.mls) : ''}</p>
   <div class="inline" style="margin-bottom:10px"><span class="score ${scoreCls(sc)}" title="Lead score">${sc}</span><select data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="small muted">${daysOff == null ? '' : daysOff <= 0 ? 'Expired today' : 'Expired ' + daysOff + ' day' + (daysOff === 1 ? '' : 's') + ' ago'} · ${e.attempts || 0} attempts</span></div>
-  <div class="inline" style="margin-bottom:12px">${e.phone ? `<a class="btn pri sm" href="${telHref(e.phone)}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">Call ${esc(e.phone)}</a><a class="btn sm" href="${smsHref(e.phone, st && st.kind === 'text' ? mergeText(st.body, 'expired', e.id) : '')}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="text">Text</a>` : '<span class="small warn-t">No phone yet: skip trace it or door knock</span>'}${e.phone2 ? `<a class="btn sm" href="${telHref(e.phone2)}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">Call alt</a>` : ''}${e.email ? `<a class="btn sm" href="mailto:${esc(e.email)}">Email</a>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.address, e.city, 'MI', e.zip].filter(Boolean).join(' '))}">Map</a></div>
+  <div class="inline" style="margin-bottom:12px">${e.phone ? `${allPhones(e).map((p, i) => `<a class="btn${i ? '' : ' pri'} sm" href="${telHref(p)}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">Call ${esc(p)}</a>`).join('')}<a class="btn sm" href="${smsHref(e.phone, st && st.kind === 'text' ? mergeText(st.body, 'expired', e.id) : '')}" data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="text">Text</a>` : '<span class="small warn-t">No phone yet: skip trace it or door knock</span>'}${e.email ? `<a class="btn sm" href="mailto:${esc(e.email)}">Email</a>` : ''}<a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.address, e.city, 'MI', e.zip].filter(Boolean).join(' '))}">Map</a></div>
   <dl class="kv" style="margin-bottom:12px"><dt>Owner</dt><dd>${esc(e.owner || '—')}</dd><dt>Was listed at</dt><dd>${e.price ? fmt$(e.price) : '—'}</dd><dt>Days on market</dt><dd>${e.dom || '—'}</dd><dt>Home</dt><dd>${[e.beds && e.beds + ' bd', e.baths && e.baths + ' ba', e.sqft && (+e.sqft).toLocaleString() + ' sqft'].filter(Boolean).join(' · ') || '—'}</dd><dt>Listed with</dt><dd>${esc(e.listAgent || '—')}</dd></dl>
   ${st ? `<h3>Next step: ${esc(st.title)}</h3><div class="script">${esc(mergeText(st.body, 'expired', e.id))}</div><div class="inline" style="margin-top:6px"><button class="btn sm pri" data-act="step-done" data-id="${en.id}">Mark step done</button><span class="small muted">${esc(p.name)} · step ${(en.next || 0) + 1} of ${p.steps.length}</span></div>` : ''}
   <h3>Log a touch</h3>${logButtons('expired', e.id)}
   <h3>Outreach plan</h3>${planPicker('expired', e.id)}
-  <h3>Details</h3><div class="grid2">${[['owner', 'Owner', 1], ['phone', 'Phone'], ['phone2', 'Alt phone'], ['email', 'Email', 1], ['address', 'Address', 1], ['city', 'City'], ['zip', 'ZIP'], ['price', 'List price'], ['dom', 'Days on market'], ['expDate', 'Expired on (YYYY-MM-DD)'], ['listAgent', 'Listing brokerage']].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${e.id}" data-list="expireds" value="${esc(e[k])}"></label>`).join('')}
+  <h3>Details</h3><div class="grid2">${phoneEditorHtml(e, 'expireds')}${[['owner', 'Owner', 1], ['email', 'Email', 1], ['address', 'Address', 1], ['city', 'City'], ['zip', 'ZIP'], ['price', 'List price'], ['dom', 'Days on market'], ['expDate', 'Expired on (YYYY-MM-DD)'], ['listAgent', 'Listing brokerage']].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${e.id}" data-list="expireds" value="${esc(e[k])}"></label>`).join('')}
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${e.id}" data-list="expireds">${esc(e.notes)}</textarea></label></div>
   <div class="inline"><button class="btn sm" data-act="exp-to-deal" data-id="${e.id}">Add listing appointment to pipeline</button><button class="btn sm ghost" data-act="del-expired" data-id="${e.id}">Delete</button></div>
   <h3>History</h3>${timeline('expired', e.id)}`);
@@ -899,7 +899,7 @@ document.addEventListener('change', e => {
   if (['birthday', 'expDate', 'purchaseDate', 'closeDate', 'tailEnd'].includes(f)) v = normDate(v);
   if (f === 'lofty') v = v !== '0';
   if (f === 'closeDate' && v) item.pastClient = true; if (f === 'phone' || f === 'phone2') v = normPhone(v);
-  if (f === 'phone' && el.dataset.list === 'contacts' && splitPhones(el.value).length > 1) { setPhones(item, [...splitPhones(el.value), ...allPhones(item).slice(1)]); save(); toast('Saved'); reopenDetail(); return; }
+  if (f === 'phone' && splitPhones(el.value).length > 1) { setPhones(item, [...splitPhones(el.value), ...allPhones(item).slice(1)]); save(); toast('Saved'); reopenDetail(); return; }
   if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
   if (f === 'homeowner') v = v === '' ? null : v === '1';
   if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
@@ -1144,7 +1144,7 @@ function expFiltered() {
     if (expUI.st === 'open' && !['new', 'working', 'talked', 'appt'].includes(e.status)) return false;
     if (expUI.st === 'dead' && !['dead', 'relisted'].includes(e.status)) return false;
     if (!['open', 'all', 'dead'].includes(expUI.st) && e.status !== expUI.st) return false;
-    if (expUI.phone && !e.phone) return false;
+    if (expUI.phone && !allPhones(e).length) return false;
     if (q && ![e.address, e.city, e.zip, e.owner, e.mls, e.listAgent].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
@@ -1155,7 +1155,7 @@ function drawExpTable() {
   const list = expFiltered();
   $('#exptable').innerHTML = list.length ? `<div class="tablewrap"><table class="tbl"><thead><tr><th><input type="checkbox" id="expall" aria-label="Select all"></th><th>Score</th><th>Address</th><th>Owner</th><th class="n">Was listed</th><th class="n">DOM</th><th>Expired</th><th>Phone</th><th>Status</th><th class="n">Tries</th><th>Last touch</th></tr></thead><tbody>${list.map(e => {
     const sc = expScore(e); const d = e.expDate ? daysBetween(e.expDate, today()) : null;
-    return `<tr class="click" data-act="open-expired" data-id="${e.id}"><td data-stop><input type="checkbox" class="expsel" value="${e.id}"${expUI.sel.has(e.id) ? ' checked' : ''} aria-label="Select"></td><td><span class="score ${scoreCls(sc)}">${sc}</span></td><td><b>${esc(e.address)}</b><br><small class="muted">${esc([e.city, e.zip].filter(Boolean).join(' '))}</small></td><td>${esc(e.owner || '')}</td><td class="n">${e.price ? fmtK(e.price) : ''}</td><td class="n">${e.dom || ''}</td><td>${d == null ? '' : d <= 0 ? '<b class="crit-t">Today</b>' : d <= 3 ? `<b class="warn-t">${d}d ago</b>` : niceDate(e.expDate)}</td><td>${e.phone ? `<a href="${telHref(e.phone)}" data-stop data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">${esc(e.phone)}</a>` : '<span class="muted">—</span>'}</td><td data-stop><select class="sm" data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td class="n">${e.attempts || 0}</td><td>${ago(e.lastTouch)}</td></tr>`;
+    return `<tr class="click" data-act="open-expired" data-id="${e.id}"><td data-stop><input type="checkbox" class="expsel" value="${e.id}"${expUI.sel.has(e.id) ? ' checked' : ''} aria-label="Select"></td><td><span class="score ${scoreCls(sc)}">${sc}</span></td><td><b>${esc(e.address)}</b><br><small class="muted">${esc([e.city, e.zip].filter(Boolean).join(' '))}</small></td><td>${esc(e.owner || '')}</td><td class="n">${e.price ? fmtK(e.price) : ''}</td><td class="n">${e.dom || ''}</td><td>${d == null ? '' : d <= 0 ? '<b class="crit-t">Today</b>' : d <= 3 ? `<b class="warn-t">${d}d ago</b>` : niceDate(e.expDate)}</td><td>${e.phone ? `<a href="${telHref(e.phone)}" data-stop data-act="open-log" data-type="expired" data-id="${e.id}" data-kind="call">${esc(e.phone)}</a>${allPhones(e).length > 1 ? ` <span class="small muted" title="${esc(allPhones(e).slice(1).join(', '))}">+${allPhones(e).length - 1}</span>` : ''}` : '<span class="muted">—</span>'}</td><td data-stop><select class="sm" data-field="status" data-id="${e.id}" data-list="expireds" aria-label="Status">${Object.entries(EXP_STATUS).map(([k, v]) => `<option value="${k}"${e.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td><td class="n">${e.attempts || 0}</td><td>${ago(e.lastTouch)}</td></tr>`;
   }).join('')}</tbody></table></div><p class="small muted" style="margin-top:6px">${list.length} expireds. Score: freshness, a phone number, long days on market and price near your sweet spot push a lead up.</p>` : `<div class="rows"><p class="empty">No expireds here. Import your MLS expired list in Settings & import.</p></div>`;
   const all = $('#expall'); if (all) all.onchange = () => { list.forEach(e => all.checked ? expUI.sel.add(e.id) : expUI.sel.delete(e.id)); drawExpTable(); };
   $$('.expsel').forEach(x => x.onchange = () => { x.checked ? expUI.sel.add(x.value) : expUI.sel.delete(x.value); drawExpBulk(); });
@@ -1179,7 +1179,7 @@ function addExpiredForm() {
   const blitz = S.plans.find(p => p.audience === 'expired');
   const b = modal(`<h2>Add an expired listing</h2><form id="ef"><div class="grid2"><label class="f wide"><span>Address</span><input name="address" required></label><label class="f"><span>City</span><input name="city"></label><label class="f"><span>ZIP</span><input name="zip"></label><label class="f wide"><span>Owner</span><input name="owner"></label><label class="f"><span>Phone</span><input name="phone"></label><label class="f"><span>List price</span><input name="price" inputmode="numeric"></label><label class="f"><span>Days on market</span><input name="dom" inputmode="numeric"></label><label class="f"><span>Expired on</span><input name="expDate" type="date" value="${today()}"></label></div><label class="check"><input type="checkbox" name="blitz" checked> Start ${esc(blitz ? blitz.name : 'the expired plan')}</label><div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Add expired</button></div></form>`);
   b.querySelector('[data-x]').onclick = closeModal;
-  $('#ef').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const x = { id: uid(), address: d.address.trim(), city: d.city.trim(), zip: d.zip.trim(), owner: d.owner.trim(), phone: normPhone(d.phone), price: +String(d.price).replace(/[^\d.]/g, '') || 0, dom: +d.dom || 0, expDate: d.expDate, status: 'new', attempts: 0, lastTouch: '', lat: null, lng: null, created: today() }; S.expireds.push(x); if (d.blitz && blitz) enroll(blitz.id, 'expired', [x.id]); save(); closeModal(); toast('Added ' + x.address); rerender(); };
+  $('#ef').onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const x = { id: uid(), address: d.address.trim(), city: d.city.trim(), zip: d.zip.trim(), owner: d.owner.trim(), phone: '', price: +String(d.price).replace(/[^\d.]/g, '') || 0, dom: +d.dom || 0, expDate: d.expDate, status: 'new', attempts: 0, lastTouch: '', lat: null, lng: null, created: today() }; setPhones(x, [d.phone]); S.expireds.push(x); if (d.blitz && blitz) enroll(blitz.id, 'expired', [x.id]); save(); closeModal(); toast('Added ' + x.address); rerender(); };
 }
 
 /* ============================================================
@@ -1520,11 +1520,11 @@ function importExpired(data, cols, defExp, planId) {
   for (const r of data) {
     const o = rowObj(r, cols); if (!o.address) { skipped++; continue; }
     if (o.price) o.price = +String(o.price).replace(/[^\d.]/g, '') || 0; if (o.dom) o.dom = +String(o.dom).replace(/[^\d]/g, '') || 0;
-    if (o.expDate) o.expDate = normDate(o.expDate); if (o.phone) o.phone = normPhone(o.phone); if (o.phone2) o.phone2 = normPhone(o.phone2);
+    if (o.expDate) o.expDate = normDate(o.expDate); { const ph = [...splitPhones(o.phone), ...splitPhones(o.phone2)]; delete o.phone2; delete o.phone; if (ph.length) { o.phone = ph[0]; if (ph.length > 1) o.phones = ph.slice(1); } }
     if (o.lat) o.lat = +o.lat || null; if (o.lng) o.lng = +o.lng || null; if (o.zip) o.zip = String(o.zip).slice(0, 5);
     const ex = idx.get(keyOf(o)) || idx.get('ad:' + normAddr(o.address) + (o.zip || ''));
-    if (ex) { Object.assign(ex, o); updated++; continue; }
-    const e = { id: uid(), city: '', zip: '', mls: '', owner: '', phone: '', phone2: '', email: '', price: 0, dom: 0, expDate: defExp || today(), listAgent: '', lat: null, lng: null, status: 'new', attempts: 0, lastTouch: '', notes: '', created: today(), ...o };
+    if (ex) { const ph = o.phone ? [o.phone, ...allPhones(ex), ...(o.phones || [])] : null; Object.assign(ex, o); if (ph) setPhones(ex, ph); updated++; continue; }
+    const e = { id: uid(), city: '', zip: '', mls: '', owner: '', phone: '', email: '', price: 0, dom: 0, expDate: defExp || today(), listAgent: '', lat: null, lng: null, status: 'new', attempts: 0, lastTouch: '', notes: '', created: today(), ...o };
     S.expireds.push(e); idx.set(keyOf(e), e); newIds.push(e.id); added++;
   }
   if (planId && newIds.length) enroll(planId, 'expired', newIds);
@@ -1626,7 +1626,7 @@ document.addEventListener('click', e => {
   }
 });
 function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, allPhones(c).slice(1).join('; '), c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
-function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
+function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Other Phones', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, allPhones(e).slice(1).join('; '), e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
 
 /* ---------- init ---------- */
 /* (startup lives in 99-init.js so every module is loaded first) */
@@ -3032,9 +3032,9 @@ async function pullGoals(force) {
       ids.push(r.id);
       const note = mls ? ['From your MLS expired search', r.owner_source ? 'Owner from ' + r.owner_source : 'Owner not found yet: check the Tax tab in flexmls', r.mailing_address ? 'Mail to: ' + r.mailing_address : '', 'No phone yet. Run any number through Do Not Call before calling.'].filter(Boolean).join(' · ') : ['From your goals page', SITUATIONS[r.situation], r.timeline, r.goal ? 'Goal: ' + r.goal : '', r.source ? 'Came from: ' + r.source : '',
         r.consent ? 'Agreed to calls and texts on ' + new Date(at).toLocaleString() + ': "' + (r.consent_text || '') + '"' : 'Did not agree to calls or texts from the assistant'].filter(Boolean).join(' · ');
-      const e = { id: uid(), address: r.address || '', city: '', zip: '', mls: r.mls_number || '', owner: r.name || '', phone: normPhone(r.phone || ''), phone2: '', email: r.email || '', mailAddr: r.mailing_address || '',
+      const e = { id: uid(), address: r.address || '', city: '', zip: '', mls: r.mls_number || '', owner: r.name || '', phone: '', email: r.email || '', mailAddr: r.mailing_address || '',
         price: r.list_price || 0, dom: 0, expDate: r.expired_on || '', beds: 0, baths: 0, sqft: 0, listAgent: '', status: 'new', attempts: 0, lastTouch: '', notes: note, created: today(), source: mls ? 'MLS expired' : 'Goals page' };
-      S.expireds.unshift(e);
+      setPhones(e, [r.phone || '']); S.expireds.unshift(e);
       S.intake.unshift({ id: uid(), rowId: r.id, expId: e.id, at, consent: !!r.consent, consentText: r.consent_text || '', situation: r.situation || '', timeline: r.timeline || '', goal: r.goal || '', source: r.source || '', mls, done: false });
       logAct('expired', e.id, mls ? 'mlsintake' : 'goalspage', mls ? '' : r.consent ? 'optin' : 'nooptin', note);
       e.status = 'new'; e.lastTouch = ''; /* being added isn't a touch: a new seller stays New until you reach out */
@@ -3216,16 +3216,18 @@ function dupeCardHtml(c) {
 }
 
 /* ---------- several phone numbers ---------- */
-function phoneEditorHtml(c) {
-  const list = allPhones(c);
-  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" data-id="${c.id}" value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" data-id="${c.id}" data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" data-id="${c.id}" data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
-  return `<div class="f wide"><span>Phone numbers</span>${list.map(row).join('')}<div class="phonerow"><input data-phone-i="${list.length}" data-id="${c.id}" inputmode="tel" placeholder="${list.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
+function phoneEditorHtml(c, list = 'contacts') {
+  const nums = allPhones(c); const type = list === 'expireds' ? 'expired' : 'contact';
+  const at = `data-id="${c.id}" data-list="${list}"`;
+  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" ${at} value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" ${at} data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" ${at} data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
+  return `<div class="f wide"><span>Phone numbers</span>${nums.map(row).join('')}<div class="phonerow"><input data-phone-i="${nums.length}" ${at} inputmode="tel" placeholder="${nums.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
 }
+const phoneOwner = el => byId(el.dataset.list === 'expireds' ? 'expireds' : 'contacts', el.dataset.id);
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-phone-i]'); if (!el) return;
-  const c = byId('contacts', el.dataset.id); if (!c) return;
+  const c = phoneOwner(el); if (!c) return;
   const list = allPhones(c); const i = +el.dataset.phoneI; const v = el.value.trim();
-  list.splice(i, i < list.length ? 1 : 0, ...splitPhones(v)); setPhones(c, list); save(); toast(v ? 'Saved' : 'Number removed'); reopenDetail();
+  list.splice(i, i < list.length ? 1 : 0, ...splitPhones(v)); setPhones(c, list); save(); toast(v ? 'Saved' : 'Number removed'); reopenDetail(); rerender();
 });
 
 /* ---------- High school tag and reunion list ---------- */
@@ -3306,8 +3308,8 @@ document.addEventListener('click', e => {
     case 'toggle-hs': { const c = byId('contacts', d.id); if (!c) break; const on = !isHS(c); setTag(c, HS_TAG, on); save(); toast(on ? 'Tagged High school' : 'High school tag removed'); refresh(); break; }
     case 'hs-download': reunionCSV(S.contacts.filter(isHS)); break;
     case 'hs-copy': { const t = S.contacts.filter(isHS).map(fullName).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Names copied'), () => toast("Couldn't copy here")); break; }
-    case 'phone-del': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); break; }
-    case 'phone-main': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); break; }
+    case 'phone-del': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); rerender(); break; }
+    case 'phone-main': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); rerender(); break; }
     case 'deal-merge': dealMergeReview(d.a, d.b); break;
     case 'deal-merge-pick': e.preventDefault(); dealMergePick(d.id); break;
     case 'open-contact': if (d.close) closeModal(); break;

@@ -76,16 +76,18 @@ function dupeCardHtml(c) {
 }
 
 /* ---------- several phone numbers ---------- */
-function phoneEditorHtml(c) {
-  const list = allPhones(c);
-  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" data-id="${c.id}" value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" data-id="${c.id}" data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" data-id="${c.id}" data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
-  return `<div class="f wide"><span>Phone numbers</span>${list.map(row).join('')}<div class="phonerow"><input data-phone-i="${list.length}" data-id="${c.id}" inputmode="tel" placeholder="${list.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
+function phoneEditorHtml(c, list = 'contacts') {
+  const nums = allPhones(c); const type = list === 'expireds' ? 'expired' : 'contact';
+  const at = `data-id="${c.id}" data-list="${list}"`;
+  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" ${at} value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" ${at} data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" ${at} data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
+  return `<div class="f wide"><span>Phone numbers</span>${nums.map(row).join('')}<div class="phonerow"><input data-phone-i="${nums.length}" ${at} inputmode="tel" placeholder="${nums.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
 }
+const phoneOwner = el => byId(el.dataset.list === 'expireds' ? 'expireds' : 'contacts', el.dataset.id);
 document.addEventListener('change', e => {
   const el = e.target.closest('[data-phone-i]'); if (!el) return;
-  const c = byId('contacts', el.dataset.id); if (!c) return;
+  const c = phoneOwner(el); if (!c) return;
   const list = allPhones(c); const i = +el.dataset.phoneI; const v = el.value.trim();
-  list.splice(i, i < list.length ? 1 : 0, ...splitPhones(v)); setPhones(c, list); save(); toast(v ? 'Saved' : 'Number removed'); reopenDetail();
+  list.splice(i, i < list.length ? 1 : 0, ...splitPhones(v)); setPhones(c, list); save(); toast(v ? 'Saved' : 'Number removed'); reopenDetail(); rerender();
 });
 
 /* ---------- High school tag and reunion list ---------- */
@@ -166,8 +168,8 @@ document.addEventListener('click', e => {
     case 'toggle-hs': { const c = byId('contacts', d.id); if (!c) break; const on = !isHS(c); setTag(c, HS_TAG, on); save(); toast(on ? 'Tagged High school' : 'High school tag removed'); refresh(); break; }
     case 'hs-download': reunionCSV(S.contacts.filter(isHS)); break;
     case 'hs-copy': { const t = S.contacts.filter(isHS).map(fullName).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Names copied'), () => toast("Couldn't copy here")); break; }
-    case 'phone-del': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); break; }
-    case 'phone-main': { const c = byId('contacts', d.id); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); break; }
+    case 'phone-del': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); l.splice(+d.i, 1); setPhones(c, l); save(); toast('Number removed'); reopenDetail(); rerender(); break; }
+    case 'phone-main': { const c = phoneOwner(a); if (!c) break; const l = allPhones(c); const [p] = l.splice(+d.i, 1); setPhones(c, [p, ...l]); save(); toast('Main number changed'); reopenDetail(); rerender(); break; }
     case 'deal-merge': dealMergeReview(d.a, d.b); break;
     case 'deal-merge-pick': e.preventDefault(); dealMergePick(d.id); break;
     case 'open-contact': if (d.close) closeModal(); break;

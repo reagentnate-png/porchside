@@ -9,7 +9,7 @@ Home inspections are tracked in the same pipeline, since they carry the income b
 
 ## Contacts
 
-- **Several phone numbers.** Each contact keeps a main phone and any number of other phones, each on its own line with Call and Text. Numbers pasted or imported together ("313-555-1212 / 734-555-9876") are split into separate numbers, and older records are split the first time the app opens.
+- **Several phone numbers.** Each contact and each expired-listing owner keeps a main phone and any number of other phones, each on its own line with Call and Text. Numbers pasted or imported together ("313-555-1212 / 734-555-9876") are split into separate numbers, and older records are split the first time the app opens.
 - **Merging.** Merge with… on a card, Merge… next to a likely duplicate in a search, Merge these 2 after selecting two people, or Review possible duplicates on Sphere. You pick which details stay; every phone number moves over, and any detail you don't pick is saved in the notes. Not the same person hides a pair for good. Pipeline cards for the same deal can be merged from the Pipeline search or the deal's edit window.
 
 ## Porchside and Lofty

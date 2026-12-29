@@ -101,11 +101,11 @@ function importExpired(data, cols, defExp, planId) {
   for (const r of data) {
     const o = rowObj(r, cols); if (!o.address) { skipped++; continue; }
     if (o.price) o.price = +String(o.price).replace(/[^\d.]/g, '') || 0; if (o.dom) o.dom = +String(o.dom).replace(/[^\d]/g, '') || 0;
-    if (o.expDate) o.expDate = normDate(o.expDate); if (o.phone) o.phone = normPhone(o.phone); if (o.phone2) o.phone2 = normPhone(o.phone2);
+    if (o.expDate) o.expDate = normDate(o.expDate); { const ph = [...splitPhones(o.phone), ...splitPhones(o.phone2)]; delete o.phone2; delete o.phone; if (ph.length) { o.phone = ph[0]; if (ph.length > 1) o.phones = ph.slice(1); } }
     if (o.lat) o.lat = +o.lat || null; if (o.lng) o.lng = +o.lng || null; if (o.zip) o.zip = String(o.zip).slice(0, 5);
     const ex = idx.get(keyOf(o)) || idx.get('ad:' + normAddr(o.address) + (o.zip || ''));
-    if (ex) { Object.assign(ex, o); updated++; continue; }
-    const e = { id: uid(), city: '', zip: '', mls: '', owner: '', phone: '', phone2: '', email: '', price: 0, dom: 0, expDate: defExp || today(), listAgent: '', lat: null, lng: null, status: 'new', attempts: 0, lastTouch: '', notes: '', created: today(), ...o };
+    if (ex) { const ph = o.phone ? [o.phone, ...allPhones(ex), ...(o.phones || [])] : null; Object.assign(ex, o); if (ph) setPhones(ex, ph); updated++; continue; }
+    const e = { id: uid(), city: '', zip: '', mls: '', owner: '', phone: '', email: '', price: 0, dom: 0, expDate: defExp || today(), listAgent: '', lat: null, lng: null, status: 'new', attempts: 0, lastTouch: '', notes: '', created: today(), ...o };
     S.expireds.push(e); idx.set(keyOf(e), e); newIds.push(e.id); added++;
   }
   if (planId && newIds.length) enroll(planId, 'expired', newIds);
@@ -207,7 +207,7 @@ document.addEventListener('click', e => {
   }
 });
 function exportContacts(list) { download('sphere-' + today() + '.csv', toCSV([['First Name', 'Last Name', 'Phone', 'Other Phones', 'Email', 'Address', 'Birthday', 'Connection Tier', 'Source', 'Segment', 'Tags', 'Facebook Profile', 'Instagram Profile', 'Last Touch', 'Notes'], ...list.map(c => [c.first, c.last, c.phone, allPhones(c).slice(1).join('; '), c.email, c.address, fmtBday(c.birthday), c.tier, c.source, c.segment, c.tags, c.fb, c.ig, c.lastTouch, c.notes])])); }
-function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Alt Phone', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, e.phone2, e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
+function exportExpireds(list) { download('expireds-' + today() + '.csv', toCSV([['Address', 'City', 'ZIP', 'MLS', 'Owner', 'Phone', 'Other Phones', 'Email', 'List Price', 'DOM', 'Expired', 'Status', 'Attempts', 'Last Touch', 'Notes'], ...list.map(e => [e.address, e.city, e.zip, e.mls, e.owner, e.phone, allPhones(e).slice(1).join('; '), e.email, e.price, e.dom, e.expDate, EXP_STATUS[e.status], e.attempts, e.lastTouch, e.notes])])); }
 
 /* ---------- init ---------- */
 /* (startup lives in 99-init.js so every module is loaded first) */

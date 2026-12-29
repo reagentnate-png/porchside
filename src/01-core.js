@@ -299,10 +299,10 @@ function setPhones(c, list) {
   const out = [], seen = new Set(); for (const p of list.flatMap(splitPhones)) { const k = phoneKey(p); if (!seen.has(k)) { seen.add(k); out.push(p); } }
   c.phone = out[0] || ''; if (out.length > 1) c.phones = out.slice(1); else delete c.phones; delete c.phone2;
 }
-/* Contacts with several numbers stuck in one field get them split, once. Returns how many changed. */
+/* Contacts and expired-listing owners with several numbers stuck in one field (or an old Alt phone) get them split, once. Returns how many changed. */
 function fixContactPhones() {
-  let n = 0; if (!S || !Array.isArray(S.contacts)) return 0;
-  for (const c of S.contacts) {
+  let n = 0; if (!S) return 0;
+  for (const c of [...(S.contacts || []), ...(S.expireds || [])]) {
     const jammed = splitPhones(c.phone).length > 1 || (c.phone2 && String(c.phone2).trim()) || (Array.isArray(c.phones) && c.phones.some(p => splitPhones(p).length > 1 || !String(p || '').trim()));
     if (!jammed) { if ('phone2' in c && !String(c.phone2 || '').trim()) delete c.phone2; continue; }
     const before = JSON.stringify([c.phone, c.phones]); setPhones(c, allPhones(c)); if (JSON.stringify([c.phone, c.phones]) !== before) n++;
