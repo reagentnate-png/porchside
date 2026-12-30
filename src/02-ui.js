@@ -118,6 +118,7 @@ function openContact(id) {
   <h3>Touch plan</h3>${planPicker('contact', c.id)}
   ${lifeCardHtml(c, 'contact')}${sourceList()}
   ${lenderBlockHtml(c)}
+  ${buyerBlockHtml(c, 'contact')}${assignHtml(c, 'contact')}
   <h3>Details</h3>
   <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Lead source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts"${k === 'source' ? ' list="leadsrcs" placeholder="Where they came from"' : ''} value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
   ${phoneEditorHtml(c)}
@@ -162,6 +163,7 @@ function openExpired(id) {
   <h3>Log a touch</h3>${logButtons('expired', e.id)}${quietButtonsHtml(e, 'expired')}
   <h3>Outreach plan</h3>${planPicker('expired', e.id)}
   ${lifeCardHtml(e, 'expired')}${sourceList()}
+  ${buyerBlockHtml(e, 'expired')}${assignHtml(e, 'expired')}
   <h3>Details</h3><div class="grid2">${phoneEditorHtml(e, 'expireds')}${[['owner', 'Owner', 1], ['leadSrc', 'Lead source'], ['email', 'Email', 1], ['address', 'Address', 1], ['city', 'City'], ['zip', 'ZIP'], ['price', 'List price'], ['dom', 'Days on market'], ['expDate', 'Expired on (YYYY-MM-DD)'], ['listAgent', 'Listing brokerage']].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${e.id}" data-list="expireds"${k === 'leadSrc' ? ' list="leadsrcs"' : ''} value="${esc(k === 'leadSrc' ? leadSource(e, 'expired') : e[k])}"></label>`).join('')}
   <label class="f wide"><span>Notes</span><textarea rows="3" data-field="notes" data-id="${e.id}" data-list="expireds">${esc(e.notes)}</textarea></label></div>
   <div class="inline"><button class="btn sm" data-act="exp-to-deal" data-id="${e.id}">Add listing appointment to pipeline</button><button class="btn sm" data-act="exp-toggle-hs" data-id="${e.id}" title="Owner is a high school acquaintance, for a reunion list">${isHS(e) ? 'Remove High school tag' : 'Tag High school'}</button><button class="btn sm" data-act="exp-merge-pick" data-id="${e.id}" title="Fold a duplicate listing into this one">Merge with…</button><button class="btn sm ghost" data-act="del-expired" data-id="${e.id}">Delete</button></div>

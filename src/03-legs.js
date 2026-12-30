@@ -80,9 +80,11 @@ function openEvent(id) {
   const e = byId('events', id); if (!e) return; const past = e.date < today();
   const people = e.invited.map(i => byId('contacts', i)).filter(Boolean).sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || (a.last || '').localeCompare(b.last || ''));
   const b = modal(`<h2>${esc(e.name)}</h2><p class="muted">${parseD(e.date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} · ${people.length} invited</p>
+  ${eventDetailsHtml(e)}
   <input type="search" id="evq" placeholder="Find a guest" style="width:100%;margin:10px 0">
   <ul class="attlist" id="evl">${people.map(c => `<li data-n="${esc(fullName(c).toLowerCase())}"><span><span class="tier ${tierCls(c.tier)}" style="margin-right:6px">${c.tier}</span>${esc(fullName(c))}</span><label class="check small"><input type="checkbox" data-rsvp="${c.id}"${e.rsvp.includes(c.id) ? ' checked' : ''}> Said yes</label><label class="check small"><input type="checkbox" data-att="${c.id}"${e.attended.includes(c.id) ? ' checked' : ''}> Came</label></li>`).join('')}</ul>
   <div class="mf"><button class="btn ghost" data-del>Delete event</button><button class="btn pri" data-x>Done</button></div>`, { wide: true });
+  b.dataset.event = e.id; pullRsvps(true);
   $('#evq').oninput = ev => { const q = ev.target.value.toLowerCase(); $$('#evl li').forEach(li => li.hidden = q && !li.dataset.n.includes(q)); };
   $$('[data-rsvp]', b).forEach(x => x.onchange = () => { const i = x.dataset.rsvp; e.rsvp = e.rsvp.filter(y => y !== i); if (x.checked) e.rsvp.push(i); save(); });
   $$('[data-att]', b).forEach(x => x.onchange = () => { const i = x.dataset.att; e.attended = e.attended.filter(y => y !== i);
