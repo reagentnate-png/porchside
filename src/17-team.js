@@ -6,6 +6,7 @@
    ============================================================ */
 NAV.splice(NAV.findIndex(n => n[0] === 'pipeline') + 1, 0, ['offmarket', 'Off-market']);
 NAV.splice(NAV.findIndex(n => n[0] === 'goals'), 0, ['team', 'Accountability']);
+NAV.splice(NAV.findIndex(n => n[0] === 'offmarket') + 1, 0, ['events', 'Events']);
 Object.assign(ACT_KINDS, { pocketsent: 'Sent an off-market listing', evinvite: 'Event invite' }); NOT_TOUCH.add('pocketsent');
 const TEAM = () => { S.team = S.team || { agents: [], rules: [], since: today(), rr: 0, goals: { convs: 175, appts: 5, signed: 1, closings: 1, speedMin: 5 } }; const t = S.team; t.agents = t.agents || []; t.rules = t.rules || []; t.goals = Object.assign({ convs: 175, appts: 5, signed: 1, closings: 1, speedMin: 5 }, t.goals || {}); return t; };
 const ME = 'me';
@@ -249,3 +250,58 @@ document.addEventListener('click', async ev => {
 /* Keep new leads stamped, routed and on Fast Five, and pull event RSVPs, whenever a screen draws */
 const _renderTeam = render;
 render = function () { try { if (S && S.contacts) { stampNewLeads(); startFastFive(); pullRsvps(false); } } catch (err) { console.error(err); } return _renderTeam.apply(this, arguments); };
+
+/* ---------- the Events tab ---------- */
+views.events = (main) => {
+  S.events = S.events || []; const t = today();
+  const up = S.events.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)), past = S.events.filter(e => e.date < t).sort((a, b) => b.date.localeCompare(a.date));
+  const row = e => { const d = parseD(e.date); const web = (e.web || []).length; const heads = (e.web || []).reduce((s, w) => s + (+w.guests || 1), 0);
+    return `<li class="row"><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div class="row-main"><div class="row-t"><b>${esc(e.name)}</b> ${e.published ? '<span class="tag good">RSVP page live</span>' : e.pageId ? '<span class="tag">RSVPs closed</span>' : '<span class="tag">No RSVP page yet</span>'}</div><div class="row-s">${esc([e.time ? e.time + (e.end ? ' to ' + e.end : '') : '', e.place, e.address].filter(Boolean).join(' · ')) || 'Add a time and place'} · ${e.date < t ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes${web ? ` (${web} from the page, ${heads} people)` : ''}${+e.capacity ? ' of ' + e.capacity + ' spots' : ''} · ${(e.invited || []).length} invited`}</div></div><div class="row-act">${e.published ? `<button class="btn sm" data-act="g-copy" data-text="${esc(EVENT_PAGE + e.pageId)}">Copy RSVP link</button>` : ''}<button class="btn sm pri" data-act="open-event" data-id="${e.id}">${e.date < t ? 'Attendance' : e.published ? 'Guest list' : 'Set up and publish'}</button></div></li>`; };
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Events</div><h1>Your events</h1><p class="lede">Plan an event, publish a free RSVP page and share its link in texts, emails and posts. Every RSVP lands on the guest list, and anyone new joins your sphere. No Eventbrite needed.</p></div><div class="inline"><button class="btn pri" data-act="new-event">Plan an event</button></div></div>
+  <div class="tiles"><div class="tile acc"><b>${up.length}</b><span>coming up</span></div><div class="tile"><b>${up.filter(e => e.published).length}</b><span>RSVP pages live</span></div><div class="tile good"><b>${up.reduce((s, e) => s + (e.rsvp || []).length, 0)}</b><span>RSVPs for coming events</span></div><div class="tile"><b>${past.reduce((s, e) => s + (e.attended || []).length, 0)}</b><span>people at past events</span></div></div>
+  <h2>Coming up</h2>${up.length ? `<ul class="rows evrows">${up.map(row).join('')}</ul>` : `<div class="rows"><p class="empty">No events planned yet. <button class="linkb" data-act="new-event">Plan your first one</button>: a spring plant day, a summer pop-up, a client party or a charity drive.</p></div>`}
+  ${past.length ? `<h2>Past events</h2><ul class="rows evrows">${past.map(row).join('')}</ul>` : ''}
+  </div>`;
+  pullRsvps(false);
+};
+
+/* ---------- the left menu: every tab has its own icon, grouped into sections you can open and close ---------- */
+Object.assign(ICONS, {
+  growth: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  team: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 3-4.5s4 1.5 4 4.5"/>',
+  offmarket: '<path d="M3 11l9-7 9 7v9H3z"/><rect x="9" y="13" width="6" height="7"/><path d="M12 8.5v.01"/>',
+  events: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M12 13.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
+  more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+});
+Object.assign(SHORT, { offmarket: 'Off-market', team: 'Team' });
+const NAV_GROUPS = [
+  ['', ['today']],
+  ['People', ['soi', 'expireds', 'events']],
+  ['Deals', ['pipeline', 'offmarket', 'map']],
+  ['Marketing', ['plans', 'social']],
+  ['Business', ['growth', 'team', 'goals']],
+  ['', ['settings']]
+];
+const NAV_MOBILE = ['today', 'soi', 'expireds', 'pipeline'];
+const navOpen = () => { try { return JSON.parse(localStorage.getItem('porchside-nav') || '{}'); } catch (e) { return {}; } };
+renderNav = function () {
+  const cnt = navCounts(); const labels = Object.fromEntries(NAV); const open = navOpen();
+  const known = new Set(NAV_GROUPS.flatMap(g => g[1])); const extra = NAV.map(n => n[0]).filter(k => !known.has(k));
+  const groups = NAV_GROUPS.map(([g, keys], i) => [g, i === NAV_GROUPS.length - 2 ? [...keys, ...extra] : keys]);
+  const link = k => labels[k] ? `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${labels[k]}</span>${cnt[k] ? `<b>${cnt[k] > 999 ? '999+' : cnt[k]}</b>` : ''}</a>` : '';
+  $('#nav').innerHTML = groups.map(([g, keys]) => {
+    if (!g) return keys.map(link).join('');
+    const here = keys.includes(route); const isOpen = here || open[g] !== false;
+    const sum = keys.reduce((s, k) => s + (cnt[k] || 0), 0);
+    return `<details class="nav-g"${isOpen ? ' open' : ''} data-g="${g}"><summary class="nav-h"><span>${g}</span>${!isOpen && sum ? `<b>${sum > 999 ? '999+' : sum}</b>` : ''}</summary>${keys.map(link).join('')}</details>`;
+  }).join('');
+  document.querySelectorAll('#nav details.nav-g').forEach(d => d.addEventListener('toggle', () => { const o = navOpen(); o[d.dataset.g] = d.open; try { localStorage.setItem('porchside-nav', JSON.stringify(o)); } catch (e) {} }));
+  const moreOn = !NAV_MOBILE.includes(route);
+  $('#bottom').innerHTML = NAV_MOBILE.map(k => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${SHORT[k] || labels[k]}</span></a>`).join('') + `<button class="nav-i${moreOn ? ' on' : ''}" data-act="nav-more">${ico('more')}<span>${moreOn && labels[route] ? (SHORT[route] || labels[route]) : 'More'}</span></button>`;
+};
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-act="nav-more"]')) return;
+  const labels = Object.fromEntries(NAV);
+  const m = modal(`<h2>Go to</h2>${NAV_GROUPS.filter(([, keys]) => keys.some(k => !NAV_MOBILE.includes(k))).map(([g, keys]) => `${g ? `<h3>${g}</h3>` : ''}<div class="navsheet">${keys.filter(k => labels[k] && !NAV_MOBILE.includes(k)).map(k => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${labels[k]}</span></a>`).join('')}</div>`).join('')}<div class="mf"><button class="btn ghost" data-x>Close</button></div>`);
+  m.querySelector('[data-x]').onclick = closeModal; m.querySelectorAll('a').forEach(a => a.addEventListener('click', () => closeModal()));
+});
