@@ -279,6 +279,8 @@ body.authmode .app { visibility: hidden; }
 .nav-h span { flex: 1; } .nav-h::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-right: 4px; transition: transform .15s; }
 .nav-g:not([open]) > .nav-h::after { transform: rotate(-45deg); }
 .nav-h b { font: 600 .7rem var(--body); background: var(--terra-soft); color: var(--terra); padding: 1px 7px; border-radius: 999px; text-transform: none; letter-spacing: 0; }
+.nav-g[open] > .nav-h b { display: none; }
+.nav-g.here > .nav-h { color: var(--pine); } .nav-g.here > .nav-h span::after { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--terra); margin-left: 7px; vertical-align: middle; }
 .nav-h:hover { background: color-mix(in srgb, var(--pine) 7%, transparent); }
 .navsheet { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 #bottom button.nav-i { border: 0; }

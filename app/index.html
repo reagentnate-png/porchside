@@ -294,6 +294,8 @@ body.authmode .app { visibility: hidden; }
 .nav-h span { flex: 1; } .nav-h::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin-right: 4px; transition: transform .15s; }
 .nav-g:not([open]) > .nav-h::after { transform: rotate(-45deg); }
 .nav-h b { font: 600 .7rem var(--body); background: var(--terra-soft); color: var(--terra); padding: 1px 7px; border-radius: 999px; text-transform: none; letter-spacing: 0; }
+.nav-g[open] > .nav-h b { display: none; }
+.nav-g.here > .nav-h { color: var(--pine); } .nav-g.here > .nav-h span::after { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--terra); margin-left: 7px; vertical-align: middle; }
 .nav-h:hover { background: color-mix(in srgb, var(--pine) 7%, transparent); }
 .navsheet { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
 #bottom button.nav-i { border: 0; }
@@ -4124,7 +4126,8 @@ const NAV_GROUPS = [
   ['', ['settings']]
 ];
 const NAV_MOBILE = ['today', 'soi', 'expireds', 'pipeline'];
-const navOpen = () => { try { return JSON.parse(localStorage.getItem('porchside-nav') || '{}'); } catch (e) { return {}; } };
+let navHover = null; /* sections start closed; hovering opens one, a click on its name keeps it open */
+const navOpen = () => { try { return JSON.parse(localStorage.getItem('porchside-nav2') || '{}'); } catch (e) { return {}; } };
 renderNav = function () {
   const cnt = navCounts(); const labels = Object.fromEntries(NAV); const open = navOpen();
   const known = new Set(NAV_GROUPS.flatMap(g => g[1])); const extra = NAV.map(n => n[0]).filter(k => !known.has(k));
@@ -4132,11 +4135,19 @@ renderNav = function () {
   const link = k => labels[k] ? `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${labels[k]}</span>${cnt[k] ? `<b>${cnt[k] > 999 ? '999+' : cnt[k]}</b>` : ''}</a>` : '';
   $('#nav').innerHTML = groups.map(([g, keys]) => {
     if (!g) return keys.map(link).join('');
-    const here = keys.includes(route); const isOpen = here || open[g] !== false;
+    const here = keys.includes(route); const isOpen = open[g] === true || navHover === g;
     const sum = keys.reduce((s, k) => s + (cnt[k] || 0), 0);
-    return `<details class="nav-g"${isOpen ? ' open' : ''} data-g="${g}"><summary class="nav-h"><span>${g}</span>${!isOpen && sum ? `<b>${sum > 999 ? '999+' : sum}</b>` : ''}</summary>${keys.map(link).join('')}</details>`;
+    return `<details class="nav-g${here ? ' here' : ''}"${isOpen ? ' open' : ''} data-g="${g}"><summary class="nav-h"><span>${g}</span>${sum ? `<b>${sum > 999 ? '999+' : sum}</b>` : ''}</summary>${keys.map(link).join('')}</details>`;
   }).join('');
-  document.querySelectorAll('#nav details.nav-g').forEach(d => d.addEventListener('toggle', () => { const o = navOpen(); o[d.dataset.g] = d.open; try { localStorage.setItem('porchside-nav', JSON.stringify(o)); } catch (e) {} }));
+  const canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  document.querySelectorAll('#nav details.nav-g').forEach(d => {
+    const g = d.dataset.g;
+    d.querySelector('summary').addEventListener('click', e => { e.preventDefault(); const o = navOpen(); o[g] = !(o[g] === true || (!canHover && d.open)); if (!o[g]) navHover = null; d.open = o[g]; try { localStorage.setItem('porchside-nav2', JSON.stringify(o)); } catch (x) {} });
+    if (canHover) {
+      d.addEventListener('mouseenter', () => { navHover = g; d.open = true; });
+      d.addEventListener('mouseleave', () => { if (navHover === g) navHover = null; if (navOpen()[g] !== true) d.open = false; });
+    }
+  });
   const moreOn = !NAV_MOBILE.includes(route);
   $('#bottom').innerHTML = NAV_MOBILE.map(k => `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${SHORT[k] || labels[k]}</span></a>`).join('') + `<button class="nav-i${moreOn ? ' on' : ''}" data-act="nav-more">${ico('more')}<span>${moreOn && labels[route] ? (SHORT[route] || labels[route]) : 'More'}</span></button>`;
 };
