@@ -79,7 +79,7 @@ function dupeCardHtml(c) {
 function phoneEditorHtml(c, list = 'contacts') {
   const nums = allPhones(c); const type = list === 'expireds' ? 'expired' : 'contact';
   const at = `data-id="${c.id}" data-list="${list}"`;
-  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" ${at} value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" ${at} data-i="${i}">Make main</button>`}<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="text">Text</a><button type="button" class="btn sm ghost" data-act="phone-del" ${at} data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
+  const row = (p, i) => `<div class="phonerow"><input data-phone-i="${i}" ${at} value="${esc(p)}" inputmode="tel" aria-label="${i ? 'Phone ' + (i + 1) : 'Main phone'}">${i === 0 ? '<span class="tag">Main</span>' : `<button type="button" class="btn sm ghost" data-act="phone-main" ${at} data-i="${i}">Make main</button>`}${clMay(type, c, p) ? `<a class="btn sm" href="${telHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(p)}" data-act="open-log" data-type="${type}" data-id="${c.id}" data-kind="text">Text</a>` : `<span class="tag${dncHit(c, p) ? ' crit' : ''}">${dncHit(c, p) ? 'Letter or door only' : 'Not checked yet'}</span>`}<button type="button" class="btn sm ghost" data-act="phone-del" ${at} data-i="${i}" aria-label="Remove ${esc(p)}">Remove</button></div>`;
   return `<div class="f wide"><span>Phone numbers</span>${nums.map(row).join('')}<div class="phonerow"><input data-phone-i="${nums.length}" ${at} inputmode="tel" placeholder="${nums.length ? 'Add another number' : 'Add a phone number'}" aria-label="Add a phone number"></div><small class="muted">Each number is kept on its own. Paste several at once and they're split.</small></div>`;
 }
 const phoneOwner = el => byId(el.dataset.list === 'expireds' ? 'expireds' : 'contacts', el.dataset.id);
@@ -357,9 +357,9 @@ logAct = function (type, id, kind, outcome, note) {
 };
 /* Other ways to reach them, best first; what's missing says what to add */
 function quietSuggestions(x, type) {
-  const ph = allPhones(x)[0], go = [], need = [];
+  const ph = okPhones(type, x)[0], go = [], need = [];
   const btn = (kind, label, href) => href ? `<a class="btn sm" href="${href}"${/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ''} data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="${kind}">${label}</a>` : `<button class="btn sm" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="${kind}">${label}</button>`;
-  if (!quietOn(x, 'call')) { if (ph) go.push(btn('call', 'Call', telHref(ph))); else need.push('a phone number to call or text'); }
+  if (!quietOn(x, 'call')) { if (ph) go.push(btn('call', 'Call', telHref(ph))); else if (!allPhones(x).length) need.push('a phone number to call or text'); }
   if (type === 'expired') {
     if (x.address) go.push(btn('doorknock', 'Door knock'));
     go.push(btn('mailer', 'Send a letter'));
@@ -462,7 +462,7 @@ function addLife(type, id, kind) {
 /* Has a real touch happened since the event was flagged? */
 const lifeTouched = (x, type, ev) => S.acts.some(a => a.type === type && a.tid === x.id && a.at >= ev.at && !NOT_TOUCH.has(a.kind) && a.kind !== 'note');
 function lifeTouchBtn(x, type, ev) {
-  const L = LIFE_EVENTS[ev.kind] || {}; const ph = allPhones(x)[0];
+  const L = LIFE_EVENTS[ev.kind] || {}; const ph = okPhones(type, x)[0];
   if (L.touch === 'call' && ph) return `<a class="btn sm pri" href="${telHref(ph)}" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="call">Call</a>`;
   if (L.touch === 'text' && ph) return `<a class="btn sm pri" href="${smsHref(ph)}" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="text">Text</a>`;
   if (L.touch === 'handnote' || !ph) return `<button class="btn sm pri" data-act="open-log" data-type="${type}" data-id="${x.id}" data-kind="handnote">Log a note sent</button>`;
