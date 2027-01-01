@@ -133,3 +133,29 @@ function gwDraw(id) {
   const c = byId('contacts', cid); S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: cid, kind: 'giveaway', note: `${e.draws.length > 1 ? 'Drawn as alternate' : 'Drawn as winner'}: ${e.name}` });
   save(); toast(`${e.draws.length > 1 ? 'Alternate' : 'Winner'}: ${fullName(c)}`); openEvent(e.id);
 }
+
+/* ---------- things made for you outside this tab ----------
+   When Claude sets something up for you (like a giveaway) while Porchside
+   is open in another tab, writing straight into your saved data would be
+   lost the next time that tab saves. So it lands in a small inbox instead,
+   and Porchside adds it here the next time it draws a screen. An item you
+   already have, or one you deleted after it arrived, isn't added twice. */
+let inboxBusy = false, inboxAt = 0;
+async function inboxPull(force) {
+  if (inboxBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
+  if (!force && Date.now() - inboxAt < 60 * 1000) return; inboxBusy = true; inboxAt = Date.now();
+  try {
+    const { data, error } = await sb.from('workspace_inbox').select('id, kind, item, note').is('applied_at', null).order('created_at').limit(50);
+    if (error || !data || !data.length) return;
+    let added = 0; S.inboxSeen = S.inboxSeen || [];
+    for (const r of data) {
+      if (!S.inboxSeen.includes(r.id) && r.kind === 'event' && r.item && r.item.id && !byId('events', r.item.id)) { S.events = S.events || []; S.events.push(r.item); added++; }
+      if (!S.inboxSeen.includes(r.id)) S.inboxSeen.push(r.id);
+    }
+    save();
+    await sb.from('workspace_inbox').update({ applied_at: new Date().toISOString() }).in('id', data.map(r => r.id));
+    if (added) { toast(added === 1 ? 'Added: ' + (data.find(r => r.kind === 'event') || {}).item.name : added + ' items added'); rerender(); }
+  } catch (err) {} finally { inboxBusy = false; }
+}
+const _renderInbox = render;
+render = function () { try { inboxPull(false); } catch (err) {} return _renderInbox.apply(this, arguments); };
