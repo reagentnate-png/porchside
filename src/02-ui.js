@@ -120,7 +120,7 @@ function openContact(id) {
   ${lenderBlockHtml(c)}
   ${buyerBlockHtml(c, 'contact')}${assignHtml(c, 'contact')}
   <h3>Details</h3>
-  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Lead source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts"${k === 'source' ? ' list="leadsrcs" placeholder="Where they came from"' : ''} value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
+  <div class="grid2">${[['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['address', 'Address', 1], ['birthday', 'Birthday (MM/DD or full date)'], ['purchaseDate', 'Bought their home (date)'], ['segment', 'Segment'], ['source', 'Lead source'], ['tags', 'Tags', 1], ['fb', 'Facebook link', 1], ['ig', 'Instagram link', 1]].map(([k, l, w]) => `<label class="f${w ? ' wide' : ''}"><span>${l}${k === 'address' && c.addrSrc && c.address ? ` <em class="muted">· from ${esc(c.addrSrc.src)}, ${esc(niceDate(c.addrSrc.at))}</em>` : ''}</span><input data-field="${k}" data-id="${c.id}" data-list="contacts"${k === 'source' ? ' list="leadsrcs" placeholder="Where they came from"' : ''} value="${esc(k === 'birthday' ? fmtBday(c.birthday) : k === 'purchaseDate' ? fmtBday(c.purchaseDate) : c[k])}"></label>`).join('')}
   ${phoneEditorHtml(c)}
   <label class="f"><span>Owns or rents</span><select data-field="homeowner" data-id="${c.id}" data-list="contacts"><option value="">Unknown</option><option value="1"${c.homeowner === true ? ' selected' : ''}>Owns</option><option value="0"${c.homeowner === false ? ' selected' : ''}>Rents</option></select></label>
   <label class="f"><span>Past client: closed on</span><input data-field="closeDate" data-id="${c.id}" data-list="contacts" value="${esc(fmtBday(c.closeDate))}" placeholder="MM/DD/YYYY"></label>
@@ -188,7 +188,7 @@ document.addEventListener('change', e => {
   if (f === 'phone' && splitPhones(el.value).length > 1) { setPhones(item, [...splitPhones(el.value), ...allPhones(item).slice(1)]); save(); toast('Saved'); reopenDetail(); return; }
   if (['price', 'dom', 'commPct', 'fee'].includes(f)) v = +String(v).replace(/[^\d.]/g, '') || 0;
   if (f === 'homeowner') v = v === '' ? null : v === '1';
-  if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; }
+  if (f === 'address' && item.address !== v) { item.lat = null; item.lng = null; delete item.addrSrc; }
   item[f] = v; if (el.dataset.list === 'deals') item.updated = today(); save(); toast('Saved');
   if (f === 'tier' || f === 'lofty') bumpRhythm();
   if (['tier', 'status', 'stage', 'lofty', 'closeDate', 'tailEnd'].includes(f)) { rerender(); reopenDetail(); }

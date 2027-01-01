@@ -19,8 +19,10 @@ function enrichPull(force) {
     .catch(() => { enrichAt = Date.now(); })
     .finally(() => { enrichBusy = false; });
 }
-const enrichFor = id => enrichList.filter(r => r.contact_id === id);
+const enrichAll = () => enrichList.concat(typeof prRows === 'function' ? prRows() : []);
+const enrichFor = id => enrichAll().filter(r => r.contact_id === id);
 async function enrichDecide(rowId, use) {
+  if (String(rowId).startsWith('pr') && typeof prDecide === 'function') { prDecide(rowId, use); return; }
   const r = enrichList.find(x => x.id === rowId); if (!r) return;
   const c = byId('contacts', r.contact_id);
   if (use && c) {
@@ -42,20 +44,20 @@ function missingInfo() {
 }
 function enrichTodaySection() {
   setTimeout(() => enrichPull(false), 0);
-  const open = enrichList.slice(0, 10);
+  const all = enrichAll(); const open = all.slice(0, 10);
   const miss = missingInfo(); const close = miss.filter(c => c.tier !== '3rd+').length;
   if (!open.length && !close) return '';
-  return `<h2 id="enrich">Fill in missing info</h2>${open.length ? `<p class="small muted" style="margin:-4px 0 8px">Found in your own records. Nothing goes on a card until you tap.${enrichList.length > open.length ? ` Showing 10 of ${enrichList.length}.` : ''}</p><ul class="rows">${open.map(enrichRow).join('')}</ul>` : ''}
-  ${close ? `<p class="small" style="margin-top:8px">${close === 1 ? '1 person' : close + ' people'} in your 1st and 2nd tiers still ${close === 1 ? 'has' : 'have'} no address or phone. <button class="linkb" data-act="enrich-missing">See who</button></p>` : ''}`;
+  return `<h2 id="enrich">Fill in missing info</h2>${open.length ? `<p class="small muted" style="margin:-4px 0 8px">Found in your own records and free public property records. A public record can be someone else with the same name, so nothing goes on a card until you tap.${all.length > open.length ? ` Showing 10 of ${all.length}.` : ''}</p><ul class="rows">${open.map(enrichRow).join('')}</ul>` : ''}
+  ${close ? `<p class="small" style="margin-top:8px">${close === 1 ? '1 person' : close + ' people'} in your 1st and 2nd tiers still ${close === 1 ? 'has' : 'have'} no address or phone. <button class="linkb" data-act="enrich-missing">See who</button></p>` : ''}${typeof prStatusHtml === 'function' ? prStatusHtml() : ''}`;
 }
 function enrichCardHtml(c) {
   setTimeout(() => enrichPull(false), 0);
   const rows = enrichFor(c.id); if (!rows.length) return '';
-  return `<div class="callout" style="margin-bottom:12px"><b>Found in your records</b><ul class="rows" style="margin-top:6px">${rows.map(enrichRow).join('')}</ul></div>`;
+  return `<div class="callout" style="margin-bottom:12px"><b>Possible address found</b><ul class="rows" style="margin-top:6px">${rows.map(enrichRow).join('')}</ul></div>`;
 }
 function enrichMissingModal() {
   const miss = missingInfo(); const list = miss.filter(c => c.tier !== '3rd+'); const rest = miss.length - list.length;
-  const m = modal(`<h2>Still missing info</h2><p class="small muted">Your 1st and 2nd tier people with no mailing address or no phone. Look them up yourself and type what you find on their card.${rest ? ` ${rest} more in your 3rd+ tier are left off.` : ''}</p>
+  const m = modal(`<h2>Still missing info</h2><p class="small muted">Your 1st and 2nd tier people with no mailing address or no phone. Porchside checks free public property records for addresses on its own; type anything you find yourself on their card.${rest ? ` ${rest} more in your 3rd+ tier are left off.` : ''}</p>${typeof prStatusHtml === 'function' ? prStatusHtml() : ''}
   <ul class="rows">${list.slice(0, 100).map(c => `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${c.id}">${esc(fullName(c))}</button></div><div class="row-s">Missing ${[!c.address && 'address', !c.phone && 'phone'].filter(Boolean).join(' and ')}</div></div></li>`).join('')}</ul>
   <div class="mf"><button class="btn" data-copy>Copy names</button><button class="btn pri" data-x>Close</button></div>`, { wide: true });
   m.querySelector('[data-x]').onclick = closeModal;
