@@ -816,9 +816,13 @@ function offerDeal(c) {
   $$('[data-t]', b).forEach(x => x.onclick = () => { const t = x.dataset.t; S.deals.push({ id: uid(), type: t, name: fullName(c), stage: STAGES[t][0], price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: leadSource(c, 'contact') || 'SOI', created: today(), updated: today(), closeDate: '' }); save(); closeModal(); toast('Added to pipeline'); rerender(); });
 }
 function timeline(type, id) {
+  const filed = type === 'contact' && typeof filedFor === 'function' ? filedFor(id) : [];
+  if (type === 'contact' && typeof filedPull === 'function') setTimeout(filedPull, 0);
   const list = S.acts.filter(a => a.type === type && a.tid === id).slice(0, 40);
-  if (!list.length) return '<p class="muted small">No activity yet.</p>';
-  return `<ul class="timeline">${list.map(a => `<li><time>${niceDate(a.at)}</time><div>${sico(a.kind)} <b>${esc(ACT_KINDS[a.kind] || a.kind)}</b>${a.outcome ? ' · ' + esc(OUTCOMES[a.outcome] || a.outcome) : ''}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}</div></li>`).join('')}</ul>`;
+  if (!list.length && !filed.length) return '<p class="muted small">No activity yet.</p>';
+  const rows = list.map(a => ({ at: a.at, html: `<li><time>${niceDate(a.at)}</time><div>${sico(a.kind)} <b>${esc(ACT_KINDS[a.kind] || a.kind)}</b>${a.outcome ? ' · ' + esc(OUTCOMES[a.outcome] || a.outcome) : ''}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}</div></li>` })).concat(filed.map(r => ({ at: filedDay(r), html: filedRow(r) })));
+  if (filed.length) rows.sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  return `<ul class="timeline">${rows.map(x => x.html).join('')}</ul>`;
 }
 function planPicker(type, id) {
   const plans = S.plans.filter(p => p.audience === (type === 'contact' ? 'contact' : 'expired') || p.audience === 'any');
@@ -4479,6 +4483,35 @@ function gwDraw(id) {
   const cid = pool[r[0] % pool.length]; e.draws = e.draws || []; e.draws.push({ cid, at: new Date().toISOString(), pool: pool.length + taken.size });
   const c = byId('contacts', cid); S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: cid, kind: 'giveaway', note: `${e.draws.length > 1 ? 'Drawn as alternate' : 'Drawn as winner'}: ${e.name}` });
   save(); toast(`${e.draws.length > 1 ? 'Alternate' : 'Winner'}: ${fullName(c)}`); openEvent(e.id);
+}
+
+/* ============================================================
+   Deal emails filed from Gmail.
+   Label an email "File it" in Gmail and a helper saves it to the deal
+   and to the person here, in the table filed_emails. They show in the
+   person's History with a link back to the email and to any files saved
+   in Drive. Read only: they aren't touches, and nothing is written to
+   your saved record, so an open tab can't wipe them.
+   ============================================================ */
+let filedList = [], filedAt = 0, filedBusy = false;
+function filedPull() {
+  if (filedBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
+  if (Date.now() - filedAt < 5 * 60 * 1000) return;
+  filedBusy = true;
+  sb.from('filed_emails').select('id, contact_id, deal, email_at, sender, subject, summary, link, files').neq('contact_id', '').order('email_at', { ascending: false }).limit(500)
+    .then(({ data, error }) => { if (error || !data) return; const had = JSON.stringify(filedList); filedList = data; if (had !== JSON.stringify(data) && detailOpen && detailOpen.type === 'contact' && filedFor(detailOpen.id).length && !filedTyping()) reopenDetail(); })
+    .catch(() => {})
+    .finally(() => { filedAt = Date.now(); filedBusy = false; });
+}
+/* Don't redraw a card while something is being typed on it */
+const filedTyping = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#drawer') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
+const filedFor = id => filedList.filter(r => r.contact_id === id);
+const filedLink = (u, host) => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === host ? x.href : ''; } catch (e) { return ''; } };
+const filedDay = r => new Date(r.email_at).toLocaleDateString('en-CA', { timeZone: 'America/Detroit' });
+function filedRow(r) {
+  const link = filedLink(r.link, 'mail.google.com');
+  const files = (Array.isArray(r.files) ? r.files : []).map(f => { const u = filedLink(f && f.url, 'drive.google.com'); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(f.name || 'File')}</a>` : ''; }).filter(Boolean);
+  return `<li class="filed"><time>${niceDate(filedDay(r))}</time><div>${sico('email')} <b>Email filed</b>${r.deal ? ' · ' + esc(r.deal) : ''}<div class="muted">${esc(r.summary || r.subject)}</div><div class="small">From ${esc(r.sender)}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">Open email</a>` : ''}${files.length ? ' · ' + files.join(', ') : ''}</div></div></li>`;
 }
 
 /* ---------- init: runs last, after every module has loaded ---------- */
