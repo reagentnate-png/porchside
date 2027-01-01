@@ -66,4 +66,21 @@ export const descript = {
   }
 };
 
-export const APPS = { metricool, descript };
+/* ---------- Tracerfy: API key, for automatic contact lookups (see lookup.mjs). Checking it and reading the balance are free. ---------- */
+const tracerfyBalance = async token => {
+  const b = await getJson('https://tracerfy.com/v1/api/analytics/', { Authorization: 'Bearer ' + token, Accept: 'application/json', 'User-Agent': 'Porchside/1.0' });
+  if (!b || typeof b.balance !== 'number') throw new Error("Tracerfy didn't show a credit balance");
+  return b.balance;
+};
+export const tracerfy = {
+  name: 'Tracerfy',
+  fields: ['token'],
+  async check({ token }) {
+    if (!token) throw Object.assign(new Error('Enter your Tracerfy API key.'), { status: 400 });
+    await tracerfyBalance(token);
+    return { meta: {} };
+  },
+  async pull({ token }) { return { tracerfy: { credits: await tracerfyBalance(token), at: new Date().toISOString() } }; }
+};
+
+export const APPS = { metricool, descript, tracerfy };

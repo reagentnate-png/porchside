@@ -13,7 +13,7 @@ command -v caddy >/dev/null || { echo "Caddy isn't installed yet. Run the first 
 id porchside >/dev/null 2>&1 || { echo "The porchside user is missing. Run the first setup block, then this one."; exit 1; }
 
 mkdir -p "$D"
-for f in package.json index.mjs crypto.mjs apps.mjs; do
+for f in package.json index.mjs crypto.mjs apps.mjs lookup.mjs; do
   curl -fsSL "$RAW/$f" -o "$D/$f" || { echo "Could not download $f"; exit 1; }
 done
 cd "$D" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1 && echo "Integrations code installed."

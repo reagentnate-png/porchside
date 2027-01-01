@@ -9,6 +9,8 @@
      public.integration_secrets, which Porchside's public page cannot read.
    - Every few hours the service pulls each connected agent's data into
      public.social_sync, which the Social tab reads.
+   - Every hour, lookup.mjs looks up missing phone numbers for agents who connected Tracerfy
+     and turned lookups on, inside the monthly limit they set.
    - Keys are never sent back to the page. Nothing here posts or schedules.
 
    Environment (from /etc/porchside-integrations.env):
@@ -24,8 +26,9 @@ import pg from 'pg';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { seal, open } from './crypto.mjs';
 import { APPS as DEFAULT_APPS } from './apps.mjs';
+import { createLookup, lookupDb } from './lookup.mjs';
 
-export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], log = console }) {
+export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], lookup = null, log = console }) {
   const allowed = new Set(origins);
   const hits = new Map(); /* simple per-user limit: 30 writes a minute */
   const limited = uid => { const now = Date.now(), h = (hits.get(uid) || []).filter(t => now - t < 60000); h.push(now); hits.set(uid, h); return h.length > 30; };
@@ -97,6 +100,8 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
         if (!row) return send(res, 404, { error: 'Not connected' }, origin);
         await pullOne(row);
         const fresh = (await db.userSecrets(uid)).find(r => r.app === am[1]);
+        /* runs on by itself; does nothing unless this person has lookups turned on */
+        if (am[1] === 'tracerfy' && lookup) lookup.run(uid).catch(e => log.error(e));
         return send(res, 200, { connected: publicRow(fresh) }, origin);
       }
       if (req.method === 'DELETE' && !am[2]) { await db.deleteSecret(uid, am[1]); await db.clearSync(uid, am[1]); return send(res, 200, { ok: true }, origin); }
@@ -111,7 +116,7 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
 
 /* ---------- database (limited role porchside_server) ---------- */
 export function pgDb(pool) {
-  const SYNC_KEYS = { metricool: ['scheduled', 'metricoolAt'], descript: ['descript', 'descriptAt'] };
+  const SYNC_KEYS = { metricool: ['scheduled', 'metricoolAt'], descript: ['descript', 'descriptAt'], tracerfy: ['tracerfy'] };
   return {
     allSecrets: async () => (await pool.query('select * from public.integration_secrets where status = $1', ['connected'])).rows,
     userSecrets: async uid => (await pool.query('select * from public.integration_secrets where user_id = $1 order by app', [uid])).rows,
@@ -136,10 +141,13 @@ export function neonVerifier(base) {
 if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) {
   for (const k of ['DATABASE_URL', 'INTEGRATIONS_KEY', 'NEON_AUTH_BASE_URL']) if (!process.env[k]) { console.error('Missing ' + k); process.exit(1); }
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4, ssl: { rejectUnauthorized: true } });
-  const svc = createService({ db: pgDb(pool), verify: neonVerifier(process.env.NEON_AUTH_BASE_URL), origins: String(process.env.ALLOWED_ORIGINS || 'https://porchsidecrm.com,https://www.porchsidecrm.com').split(',').map(s => s.trim()).filter(Boolean) });
+  const lookup = createLookup({ db: lookupDb(pool), open });
+  const svc = createService({ lookup, db: pgDb(pool), verify: neonVerifier(process.env.NEON_AUTH_BASE_URL), origins: String(process.env.ALLOWED_ORIGINS || 'https://porchsidecrm.com,https://www.porchsidecrm.com').split(',').map(s => s.trim()).filter(Boolean) });
   const port = +process.env.PORT || 3003;
   http.createServer((req, res) => { svc.handle(req, res).catch(e => { console.error(e); try { res.writeHead(500); res.end(); } catch {} }); }).listen(port, '127.0.0.1', () => console.log('porchside-integrations on 127.0.0.1:' + port));
   const every = Math.max(30, +process.env.PULL_EVERY_MINUTES || 180) * 60000;
   setTimeout(() => svc.pullAll().catch(console.error), 60000);
   setInterval(() => svc.pullAll().catch(console.error), every);
+  setTimeout(() => lookup.run().catch(console.error), 5 * 60000);
+  setInterval(() => lookup.run().catch(console.error), 60 * 60000);
 }

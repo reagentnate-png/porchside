@@ -1469,6 +1469,7 @@ views.settings = (main) => {
    <div class="card"><h3>Lofty</h3><p class="small muted">Export your sphere with Lofty tags (Homeowner or Renter, Path and stage, Timeline) and import it into Lofty's People. The SOI and Tier tags are left off, because they start your SOI mail plans in Lofty: add them there yourself once someone is warmed up. Importing a Lofty export here still reads SOI and Tier tags back.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="export-lofty">Export for Lofty</button><button class="btn" data-act="import" data-kind="soi">Import a Lofty export</button></div></div>
    ${loftyRelayCard()}
    ${integrationsCard()}
+   ${lookCard()}
    <div class="card"><h3>Import expired listings</h3><p class="small muted">An MLS expired hot sheet exported as CSV, or a REDX / Vulcan7 / Landvoice export. Address, owner, phone, list price, days on market and expiration date are matched automatically. Duplicates (same address or MLS #) update the existing record instead of adding a second one.</p><div class="inline" style="margin-top:8px"><button class="btn pri" data-act="import" data-kind="expired">Import expireds CSV</button><button class="btn" data-act="export-expireds">Export expireds CSV</button></div></div>
    <div class="card"><h3>You</h3><div class="grid2">${[['agent', 'Your name (used in scripts)'], ['brokerage', 'Brokerage'], ['phone', 'Your phone']].map(([k, l]) => `<label class="f"><span>${l}</span><input data-setting="${k}" value="${esc(s[k])}"></label>`).join('')}<label class="f"><span>Theme</span><select data-setting="theme"><option value="light"${s.theme === 'light' ? ' selected' : ''}>Light</option><option value="dark"${s.theme === 'dark' ? ' selected' : ''}>Dark</option></select></label></div>
     <h3>Route start point</h3><div class="grid3"><label class="f"><span>Label</span><input data-home="label" value="${esc(s.home.label)}"></label><label class="f"><span>Latitude</span><input data-home="lat" value="${s.home.lat}"></label><label class="f"><span>Longitude</span><input data-home="lng" value="${s.home.lng}"></label></div><p class="small muted">Tip: right-click your office in Google Maps to copy its coordinates.</p></div>
@@ -2590,6 +2591,9 @@ function mergeContacts(keepId, dupId, pick = {}) {
   if (mName(keep.first) + mName(keep.last) !== mName(dup.first) + mName(dup.last) && !leftover.some(l => /^(First|Last) name/.test(l))) leftover.push('Also listed as: ' + fullName(dup));
   if (leftover.length) dup.notes = [dup.notes, 'From the merged record (' + today() + '): ' + leftover.join('; ')].filter(x => String(x || '').trim()).join('\n');
   if (dup.notes && String(dup.notes).trim() && !String(keep.notes || '').includes(String(dup.notes).trim())) keep.notes = [keep.notes, dup.notes].filter(x => String(x || '').trim()).join('\n\n');
+  /* Numbers from a lookup and their Do Not Call checks move with them */
+  if (dup.lookupPhones) keep.lookupPhones = [...new Set([...(keep.lookupPhones || []), ...dup.lookupPhones])];
+  if (dup.dncCheck) { const k = keep.dncCheck || {}; keep.dncCheck = { ok: { ...dup.dncCheck.ok, ...k.ok }, hit: { ...dup.dncCheck.hit, ...k.hit } }; }
   const tags = [...new Set([keep.tags, dup.tags].flatMap(t => String(t || '').split(',')).map(t => t.trim()).filter(Boolean))];
   keep.tags = tags.join(', ');
   if (dup.pastClient) keep.pastClient = true;
@@ -2985,7 +2989,9 @@ const INTEGRATIONS = [
   { k: 'metricool', name: 'Metricool', what: 'Scheduling for Instagram, Facebook, TikTok and YouTube', url: 'https://app.metricool.com/',
     fields: [['token', 'Metricool API token', 'In Metricool: Account settings, then API. Metricool shows it on its Advanced plan or above.', true], ['userId', 'Metricool user ID', 'The number after userId= in the address bar when you open a brand in Metricool.', false]] },
   { k: 'descript', name: 'Descript', what: 'Video editing for reels and long videos', url: 'https://web.descript.com/',
-    fields: [['token', 'Descript API token', 'In Descript: App settings, then API tokens. Make one for the Drive you use.', true]] }
+    fields: [['token', 'Descript API token', 'In Descript: App settings, then API tokens. Make one for the Drive you use.', true]] },
+  { k: 'tracerfy', name: 'Tracerfy', what: 'Looks up missing phone numbers for your 1st and 2nd tiers', url: 'https://tracerfy.com/',
+    fields: [['token', 'Tracerfy API key', 'In Tracerfy: open the menu at the top right, then your account settings.', true]] }
 ];
 let integState = { at: 0, up: null, connected: [], busy: false };
 async function integToken() {
@@ -3012,9 +3018,10 @@ function integRow(i) {
   let line = esc(i.what) + '.', tag, btns;
   if (c) {
     line += c.lastError ? ` Last pull didn't work: ${esc(c.lastError)}` : c.lastSyncAt ? ` Last pulled ${esc(new Date(c.lastSyncAt).toLocaleString())}.` : ' First pull is running.';
+    if (i.k === 'tracerfy' && sy && sy.tracerfy && typeof sy.tracerfy.credits === 'number') line += ` ${sy.tracerfy.credits.toLocaleString()} credits left.`;
     if (c.brands && c.brands.length) line += ' Brands: ' + c.brands.map(b => esc(b.label)).join(', ') + '.';
     tag = `<span class="tag ${c.lastError ? 'warn' : 'good'}">${c.lastError ? 'Needs a look' : 'Connected'}</span>`;
-    btns = `<button class="btn sm" data-act="integ-sync" data-k="${i.k}">Pull now</button><button class="btn sm ghost" data-act="integ-disconnect" data-k="${i.k}">Disconnect</button>`;
+    btns = `<button class="btn sm" data-act="integ-sync" data-k="${i.k}">${i.k === 'tracerfy' ? 'Check now' : 'Pull now'}</button><button class="btn sm ghost" data-act="integ-disconnect" data-k="${i.k}">Disconnect</button>`;
   } else {
     if (copied) line += ' Your schedule is also copied in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.';
     tag = integState.up === false ? '<span class="tag warn">Server not reachable</span>' : integState.up === null && !integState.at ? '<span class="tag">Checking</span>' : '<span class="tag">Not connected</span>';
@@ -3024,7 +3031,7 @@ function integRow(i) {
 }
 function integrationsCard() {
   socLoadRemote(); integLoad();
-  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own keys. Porchside keeps them locked on its private server, only reads from the apps to fill your Social tab, and never posts or schedules for you.</p>
+  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own keys. Porchside keeps them locked on its private server, never posts or schedules for you. Metricool and Descript fill your Social tab. Tracerfy is used only while automatic lookups are on.</p>
   <ul class="rows" style="margin-top:8px">
   <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">${relayOnSafe() ? 'Linked in this browser through your Lofty relay.' : 'Your Lofty relay is saved per browser and per web address, so this browser needs it once. Enter your relay address and password in Mirror Lofty activity on this page.'}</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ' warn'}">${relayOnSafe() ? 'Linked here' : 'Not linked in this browser'}</span>${relayOnSafe() ? '' : '<button class="btn sm" data-act="integ-lofty">Set up</button>'}</div></li>
   ${INTEGRATIONS.map(integRow).join('')}
@@ -3034,7 +3041,7 @@ const relayOnSafe = () => { try { return typeof relayOn === 'function' && !!rela
 function integConnect(k) {
   const i = INTEGRATIONS.find(x => x.k === k); if (!i) return;
   if (integState.up === false) {
-    const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Porchside's private server isn't answering yet, so ${esc(i.name)} can't be connected right now.</p><p class="small muted">Until it is, add each post's ${esc(i.name)} link on the post in Social.</p><div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
+    const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Porchside's private server isn't answering yet, so ${esc(i.name)} can't be connected right now.</p>${i.k === 'tracerfy' ? '' : `<p class="small muted">Until it is, add each post's ${esc(i.name)} link on the post in Social.</p>`}<div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
     b.querySelector('[data-x]').onclick = closeModal; return;
   }
   const b = modal(`<h2>Connect ${esc(i.name)}</h2><form id="integf" autocomplete="off">${i.fields.map(([n, label, help, secret]) => `<label class="f"><span>${esc(label)}</span><input name="${n}" ${secret ? 'type="password" autocomplete="new-password"' : 'inputmode="numeric" autocomplete="off"'} required spellcheck="false"><small class="muted">${esc(help)}</small></label>`).join('')}
@@ -3202,7 +3209,7 @@ async function enrichDecide(rowId, use) {
   const c = byId('contacts', r.contact_id);
   if (use && c) {
     const v = r.field === 'phone' ? normPhone(r.value) : String(r.value).trim();
-    c[r.field] = v; logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
+    c[r.field] = v; lookMark(c, r); logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
   }
   enrichList = enrichList.filter(x => x.id !== rowId);
   try { await sb.from('contact_suggestions').update({ status: use ? 'approved' : 'dismissed', decided_at: new Date().toISOString() }).eq('id', rowId); } catch (e) {}
@@ -3210,7 +3217,7 @@ async function enrichDecide(rowId, use) {
 }
 function enrichRow(r) {
   const c = byId('contacts', r.contact_id) || {}; const has = c[r.field];
-  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">Found in ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
+  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">${/^Tracerfy/.test(r.source || '') ? 'Looked up with' : 'Found in'} ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
 }
 /* Who in your sphere is still missing a mailing address or phone, closest tier first */
 function missingInfo() {
@@ -4754,8 +4761,11 @@ const clBad = (x, p) => Array.isArray(x.badPhones) && x.badPhones.includes(phone
 const clKnown = (type, x) => type === 'contact' ? x.tier === '1st' || x.tier === '2nd' : x.source === 'Goals page';
 const dncFresh = (x, p) => !!(x.dncCheck && x.dncCheck.ok && x.dncCheck.ok[phoneKey(p)] && daysBetween(x.dncCheck.ok[phoneKey(p)], today()) <= DNC_DAYS);
 const dncHit = (x, p) => !!(x.dncCheck && x.dncCheck.hit && x.dncCheck.hit[phoneKey(p)]);
+/* A number that came from a paid lookup needs one clear check first, even for people you know */
+const clLooked = (x, p) => Array.isArray(x.lookupPhones) && x.lookupPhones.includes(phoneKey(p));
+const clLookOk = (x, p) => !clLooked(x, p) || (!dncHit(x, p) && !!(x.dncCheck && x.dncCheck.ok && x.dncCheck.ok[phoneKey(p)]));
 /* May this number have a Call or Text button? Expired owners need a clear check first; anyone else only has to be off the lists */
-const clMay = (type, x, p) => clKnown(type, x) || (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
+const clMay = (type, x, p) => clKnown(type, x) ? clLookOk(x, p) : (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
 const okPhones = (type, x) => allPhones(x).filter(p => clMay(type, x, p));
 const dncWhy = (x, p) => dncHit(x, p) ? 'on a Do Not Call list, letter or door only' : 'waiting on a Do Not Call check';
 const heldPhones = (type, x) => allPhones(x).filter(p => !clMay(type, x, p)).map(p => `<span class="small ${dncHit(x, p) ? 'crit-t' : 'muted'}">${esc(p)}: ${dncWhy(x, p)}</span>`).join('');
@@ -4770,7 +4780,8 @@ const clInbound = () => new Set(dueSteps().filter(s => s.step.kind === 'call' &&
 /* The number to dial, or '' if nobody should be called on it yet */
 function clPhone(type, x, inbound) {
   const ps = allPhones(x).filter(p => phoneKey(p).length === 10 && !clBad(x, p) && !clSelf(p));
-  if (clKnown(type, x) || (inbound && inbound.has(x.id))) return ps[0] || '';
+  if (clKnown(type, x)) return ps.find(p => clLookOk(x, p)) || '';
+  if (inbound && inbound.has(x.id)) return ps[0] || '';
   return ps.find(p => dncFresh(x, p) && !dncHit(x, p)) || '';
 }
 /* What history says about calls to each person: last call, misses in a row, last real conversation */
@@ -4969,7 +4980,7 @@ async function enrichAddAll(ids) {
   const set = new Set(ids); let n = 0;
   for (const r of enrichBatch().filter(x => set.has(String(x.id)))) {
     const c = byId('contacts', r.contact_id);
-    if (r.field === 'phone') setPhones(c, [...allPhones(c), normPhone(r.value)]); else { if (c[r.field]) continue; c[r.field] = String(r.value).trim(); }
+    if (r.field === 'phone') { setPhones(c, [...allPhones(c), normPhone(r.value)]); lookMark(c, r); } else { if (c[r.field]) continue; c[r.field] = String(r.value).trim(); }
     S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: c.id, kind: 'enrich', outcome: '', note: `${ENRICH_FIELDS[r.field]} from ${r.source}` }); n++;
   }
   bumpRhythm(); save(); enrichList = enrichList.filter(r => !set.has(String(r.id))); rerender(); toast(`Added ${n} to your cards`);
@@ -4986,6 +4997,71 @@ document.addEventListener('click', e => {
   if (d.act === 'enrich-batch') return enrichBatchModal();
   if (!S.clSkip || S.clSkip.at !== today()) S.clSkip = { at: today(), ids: [], texts: [] };
   (d.act === 'cl-skip' ? S.clSkip.ids : S.clSkip.texts).push(d.id); save(); rerender();
+}, true);
+
+/* ============================================================
+   Automatic phone lookups with Tracerfy.
+   You connect your own Tracerfy key under Integrations, set a monthly
+   limit and turn lookups on. Porchside's private server then looks up
+   1st and 2nd tier people who have an address and no number, now and as
+   you add them, and checks each number found against the Do Not Call
+   lists. Numbers wait under "Fill in missing info" for your tap. A number
+   that came from a lookup has no Call or Text button until its check is
+   back clear, whatever tier the person is in.
+   ============================================================ */
+const LOOK_EACH = 0.02;
+const lookSrc = r => /^Tracerfy/.test((r && r.source) || '');
+/* Remember which numbers came from a lookup, so they wait for their check */
+function lookMark(c, r) { if (r.field !== 'phone' || !lookSrc(r)) return; c.lookupPhones = [...new Set([...(c.lookupPhones || []), phoneKey(r.value)])]; }
+let lookState = { at: 0, busy: false, set: null, spent: 0, tried: new Set(), ok: false };
+const lookMoney = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
+function lookLoad(force) {
+  if (lookState.busy || (!force && Date.now() - lookState.at < 120000) || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || S.sample) return;
+  lookState.busy = true;
+  const since = new Date(Date.now() - 32 * 864e5).toISOString(), month = today().slice(0, 7);
+  Promise.all([sb.from('lookup_settings').select('is_on, monthly_cap').eq('owner_id', me.id).maybeSingle(), sb.from('lookup_log').select('kind, contact_id, status, max_cost, cost, created_at').gte('created_at', since).limit(5000)])
+    .then(([a, b]) => {
+      if (a.error || b.error) return;
+      const rows = (b.data || []).filter(r => iso(new Date(r.created_at)).slice(0, 7) === month);
+      lookState.ok = true; lookState.set = a.data || { is_on: false, monthly_cap: 20, fresh: true };
+      lookState.spent = rows.reduce((s, r) => s + (['sending', 'waiting', 'held'].includes(r.status) ? Math.max(+r.max_cost, +r.cost || 0) : +r.cost || 0), 0);
+      lookState.tried = new Set((b.data || []).filter(r => r.kind === 'trace' && r.status !== 'failed').map(r => r.contact_id));
+    }).catch(() => {}).finally(() => { lookState.busy = false; lookState.at = Date.now(); if (route === 'settings' && !document.getElementById('modal')) rerender(); });
+}
+/* Who it can help, who already has a number waiting, and who has neither a number nor an address */
+function lookWho() {
+  const open = f => new Set((typeof enrichList === 'undefined' ? [] : enrichList).filter(r => r.field === f).map(r => r.contact_id)), ph = open('phone'), ad = open('address');
+  const need = activeSOI().filter(c => c.tier !== '3rd+' && !c.paused && !allPhones(c).length), left = need.filter(c => !ph.has(c.id));
+  return { need: need.length, waiting: need.length - left.length, ready: left.filter(c => (c.address || ad.has(c.id)) && !lookState.tried.has(c.id)).length, bare: left.filter(c => !c.address && !ad.has(c.id)).length };
+}
+function lookCard() {
+  enrichPull(false); lookLoad();
+  if (S.sample || !lookState.ok) return '';
+  const s = lookState.set, w = lookWho(), linked = integState.connected.some(c => c.app === 'tracerfy'), people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  return `<div class="card" id="lookups"><h3>Automatic phone lookups <span class="tag${s.is_on ? ' good' : ''}">${s.is_on ? 'On' : 'Off'}</span></h3>
+  <p class="small muted">Looks up 1st and 2nd tier people who have an address and no number, now and as you add them. ${LOOK_EACH * 100} cents for each person found, ${LOOK_EACH * 100} cents for each Do Not Call check, and nothing for a miss. Numbers wait for your tap on Today.</p>
+  <ul class="small" style="padding-left:18px;display:grid;gap:4px;margin:8px 0"><li><b>Ready to look up:</b> ${people(w.ready)}, ${lookMoney(w.ready * LOOK_EACH * 2)} at most.</li>${w.waiting ? `<li><b>Number already found:</b> ${people(w.waiting)}, waiting for your tap on Today.</li>` : ''}${w.bare ? `<li><b>Need an address first:</b> ${people(w.bare)}. Tracerfy can't search by name alone.</li>` : ''}<li><b>This month:</b> ${lookMoney(lookState.spent)} of ${lookMoney(+s.monthly_cap)} used.</li></ul>
+  <div class="inline"><label class="f" style="max-width:170px"><span>Most to spend a month ($)</span><input id="lookcap" inputmode="decimal" value="${esc(String(+s.monthly_cap))}"></label><button class="btn" data-act="look-cap">Save limit</button>
+  ${s.is_on ? '<button class="btn" data-act="look-off">Turn off</button>' : `<button class="btn pri" data-act="look-on"${linked ? '' : ' disabled'}>Turn on</button>`}</div>${linked || s.is_on ? '' : '<p class="small muted" style="margin-top:6px">Connect Tracerfy under Integrations first.</p>'}</div>`;
+}
+async function lookSave(change) {
+  const row = { ...change, updated_at: new Date().toISOString() };
+  const { error } = lookState.set && lookState.set.fresh ? await sb.from('lookup_settings').insert({ owner_id: me.id, ...row }) : await sb.from('lookup_settings').update(row).eq('owner_id', me.id);
+  if (error) { toast("That didn't save. Try again."); return false; }
+  lookState.at = 0; lookLoad(true); return true;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act^="look-"]'); if (!a) return; e.preventDefault(); e.stopPropagation();
+  const act = a.dataset.act, s = lookState.set; if (!s) return;
+  if (act === 'look-off') { lookSave({ is_on: false }).then(ok => ok && toast('Lookups are off')); return; }
+  const v = String($('#lookcap').value).replace(/[$,\s]/g, ''), cap = /^\d+(\.\d{1,2})?$/.test(v) ? +v : NaN;
+  if (!(cap >= 0 && cap <= 200)) { toast('Enter a limit from $0 to $200'); return; }
+  if (act === 'look-cap') { lookSave({ monthly_cap: cap }).then(ok => ok && toast(`Limit set to ${lookMoney(cap)} a month`)); return; }
+  const w = lookWho();
+  confirmBox(`Turn on automatic lookups? It uses your Tracerfy credits: up to ${lookMoney(Math.min(cap, w.ready * LOOK_EACH * 2))} now for ${w.ready} ${w.ready === 1 ? 'person' : 'people'}, then new 1st and 2nd tier people as you add them, never more than ${lookMoney(cap)} a month.`, 'Turn on', async () => {
+    if (!await lookSave({ is_on: true, monthly_cap: cap })) return;
+    toast('Lookups are on'); integFetch('/tracerfy/sync', { method: 'POST' }).catch(() => {});
+  });
 }, true);
 
 /* ---------- init: runs last, after every module has loaded ---------- */

@@ -27,7 +27,7 @@ async function enrichDecide(rowId, use) {
   const c = byId('contacts', r.contact_id);
   if (use && c) {
     const v = r.field === 'phone' ? normPhone(r.value) : String(r.value).trim();
-    c[r.field] = v; logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
+    c[r.field] = v; lookMark(c, r); logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
   }
   enrichList = enrichList.filter(x => x.id !== rowId);
   try { await sb.from('contact_suggestions').update({ status: use ? 'approved' : 'dismissed', decided_at: new Date().toISOString() }).eq('id', rowId); } catch (e) {}
@@ -35,7 +35,7 @@ async function enrichDecide(rowId, use) {
 }
 function enrichRow(r) {
   const c = byId('contacts', r.contact_id) || {}; const has = c[r.field];
-  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">Found in ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
+  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">${/^Tracerfy/.test(r.source || '') ? 'Looked up with' : 'Found in'} ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
 }
 /* Who in your sphere is still missing a mailing address or phone, closest tier first */
 function missingInfo() {

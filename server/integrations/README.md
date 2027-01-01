@@ -9,6 +9,10 @@ Runs on the Porchside server behind Caddy at `https://api.porchsidecrm.com/integ
 - Every 3 hours (and right after connecting) it pulls each agent's scheduled Metricool posts and
   recent Descript projects into `public.social_sync`, which the Social tab reads. It never posts.
 
+- Every hour it runs `lookup.mjs` for people who connected Tracerfy and turned lookups on: phone lookups for
+  1st and 2nd tier people with an address and no number, then a Do Not Call check of each number found. Run
+  `../lookup/schema.sql` on the database first. Spending stops at the monthly limit set in Porchside.
+
 Install on the server (as root, after the first setup script and the Lofty relay move, because the
 relay script rewrites the Caddyfile):
 

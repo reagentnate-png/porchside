@@ -187,7 +187,9 @@ const INTEGRATIONS = [
   { k: 'metricool', name: 'Metricool', what: 'Scheduling for Instagram, Facebook, TikTok and YouTube', url: 'https://app.metricool.com/',
     fields: [['token', 'Metricool API token', 'In Metricool: Account settings, then API. Metricool shows it on its Advanced plan or above.', true], ['userId', 'Metricool user ID', 'The number after userId= in the address bar when you open a brand in Metricool.', false]] },
   { k: 'descript', name: 'Descript', what: 'Video editing for reels and long videos', url: 'https://web.descript.com/',
-    fields: [['token', 'Descript API token', 'In Descript: App settings, then API tokens. Make one for the Drive you use.', true]] }
+    fields: [['token', 'Descript API token', 'In Descript: App settings, then API tokens. Make one for the Drive you use.', true]] },
+  { k: 'tracerfy', name: 'Tracerfy', what: 'Looks up missing phone numbers for your 1st and 2nd tiers', url: 'https://tracerfy.com/',
+    fields: [['token', 'Tracerfy API key', 'In Tracerfy: open the menu at the top right, then your account settings.', true]] }
 ];
 let integState = { at: 0, up: null, connected: [], busy: false };
 async function integToken() {
@@ -214,9 +216,10 @@ function integRow(i) {
   let line = esc(i.what) + '.', tag, btns;
   if (c) {
     line += c.lastError ? ` Last pull didn't work: ${esc(c.lastError)}` : c.lastSyncAt ? ` Last pulled ${esc(new Date(c.lastSyncAt).toLocaleString())}.` : ' First pull is running.';
+    if (i.k === 'tracerfy' && sy && sy.tracerfy && typeof sy.tracerfy.credits === 'number') line += ` ${sy.tracerfy.credits.toLocaleString()} credits left.`;
     if (c.brands && c.brands.length) line += ' Brands: ' + c.brands.map(b => esc(b.label)).join(', ') + '.';
     tag = `<span class="tag ${c.lastError ? 'warn' : 'good'}">${c.lastError ? 'Needs a look' : 'Connected'}</span>`;
-    btns = `<button class="btn sm" data-act="integ-sync" data-k="${i.k}">Pull now</button><button class="btn sm ghost" data-act="integ-disconnect" data-k="${i.k}">Disconnect</button>`;
+    btns = `<button class="btn sm" data-act="integ-sync" data-k="${i.k}">${i.k === 'tracerfy' ? 'Check now' : 'Pull now'}</button><button class="btn sm ghost" data-act="integ-disconnect" data-k="${i.k}">Disconnect</button>`;
   } else {
     if (copied) line += ' Your schedule is also copied in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.';
     tag = integState.up === false ? '<span class="tag warn">Server not reachable</span>' : integState.up === null && !integState.at ? '<span class="tag">Checking</span>' : '<span class="tag">Not connected</span>';
@@ -226,7 +229,7 @@ function integRow(i) {
 }
 function integrationsCard() {
   socLoadRemote(); integLoad();
-  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own keys. Porchside keeps them locked on its private server, only reads from the apps to fill your Social tab, and never posts or schedules for you.</p>
+  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own keys. Porchside keeps them locked on its private server, never posts or schedules for you. Metricool and Descript fill your Social tab. Tracerfy is used only while automatic lookups are on.</p>
   <ul class="rows" style="margin-top:8px">
   <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">${relayOnSafe() ? 'Linked in this browser through your Lofty relay.' : 'Your Lofty relay is saved per browser and per web address, so this browser needs it once. Enter your relay address and password in Mirror Lofty activity on this page.'}</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ' warn'}">${relayOnSafe() ? 'Linked here' : 'Not linked in this browser'}</span>${relayOnSafe() ? '' : '<button class="btn sm" data-act="integ-lofty">Set up</button>'}</div></li>
   ${INTEGRATIONS.map(integRow).join('')}
@@ -236,7 +239,7 @@ const relayOnSafe = () => { try { return typeof relayOn === 'function' && !!rela
 function integConnect(k) {
   const i = INTEGRATIONS.find(x => x.k === k); if (!i) return;
   if (integState.up === false) {
-    const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Porchside's private server isn't answering yet, so ${esc(i.name)} can't be connected right now.</p><p class="small muted">Until it is, add each post's ${esc(i.name)} link on the post in Social.</p><div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
+    const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Porchside's private server isn't answering yet, so ${esc(i.name)} can't be connected right now.</p>${i.k === 'tracerfy' ? '' : `<p class="small muted">Until it is, add each post's ${esc(i.name)} link on the post in Social.</p>`}<div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
     b.querySelector('[data-x]').onclick = closeModal; return;
   }
   const b = modal(`<h2>Connect ${esc(i.name)}</h2><form id="integf" autocomplete="off">${i.fields.map(([n, label, help, secret]) => `<label class="f"><span>${esc(label)}</span><input name="${n}" ${secret ? 'type="password" autocomplete="new-password"' : 'inputmode="numeric" autocomplete="off"'} required spellcheck="false"><small class="muted">${esc(help)}</small></label>`).join('')}
