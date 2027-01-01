@@ -1,11 +1,11 @@
 /* ============================================================
-   Buyer consults: people book themselves at porchsidecrm.com/book.
+   Buyer consults: people book themselves at start.reagentnathaniel.com/book.
    Each booking adds (or finds) the person in your sphere, raises
    their hand as a buyer, opens a buyer deal at Consult, and shows
    on Today with their answers and a confirmation draft you send.
    Porchside sends nothing itself.
    ============================================================ */
-const BOOK_ID = 'buyer-consult', BOOK_URL = 'https://porchsidecrm.com/book/', BOOK_TZ = 'America/Detroit';
+const BOOK_ID = 'buyer-consult', BOOK_URL = 'https://start.reagentnathaniel.com/book/', BOOK_TZ = 'America/Detroit';
 Object.assign(ACT_KINDS, { consultbook: 'Booked a buyer consult', consultcancel: 'Cancelled their buyer consult' }); NOT_TOUCH.add('consultbook'); NOT_TOUCH.add('consultcancel');
 NAV.splice(NAV.findIndex(n => n[0] === 'events') + 1, 0, ['consults', 'Buyer consults']);
 NAV_GROUPS.find(g => g[0] === 'People')[1].push('consults');

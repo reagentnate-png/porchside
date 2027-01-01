@@ -82,9 +82,13 @@ function offerDeal(c) {
   $$('[data-t]', b).forEach(x => x.onclick = () => { const t = x.dataset.t; S.deals.push({ id: uid(), type: t, name: fullName(c), stage: STAGES[t][0], price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: leadSource(c, 'contact') || 'SOI', created: today(), updated: today(), closeDate: '' }); save(); closeModal(); toast('Added to pipeline'); rerender(); });
 }
 function timeline(type, id) {
+  const filed = type === 'contact' && typeof filedFor === 'function' ? filedFor(id) : [];
+  if (type === 'contact' && typeof filedPull === 'function') setTimeout(filedPull, 0);
   const list = S.acts.filter(a => a.type === type && a.tid === id).slice(0, 40);
-  if (!list.length) return '<p class="muted small">No activity yet.</p>';
-  return `<ul class="timeline">${list.map(a => `<li><time>${niceDate(a.at)}</time><div>${sico(a.kind)} <b>${esc(ACT_KINDS[a.kind] || a.kind)}</b>${a.outcome ? ' · ' + esc(OUTCOMES[a.outcome] || a.outcome) : ''}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}</div></li>`).join('')}</ul>`;
+  if (!list.length && !filed.length) return '<p class="muted small">No activity yet.</p>';
+  const rows = list.map(a => ({ at: a.at, html: `<li><time>${niceDate(a.at)}</time><div>${sico(a.kind)} <b>${esc(ACT_KINDS[a.kind] || a.kind)}</b>${a.outcome ? ' · ' + esc(OUTCOMES[a.outcome] || a.outcome) : ''}${a.note ? `<div class="muted">${esc(a.note)}</div>` : ''}</div></li>` })).concat(filed.map(r => ({ at: filedDay(r), html: filedRow(r) })));
+  if (filed.length) rows.sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  return `<ul class="timeline">${rows.map(x => x.html).join('')}</ul>`;
 }
 function planPicker(type, id) {
   const plans = S.plans.filter(p => p.audience === (type === 'contact' ? 'contact' : 'expired') || p.audience === 'any');

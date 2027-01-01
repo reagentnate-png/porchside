@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tell me your goals for the move | Nathaniel Richards, LPT Realty</title>
 <meta name="robots" content="noindex">
+<script>/* These pages live on the agent's own domain. Anyone landing on the Porchside address is sent there. */
+if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('https://start.reagentnathaniel.com' + location.pathname + location.search);</script>
 <style>
   :root { --ink: #1f2a2e; --muted: #5d6b70; --line: #d8dfe1; --acc: #2f6f6a; --bg: #f7f6f2; }
   * { box-sizing: border-box; }
@@ -63,16 +65,16 @@
     <button id="go" type="submit">Share my goals</button>
     <div class="msg" id="msg" role="status"></div>
   </form>
-  <footer>Nathaniel Richards, REALTOR, LPT Realty. Equal Housing Opportunity. Your details go only to Nathaniel and are never sold.</footer>
+  <footer>Nathaniel Richards, REALTOR, LPT Realty. Equal Housing Opportunity. Your details go only to Nathaniel and are never sold. <a href="https://start.reagentnathaniel.com/privacy" style="color:inherit">Privacy</a></footer>
 </main>
 <script>
 (function () {
-  var API = 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/seller_intake';
+  var API = window.GOALS_API || 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/seller_intake';
   /* The database only answers requests that carry a visitor token. This asks for one and reuses it until it runs out. */
   var visitor = null;
   function token() {
     if (visitor && visitor.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(visitor.token);
-    return fetch('https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
+    return fetch(window.BOOK_AUTH || 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
   }
   function api(url, o) { o = o || {}; return token().then(function (t) { o.headers = o.headers || {}; o.headers.Authorization = 'Bearer ' + t; return fetch(url, o); }); }
   var q = new URLSearchParams(location.search);
