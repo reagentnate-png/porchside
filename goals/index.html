@@ -68,6 +68,13 @@
 <script>
 (function () {
   var API = 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/seller_intake';
+  /* The database only answers requests that carry a visitor token. This asks for one and reuses it until it runs out. */
+  var visitor = null;
+  function token() {
+    if (visitor && visitor.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(visitor.token);
+    return fetch('https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
+  }
+  function api(url, o) { o = o || {}; return token().then(function (t) { o.headers = o.headers || {}; o.headers.Authorization = 'Bearer ' + t; return fetch(url, o); }); }
   var q = new URLSearchParams(location.search);
   var src = (q.get('src') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
   var pre = q.get('type');
@@ -83,7 +90,7 @@
     if (consent && phone.replace(/\D/g, '').length < 7) { msg.className = 'msg err'; msg.textContent = 'Please add a phone number, or untick the box about calls and texts.'; return; }
     var body = { name: name, address: address, phone: phone || null, email: v('email') || null, goal: v('goal') || null, timeline: v('timeline') || null, situation: sit ? sit.value : null, source: src || null, consent: consent, consent_text: consent ? document.getElementById('consentText').textContent.trim() : null };
     go.disabled = true; go.textContent = 'Sending…';
-    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) })
+    api(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error(r.status); f.reset(); msg.textContent = 'Thank you, ' + name.split(' ')[0] + '. I got your goals and will reach out soon.'; })
       .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\'t go through. Please try again in a minute.'; })
       .then(function () { go.disabled = false; go.textContent = 'Share my goals'; });

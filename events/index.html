@@ -31,6 +31,13 @@
 <script>
 (function () {
   var API = 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/';
+  /* The database only answers requests that carry a visitor token. This asks for one and reuses it until it runs out. */
+  var visitor = null;
+  function token() {
+    if (visitor && visitor.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(visitor.token);
+    return fetch('https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
+  }
+  function api(url, o) { o = o || {}; return token().then(function (t) { o.headers = o.headers || {}; o.headers.Authorization = 'Bearer ' + t; return fetch(url, o); }); }
   var id = (new URLSearchParams(location.search).get('e') || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
   var m = document.getElementById('m');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -74,7 +81,7 @@
       if (!ck('agree')) { msg.textContent = 'Please tick the box to confirm you\u2019re eligible and agree to the rules.'; return; }
       msg.className = 'msg'; go.disabled = true; go.textContent = 'Saving\u2026';
       var extra = { kind: 'giveaway', zip: v('zip').slice(0, 10), ig: v('ig').slice(0, 60), heard: v('heard'), agreed: true, consentEmail: ck('cemail'), consentText: ck('ctext'), rulesVersion: d.rulesAt || '', textWording: ck('ctext') ? 'Send me occasional texts from ' + (d.host || 'the host') + '. Message and data rates may apply. Reply STOP to opt out.' : '' };
-      fetch(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: v('first') + ' ' + v('last'), email: v('email'), phone: v('phone'), guests: 1, note: null, extra: extra }) })
+      api(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: v('first') + ' ' + v('last'), email: v('email'), phone: v('phone'), guests: 1, note: null, extra: extra }) })
         .then(function (r) {
           if (r.status === 409) { f.innerHTML = '<b>You\u2019re already entered, ' + esc(v('first')) + '.</b><p class="where">One entry per person. Good luck!</p>'; return; }
           if (!r.ok) throw new Error(r.status);
@@ -84,7 +91,7 @@
     });
   }
   if (!id) { closed('This invitation link is missing a part.'); return; }
-  fetch(API + 'event_pages?id=eq.' + encodeURIComponent(id) + '&select=data,published')
+  api(API + 'event_pages?id=eq.' + encodeURIComponent(id) + '&select=data,published')
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (rows) {
       var row = rows && rows[0]; if (!row || !row.published) { closed('This page is closed.'); return; }
@@ -115,7 +122,7 @@
         var name = v('name'); if (!name) { msg.className = 'msg err'; msg.textContent = 'Please add your name.'; return; }
         var email = v('email'); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.className = 'msg err'; msg.textContent = 'That email doesn\'t look right.'; return; }
         go.disabled = true; go.textContent = 'Saving…';
-        fetch(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: name, email: email || null, phone: v('phone') || null, guests: +v('guests') || 1, note: v('note') || null }) })
+        api(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: name, email: email || null, phone: v('phone') || null, guests: +v('guests') || 1, note: v('note') || null }) })
           .then(function (r) { if (!r.ok) throw new Error(r.status); f.innerHTML = '<b>You\'re on the list, ' + esc(name.split(' ')[0]) + '!</b><p class="where">See you ' + esc(when) + '.</p>'; })
           .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\'t go through. Please try again in a minute.'; go.disabled = false; go.textContent = 'RSVP'; });
       });

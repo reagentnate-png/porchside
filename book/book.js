@@ -15,8 +15,14 @@
   function dayKey(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)); }
   function longDay(iso) { return f(iso, { weekday: 'long', month: 'long', day: 'numeric' }); }
   function time(iso) { return f(iso, { hour: 'numeric', minute: '2-digit' }); }
+  /* The database only answers requests that carry a visitor token. This asks for one and reuses it until it runs out. */
+  var visitor = null;
+  function token() {
+    if (visitor && visitor.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(visitor.token);
+    return fetch(window.BOOK_AUTH || 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
+  }
   function rpc(name, body) {
-    return fetch(API + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return token().then(function (t) { return fetch(API + name, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }); })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
   function fallback(t) { app.innerHTML = '<div class="ticket"><p class="when">' + esc(t) + '</p><p>Call or text <a href="tel:+17342991209">' + PHONE + '</a> and we\'ll find a time.</p></div>'; }
