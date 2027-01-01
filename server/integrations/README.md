@@ -18,6 +18,11 @@ Runs on the Porchside server behind Caddy at `https://api.porchsidecrm.com/integ
   1st and 2nd tier people with an address and no number, then a Do Not Call check of each number found. Run
   `../lookup/schema.sql` on the database first. Spending stops at the monthly limit set in Porchside.
 
+- PostGrid calls `/integrations/hooks/postgrid` when a letter or postcard moves. `postgrid.mjs` checks the signature,
+  ignores test orders and keeps one row per piece in `public.mail_pieces` (`../mail/schema.sql`), which Porchside reads
+  to show mailed, out for delivery and returned on each card. Turn it on with `bash postgrid-setup.sh <commit> <account id>`, which
+  runs the install below first and asks for the webhook secret. First Class mail has no "delivered" scan.
+
 Install on the server (as root, after the first setup script and the Lofty relay move, because the
 relay script rewrites the Caddyfile):
 

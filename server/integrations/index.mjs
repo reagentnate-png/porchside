@@ -12,6 +12,7 @@
    - Sierra Interactive leads are pulled the same way, read only, into social_sync.sierra.
    - Every hour, lookup.mjs looks up missing phone numbers for agents who connected Tracerfy
      and turned lookups on, inside the monthly limit they set.
+   - PostGrid calls /integrations/hooks/postgrid when a letter moves; postgrid.mjs checks its signature.
    - Keys are never sent back to the page. Nothing here posts or schedules.
 
    Environment (from /etc/porchside-integrations.env):
@@ -21,6 +22,7 @@
      ALLOWED_ORIGINS     comma list, e.g. https://porchsidecrm.com,https://www.porchsidecrm.com
      PORT                default 3003
      PULL_EVERY_MINUTES  default 180
+     POSTGRID_WEBHOOK_SECRET, PORCHSIDE_OWNER_ID  optional, both needed for PostGrid's letter updates
    ============================================================ */
 import http from 'node:http';
 import pg from 'pg';
@@ -28,8 +30,9 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { seal, open } from './crypto.mjs';
 import { APPS as DEFAULT_APPS } from './apps.mjs';
 import { createLookup, lookupDb } from './lookup.mjs';
+import { createPostgridHook, mailDb } from './postgrid.mjs';
 
-export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], lookup = null, log = console }) {
+export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], lookup = null, postgrid = null, log = console }) {
   const allowed = new Set(origins);
   const hits = new Map(); /* simple per-user limit: 30 writes a minute */
   const limited = uid => { const now = Date.now(), h = (hits.get(uid) || []).filter(t => now - t < 60000); h.push(now); hits.set(uid, h); return h.length > 30; };
@@ -44,6 +47,11 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
     req.on('data', c => { n += c.length; if (n > 8192) { reject(Object.assign(new Error('Too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(Object.assign(new Error('Bad JSON'), { status: 400 })); } });
     req.on('error', reject);
+  });
+  const readRaw = (req, max) => new Promise((resolve, reject) => {
+    let n = 0, over = false; const chunks = [];
+    req.on('data', c => { n += c.length; if (n > max) over = true; else chunks.push(c); });
+    req.on('end', () => over ? reject(new Error('Too large')) : resolve(Buffer.concat(chunks).toString('utf8'))); req.on('error', reject);
   });
   const publicRow = r => ({ app: r.app, name: apps[r.app] ? apps[r.app].name : r.app, status: r.status, connectedAt: r.created_at, lastSyncAt: r.last_sync_at, lastError: r.last_error || null, brands: (r.meta && r.meta.brands || []).map(b => ({ id: b.id, label: b.label })) });
 
@@ -66,7 +74,14 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
     const url = new URL(req.url, 'http://local');
     const path = url.pathname.replace(/\/+$/, '');
     if (req.method === 'OPTIONS') return send(res, allowed.has(origin) ? 204 : 403, undefined, origin);
-    if (path === '/integrations/health') return send(res, 200, { ok: true, service: 'porchside-integrations', apps: Object.keys(apps) }, origin);
+    /* PostGrid has no Porchside sign-in; its signature is the check */
+    if (path === '/integrations/hooks/postgrid') {
+      if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+      let raw; try { raw = await readRaw(req, 2e6); } catch { return send(res, 413, { error: 'Too large' }); }
+      const code = postgrid ? await postgrid(raw, req.headers['postgrid-signature']) : 503;
+      return send(res, code, { ok: code === 200 });
+    }
+    if (path === '/integrations/health') return send(res, 200, { ok: true, service: 'porchside-integrations', apps: Object.keys(apps), postgrid: !!postgrid }, origin);
     if (origin && !allowed.has(origin)) return send(res, 403, { error: 'Origin not allowed' });
     /* every other route needs a signed-in Porchside account */
     const m = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
@@ -143,7 +158,9 @@ if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).
   for (const k of ['DATABASE_URL', 'INTEGRATIONS_KEY', 'NEON_AUTH_BASE_URL']) if (!process.env[k]) { console.error('Missing ' + k); process.exit(1); }
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4, ssl: { rejectUnauthorized: true } });
   const lookup = createLookup({ db: lookupDb(pool), open });
-  const svc = createService({ lookup, db: pgDb(pool), verify: neonVerifier(process.env.NEON_AUTH_BASE_URL), origins: String(process.env.ALLOWED_ORIGINS || 'https://porchsidecrm.com,https://www.porchsidecrm.com').split(',').map(s => s.trim()).filter(Boolean) });
+  const { POSTGRID_WEBHOOK_SECRET: secret, PORCHSIDE_OWNER_ID: owner } = process.env;
+  const postgrid = secret && owner ? createPostgridHook({ db: mailDb(pool), owner, secret }) : null;
+  const svc = createService({ lookup, postgrid, db: pgDb(pool), verify: neonVerifier(process.env.NEON_AUTH_BASE_URL), origins: String(process.env.ALLOWED_ORIGINS || 'https://porchsidecrm.com,https://www.porchsidecrm.com').split(',').map(s => s.trim()).filter(Boolean) });
   const port = +process.env.PORT || 3003;
   http.createServer((req, res) => { svc.handle(req, res).catch(e => { console.error(e); try { res.writeHead(500); res.end(); } catch {} }); }).listen(port, '127.0.0.1', () => console.log('porchside-integrations on 127.0.0.1:' + port));
   const every = Math.max(30, +process.env.PULL_EVERY_MINUTES || 180) * 60000;
