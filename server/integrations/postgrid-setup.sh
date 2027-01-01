@@ -7,10 +7,20 @@ ENVF=/etc/porchside-integrations.env
 curl -fsSL "https://raw.githubusercontent.com/reagentnate-png/porchside/$REF/server/integrations/install.sh" -o /root/integrations.sh
 bash /root/integrations.sh "$REF"
 echo
-printf "Paste the PostGrid webhook secret, then press Enter (it won't show): "; read -rs SECRET; echo
-SECRET="$(printf '%s' "$SECRET" | tr -d '[:space:]')"
-[ "${#SECRET}" -ge 20 ] || { echo "That's too short to be the webhook secret. Nothing was changed. Run this again."; exit 1; }
-case "$SECRET" in *[!A-Za-z0-9_.+/=-]*) echo "That doesn't look like a webhook secret. Nothing was changed. Run this again."; exit 1;; esac
+SECRET=""
+for try in 1 2 3; do
+  printf "Paste the PostGrid webhook secret, then press Enter (it won't show): "; IFS= read -rs SECRET || true; echo
+  SECRET="$(printf '%s' "$SECRET" | sed $'s/\x1b\\[20[01]~//g' | tr -d "[:space:][:cntrl:]\"'")"
+  case "$SECRET" in
+    "") echo "Nothing was pasted.";;
+    postgres*) echo "That's the Neon string. This one is the secret from your webhook in PostGrid.";;
+    http*) echo "That's the webhook's address. Copy its secret instead.";;
+    *[!A-Za-z0-9_.+/=-]*) echo "That has characters a webhook secret wouldn't have. It may be hidden; show it in PostGrid, then copy.";;
+    *) [ "${#SECRET}" -ge 20 ] && break; echo "That's too short to be the webhook secret.";;
+  esac
+  SECRET=""; [ "$try" = 3 ] && { echo "That was the third try. Everything before this step is saved. Run the same command again."; exit 1; }
+  echo "Let's try that again."
+done
 umask 077
 TMP="$(mktemp)"; grep -v '^POSTGRID_WEBHOOK_SECRET=\|^PORCHSIDE_OWNER_ID=' "$ENVF" > "$TMP" || true
 printf 'POSTGRID_WEBHOOK_SECRET=%s\nPORCHSIDE_OWNER_ID=%s\n' "$SECRET" "$OWNER" >> "$TMP"
