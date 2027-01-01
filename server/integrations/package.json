@@ -1,0 +1,8 @@
+{
+  "name": "porchside-integrations",
+  "private": true,
+  "type": "module",
+  "description": "Porchside's private integrations service: holds each agent's app keys encrypted and pulls their data each few hours.",
+  "engines": { "node": ">=22" },
+  "dependencies": { "jose": "6.1.0", "pg": "8.16.3" }
+}

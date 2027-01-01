@@ -2859,6 +2859,7 @@ views.social = (main) => {
   </div>
   ${socView === 'calendar' ? socCalendar(so) : socBoard(so)}
   ${socSyncedCard(so)}
+  ${socDescriptCard()}
   </div>`;
   if (socView === 'board') socDrag();
 };
@@ -2902,6 +2903,11 @@ function socCalendar(so) {
     ${list.length || ext.length ? '' : `<button class="soc-add" data-act="soc-add" data-date="${d}" aria-label="Add a post on ${niceDate(d)}">+</button>`}</div>`;
   }).join('')}</div>
   ${undated.length ? `<h3 style="margin-top:18px">No date yet <span class="muted small">${undated.length}</span></h3><div class="inline">${undated.map(p => `<button class="soc-chip st-${p.stage}" data-act="soc-edit" data-id="${p.id}">${esc(p.title || '(untitled)')}</button>`).join('')}</div>` : ''}`;
+}
+function socDescriptCard() {
+  const list = socRemote && Array.isArray(socRemote.descript) ? socRemote.descript : null;
+  if (!list) return '';
+  return `<div class="card" style="margin-top:18px"><h3>Recent Descript projects <span class="muted small">${socRemote.descriptAt ? 'as of ' + esc(new Date(socRemote.descriptAt).toLocaleString()) : ''}</span></h3>${list.length ? `<ul class="rows">${list.slice(0, 10).map(p => `<li class="row"><span class="grow"><b>${esc(p.name)}</b>${p.updated ? `<br><span class="small muted">Edited ${esc(niceDate(String(p.updated).slice(0, 10)))}</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="small muted">No Descript projects yet.</p>'}</div>`;
 }
 function socSyncedCard(so) {
   const s = socSynced(so);
@@ -2962,34 +2968,93 @@ function socSettingsForm() {
   };
 }
 /* ---------- Integrations (Settings) ----------
-   Each agent will sign in to their own apps here. Signing in needs Porchside's private
-   server (to keep each agent's sign-in out of this public page), which isn't built yet.
-   Until then the Connect buttons explain what's coming and open the app itself. */
+   Each agent connects their own apps here. The keys go straight from this page to
+   Porchside's private server (api.porchsidecrm.com/integrations), which checks them,
+   keeps them encrypted and pulls each agent's data into the Social tab. This page never
+   stores or shows a key. When the server can't be reached, the rows say so. */
+const INTEG_API = 'https://api.porchsidecrm.com/integrations';
 const INTEGRATIONS = [
-  { k: 'metricool', name: 'Metricool', what: 'Scheduling for Instagram, Facebook, TikTok and YouTube', how: 'key', url: 'https://app.metricool.com/',
-    note: 'Metricool has no sign-in page for other apps. You will paste your Metricool API key here, and Metricool only gives that key on its Advanced plan or above.' },
-  { k: 'descript', name: 'Descript', what: 'Video editing for reels and long videos', how: 'oauth', url: 'https://web.descript.com/',
-    note: 'Descript has a sign-in page, so you will connect with your own Descript login and click Allow.' }
+  { k: 'metricool', name: 'Metricool', what: 'Scheduling for Instagram, Facebook, TikTok and YouTube', url: 'https://app.metricool.com/',
+    fields: [['token', 'Metricool API token', 'In Metricool: Account settings, then API. Metricool shows it on its Advanced plan or above.', true], ['userId', 'Metricool user ID', 'The number after userId= in the address bar when you open a brand in Metricool.', false]] },
+  { k: 'descript', name: 'Descript', what: 'Video editing for reels and long videos', url: 'https://web.descript.com/',
+    fields: [['token', 'Descript API token', 'In Descript: App settings, then API tokens. Make one for the Drive you use.', true]] }
 ];
+let integState = { at: 0, up: null, connected: [], busy: false };
+async function integToken() {
+  if (typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me) return null;
+  try { const { data } = await sb.auth.getSession(); const s = data && data.session; return s ? (s.access_token || s.token || null) : null; } catch (e) { return null; }
+}
+async function integFetch(path, opts = {}) {
+  const t = await integToken(); if (!t) throw Object.assign(new Error('Sign in to Porchside first.'), { code: 'auth' });
+  const r = await fetch(INTEG_API + path, { ...opts, headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(25000) });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body.error || ('Porchside server answered ' + r.status)), { status: r.status });
+  return body;
+}
+function integLoad(force) {
+  if (integState.busy || (!force && Date.now() - integState.at < 120000)) return;
+  integState.busy = true;
+  integFetch('/status').then(b => { integState = { at: Date.now(), up: true, connected: b.connected || [], busy: false }; })
+    .catch(e => { integState = { at: Date.now(), up: e.code === 'auth' ? null : (e.status ? true : false), connected: [], busy: false }; })
+    .finally(() => { integState.busy = false; if (route === 'settings') rerender(); });
+}
+function integRow(i) {
+  const c = integState.connected.find(x => x.app === i.k);
+  const sy = socRemote, copied = i.k === 'metricool' && !c && sy && sy.at && sy.metricoolAt === undefined;
+  let line = esc(i.what) + '.', tag, btns;
+  if (c) {
+    line += c.lastError ? ` Last pull didn't work: ${esc(c.lastError)}` : c.lastSyncAt ? ` Last pulled ${esc(new Date(c.lastSyncAt).toLocaleString())}.` : ' First pull is running.';
+    if (c.brands && c.brands.length) line += ' Brands: ' + c.brands.map(b => esc(b.label)).join(', ') + '.';
+    tag = `<span class="tag ${c.lastError ? 'warn' : 'good'}">${c.lastError ? 'Needs a look' : 'Connected'}</span>`;
+    btns = `<button class="btn sm" data-act="integ-sync" data-k="${i.k}">Pull now</button><button class="btn sm ghost" data-act="integ-disconnect" data-k="${i.k}">Disconnect</button>`;
+  } else {
+    if (copied) line += ' Your schedule is also copied in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.';
+    tag = integState.up === false ? '<span class="tag warn">Server not reachable</span>' : integState.up === null && !integState.at ? '<span class="tag">Checking</span>' : '<span class="tag">Not connected</span>';
+    btns = `<button class="btn sm${integState.up ? ' pri' : ''}" data-act="integ-connect" data-k="${i.k}">Connect</button>`;
+  }
+  return `<li class="row"><div class="row-main"><div class="row-t">${esc(i.name)}</div><div class="row-s">${line}</div></div><div class="row-act">${tag}${btns}</div></li>`;
+}
 function integrationsCard() {
-  socLoadRemote();
-  const sy = socRemote;
-  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own login. Porchside only reads from them to fill your Social tab, and never posts or schedules for you.</p>
+  socLoadRemote(); integLoad();
+  return `<div class="card"><h3>Integrations</h3><p class="small muted">Connect the apps you already use, with your own keys. Porchside keeps them locked on its private server, only reads from the apps to fill your Social tab, and never posts or schedules for you.</p>
   <ul class="rows" style="margin-top:8px">
   <li class="row"><div class="row-main"><div class="row-t">Lofty</div><div class="row-s">${relayOnSafe() ? 'Linked in this browser through your Lofty relay.' : 'Your Lofty relay is saved per browser and per web address, so this browser needs it once. Enter your relay address and password in Mirror Lofty activity on this page.'}</div></div><div class="row-act"><span class="tag${relayOnSafe() ? ' good' : ' warn'}">${relayOnSafe() ? 'Linked here' : 'Not linked in this browser'}</span>${relayOnSafe() ? '' : '<button class="btn sm" data-act="integ-lofty">Set up</button>'}</div></li>
-  ${INTEGRATIONS.map(i => { const filled = i.k === 'metricool' && sy && sy.at; return `<li class="row"><div class="row-main"><div class="row-t">${esc(i.name)}</div><div class="row-s">${esc(i.what)}.${filled ? ' Your queue is filled in each morning, last on ' + esc(niceDate(String(sy.at).slice(0, 10))) + '.' : ''}</div></div><div class="row-act">${filled ? '<span class="tag good">Filled daily</span>' : '<span class="tag warn">Needs Porchside server</span>'}<button class="btn sm" data-act="integ-connect" data-k="${i.k}">Connect</button></div></li>`; }).join('')}
-  </ul></div>`;
+  ${INTEGRATIONS.map(integRow).join('')}
+  </ul>${integState.up === false ? '<p class="small muted" style="margin-top:8px">Porchside\'s private server isn\'t answering yet, so Connect can\'t finish. Nothing is lost; try again once it\'s running.</p>' : ''}</div>`;
 }
 const relayOnSafe = () => { try { return typeof relayOn === 'function' && !!relayOn(); } catch (e) { return false; } };
 function integConnect(k) {
   const i = INTEGRATIONS.find(x => x.k === k); if (!i) return;
-  const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Connecting ${esc(i.name)} from Porchside is coming soon. It needs Porchside's private server, which keeps each person's sign-in safe and out of this page.</p><p class="small muted">${esc(i.note)}</p><p class="small muted">Until then, add each post's ${esc(i.name)} link on the post in Social.</p><div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
+  if (integState.up === false) {
+    const b = modal(`<h2>Connect ${esc(i.name)}</h2><p>Porchside's private server isn't answering yet, so ${esc(i.name)} can't be connected right now.</p><p class="small muted">Until it is, add each post's ${esc(i.name)} link on the post in Social.</p><div class="mf"><button type="button" class="btn" data-x>Close</button><a class="btn pri" href="${esc(safeUrl(i.url))}" target="_blank" rel="noopener">Open ${esc(i.name)}</a></div>`);
+    b.querySelector('[data-x]').onclick = closeModal; return;
+  }
+  const b = modal(`<h2>Connect ${esc(i.name)}</h2><form id="integf" autocomplete="off">${i.fields.map(([n, label, help, secret]) => `<label class="f"><span>${esc(label)}</span><input name="${n}" ${secret ? 'type="password" autocomplete="new-password"' : 'inputmode="numeric" autocomplete="off"'} required spellcheck="false"><small class="muted">${esc(help)}</small></label>`).join('')}
+  <p class="small muted">Porchside sends this straight to its private server, checks it with ${esc(i.name)}, and keeps it encrypted. It's never shown again, and Disconnect deletes it.</p>
+  <p class="small crit-t" id="integerr" hidden></p>
+  <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri" id="integgo">Connect</button></div></form>`);
   b.querySelector('[data-x]').onclick = closeModal;
+  $('#integf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const go = $('#integgo'), er = $('#integerr');
+    go.disabled = true; go.textContent = 'Checking…'; er.hidden = true;
+    try { await integFetch('/' + k, { method: 'POST', body: JSON.stringify(f) }); e.target.reset(); closeModal(); toast(i.name + ' connected'); socRemoteAt = 0; integLoad(true); }
+    catch (x) { er.textContent = x.message; er.hidden = false; go.disabled = false; go.textContent = 'Connect'; }
+  };
+}
+async function integAction(k, what) {
+  const i = INTEGRATIONS.find(x => x.k === k); if (!i) return;
+  if (what === 'disconnect' && !confirm('Disconnect ' + i.name + '? Porchside deletes the key it keeps for it.')) return;
+  try {
+    if (what === 'sync') { toast('Pulling from ' + i.name + '…'); await integFetch('/' + k + '/sync', { method: 'POST' }); toast('Pulled from ' + i.name); }
+    else { await integFetch('/' + k, { method: 'DELETE' }); toast(i.name + ' disconnected'); }
+    socRemoteAt = 0; integLoad(true);
+  } catch (x) { toast(x.message); }
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'integ-connect') { integConnect(a.dataset.k); return; }
+  if (act === 'integ-sync' || act === 'integ-disconnect') { integAction(a.dataset.k, act === 'integ-sync' ? 'sync' : 'disconnect'); return; }
   if (act === 'integ-lofty') { const el = document.getElementById('lofty-connect'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); const u = document.getElementById('lr-url'); if (u) u.focus(); } return; }
   if (act === 'soc-add') { e.preventDefault(); socForm(null, a.dataset.date || ''); }
   else if (act === 'soc-edit') { e.preventDefault(); socForm(a.dataset.id); }
