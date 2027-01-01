@@ -9,6 +9,7 @@
      public.integration_secrets, which Porchside's public page cannot read.
    - Every few hours the service pulls each connected agent's data into
      public.social_sync, which the Social tab reads.
+   - Sierra Interactive leads are pulled the same way, read only, into social_sync.sierra.
    - Every hour, lookup.mjs looks up missing phone numbers for agents who connected Tracerfy
      and turned lookups on, inside the monthly limit they set.
    - Keys are never sent back to the page. Nothing here posts or schedules.
@@ -82,7 +83,7 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
       if (limited(uid)) return send(res, 429, { error: 'Too many tries. Wait a minute.' }, origin);
       if (req.method === 'POST' && !am[2]) {
         const body = await readJson(req);
-        const creds = {}; for (const f of app.fields) creds[f] = String(body[f] ?? '').trim().slice(0, 500);
+        const creds = {}; for (const f of app.fields) { const v = String(body[f] ?? '').trim().slice(0, 500); if (v || !(app.optional || []).includes(f)) creds[f] = v; }
         let checked;
         try { checked = await app.check(creds); }
         catch (e) {
@@ -116,7 +117,7 @@ export function createService({ db, verify, apps = DEFAULT_APPS, origins = [], l
 
 /* ---------- database (limited role porchside_server) ---------- */
 export function pgDb(pool) {
-  const SYNC_KEYS = { metricool: ['scheduled', 'metricoolAt'], descript: ['descript', 'descriptAt'], tracerfy: ['tracerfy'] };
+  const SYNC_KEYS = { metricool: ['scheduled', 'metricoolAt'], descript: ['descript', 'descriptAt'], tracerfy: ['tracerfy'], sierra: ['sierra'] };
   return {
     allSecrets: async () => (await pool.query('select * from public.integration_secrets where status = $1', ['connected'])).rows,
     userSecrets: async uid => (await pool.query('select * from public.integration_secrets where user_id = $1 order by app', [uid])).rows,

@@ -399,7 +399,7 @@ document.addEventListener('click', ev => {
    Lead source: where each person, owner and deal came from, kept from
    first contact through to closing so you can see which source pays.
    ============================================================ */
-const LEAD_SOURCES = ['Sphere (SOI)', 'Past client', 'Referral', 'Agent referral', 'Expired listing', 'FISBO', 'Website', 'Open house', 'Facebook', 'Instagram', 'TikTok', 'YouTube', 'Lofty', 'Zillow or other portal', 'Door knock', 'Sign call', 'Investor', 'Builder', 'Other'];
+const LEAD_SOURCES = ['Sphere (SOI)', 'Past client', 'Referral', 'Agent referral', 'Expired listing', 'FISBO', 'Website', 'Open house', 'Facebook', 'Instagram', 'TikTok', 'YouTube', 'Lofty', 'Sierra', 'Zillow or other portal', 'Door knock', 'Sign call', 'Investor', 'Builder', 'Other'];
 /* What a record's source reads as, from what it already holds */
 function leadSource(x, type) {
   if (!x) return '';

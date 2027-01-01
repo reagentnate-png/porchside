@@ -83,4 +83,54 @@ export const tracerfy = {
   async pull({ token }) { return { tracerfy: { credits: await tracerfyBalance(token), at: new Date().toISOString() } }; }
 };
 
-export const APPS = { metricool, descript, tracerfy };
+/* ---------- Sierra Interactive: the account's API key (Sierra: gear icon, Integrations, Sierra Interactive; admins only) ----------
+   Read only. Pulls the account's leads (or only those assigned to one agent) so Porchside can work them.
+   Sierra keeps every lead; Porchside never changes, reassigns or emails anyone in Sierra. */
+const SI = 'https://api.sierrainteractivedev.com';
+const siHeaders = k => ({ 'Sierra-ApiKey': k, 'Sierra-OriginatingSystemName': 'Porchside', Accept: 'application/json' });
+const SI_MAX = 5000;
+const siLeads = body => {
+  const d = body && (body.data || body);
+  return { leads: Array.isArray(d && d.leads) ? d.leads : [], total: d && typeof d.totalRecords === 'number' ? d.totalRecords : null, pages: d && typeof d.totalPages === 'number' ? d.totalPages : null };
+};
+const siEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e.toLowerCase() : '';
+function siLead(l) {
+  const a = l.assignedTo || {};
+  return {
+    id: clip(l.id, 20), first: clip(l.firstName, 60), last: clip(l.lastName, 60),
+    email: siEmail(clip(l.email, 120)), phone: clip(l.phone, 30),
+    status: clip(l.leadStatus, 20), source: clip(l.source, 60),
+    agent: clip([a.agentUserFirstName, a.agentUserLastName].filter(Boolean).join(' '), 80), agentEmail: siEmail(clip(a.agentUserEmail, 120)),
+    tags: (Array.isArray(l.tags) ? l.tags : []).map(t => clip(t && (t.name || t.tagName || t), 40)).filter(Boolean).slice(0, 12),
+    address: clip([l.streetAddress, l.city, l.state, l.zip].filter(Boolean).join(', '), 160),
+    created: clip(l.creationDate, 30), updated: clip(l.updateDate, 30)
+  };
+}
+export const sierra = {
+  name: 'Sierra Interactive',
+  fields: ['apiKey', 'agentEmail'],
+  optional: ['agentEmail'],
+  async check({ apiKey, agentEmail }) {
+    if (!apiKey) throw Object.assign(new Error('Enter your Sierra API key.'), { status: 400 });
+    const ae = String(agentEmail || '').trim();
+    if (ae && !siEmail(ae)) throw Object.assign(new Error('That agent email doesn\'t look right. Leave it empty to bring in every lead.'), { status: 400 });
+    const q = new URLSearchParams({ pageSize: '1', leadStatus: 'AllActive' }); if (ae) q.set('agentEmail', ae.toLowerCase());
+    const r = siLeads(await getJson(`${SI}/leads/find?${q}`, siHeaders(apiKey)));
+    return { meta: { total: r.total, agentEmail: ae.toLowerCase() } };
+  },
+  /* Every active lead (Sierra's AllActive), newest first, up to SI_MAX. */
+  async pull({ apiKey, agentEmail }) {
+    const out = []; let total = null;
+    for (let page = 1; page <= SI_MAX / 100; page++) {
+      const q = new URLSearchParams({ pageSize: '100', pageNumber: String(page), leadStatus: 'AllActive', includeTags: 'true', sortColumn: 'RegisteredDate', sortOrder: 'desc' });
+      if (agentEmail) q.set('agentEmail', String(agentEmail).toLowerCase());
+      const r = siLeads(await getJson(`${SI}/leads/find?${q}`, siHeaders(apiKey)));
+      if (total == null) total = r.total;
+      out.push(...r.leads.map(siLead).filter(l => l.id));
+      if (r.leads.length < 100 || (r.pages != null && page >= r.pages)) break;
+    }
+    return { sierra: { leads: out, total: total ?? out.length, capped: (total ?? 0) > out.length, at: new Date().toISOString() } };
+  }
+};
+
+export const APPS = { metricool, descript, tracerfy, sierra };
