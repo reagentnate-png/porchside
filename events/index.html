@@ -20,6 +20,9 @@
   button { margin-top: 20px; width: 100%; padding: 14px; border: 0; border-radius: 8px; background: var(--acc); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
   button[disabled] { opacity: .6; cursor: default; }
   .hp { position: absolute; left: -5000px; } .msg { margin-top: 14px; } .err { color: #a3332b; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 12px 0 0; } .check input { width: auto; margin-top: 4px; }
+  .prize { font-size: 1.15rem; font-weight: 600; margin: 14px 0 0; } .fine { font-size: .85rem; color: var(--muted); margin-top: 14px; }
+  details.rules { margin-top: 16px; } details.rules summary { cursor: pointer; font-weight: 600; } .rulestext { white-space: pre-line; font-size: .9rem; margin-top: 10px; }
   footer { margin-top: 36px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
 </style>
 </head>
@@ -32,16 +35,65 @@
   var m = document.getElementById('m');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function closed(t) { m.innerHTML = '<h1>' + esc(t) + '</h1><p class="where">Ask the person who invited you for the latest details.</p>'; }
+  function nice(iso, opts) { var t = new Date(iso + 'T12:00:00'); return isNaN(t) ? '' : t.toLocaleDateString(undefined, opts || { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function giveaway(d) {
+    document.title = (d.name || 'Giveaway') + ': enter to win';
+    var loc = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Detroit' })); var day = loc.getFullYear() + '-' + String(loc.getMonth() + 1).padStart(2, '0') + '-' + String(loc.getDate()).padStart(2, '0');
+    var early = d.opens && day < d.opens, late = d.closes && day > d.closes;
+    var win = (d.opens ? nice(d.opens) : '') + (d.closes ? ' to ' + nice(d.closes) + ' at 11:59 PM ET' : '');
+    var short = 'No purchase necessary. Open to legal Michigan residents 18+. Ends ' + (d.closes ? nice(d.closes, { month: 'long', day: 'numeric', year: 'numeric' }) : '') + ' at 11:59 PM ET. One prize' + (d.value ? ', value about $' + esc(d.value) : '') + '. This giveaway isn\u2019t sponsored, endorsed or run by Instagram or Facebook.';
+    var form = early ? '<div class="card">Entries open ' + esc(nice(d.opens, { weekday: 'long', month: 'long', day: 'numeric' })) + '. Come back then!</div>' :
+      late ? '<div class="card">Entries are closed. Thanks to everyone who entered!' + (d.draw ? ' The winner is drawn ' + esc(nice(d.draw, { weekday: 'long', month: 'long', day: 'numeric' })) + '.' : '') + '</div>' :
+      '<form class="card" id="f" novalidate><b>Enter to win</b><div class="fine" style="margin-top:4px">One entry per person. You don\u2019t have to follow, like, comment, share or tag anyone to enter.</div>' +
+      '<label for="first">First name</label><input id="first" autocomplete="given-name" maxlength="60" required>' +
+      '<label for="last">Last name</label><input id="last" autocomplete="family-name" maxlength="60" required>' +
+      '<label for="email">Email</label><input id="email" type="email" autocomplete="email" maxlength="200" required>' +
+      '<label for="phone">Mobile phone</label><input id="phone" type="tel" autocomplete="tel" maxlength="40" required>' +
+      '<label for="zip">ZIP code</label><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>' +
+      '<label for="ig">Instagram handle <span class="opt">(optional)</span></label><input id="ig" maxlength="60" placeholder="@">' +
+      '<label for="heard">How did you hear about it? <span class="opt">(optional)</span></label><select id="heard"><option value="">Choose one</option><option>Instagram</option><option>Facebook</option><option>A friend</option><option>A local business</option><option>Other</option></select>' +
+      '<label class="check"><input type="checkbox" id="agree"> <span>I\u2019m 18 or older, a legal Michigan resident, and I agree to the official rules below.</span></label>' +
+      '<label class="check"><input type="checkbox" id="cemail"> <span>Send me occasional email updates from ' + esc(d.host || 'the host') + '. <span class="opt">(optional)</span></span></label>' +
+      '<label class="check"><input type="checkbox" id="ctext"> <span>Send me occasional texts from ' + esc(d.host || 'the host') + '. Message and data rates may apply. Reply STOP to opt out. <span class="opt">(optional, not needed to enter)</span></span></label>' +
+      '<input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<button id="go" type="submit">Enter</button><div class="msg" id="msg" role="status"></div></form>';
+    m.innerHTML = '<h1>' + esc(d.name) + '</h1>' + (d.prize ? '<p class="prize">Win ' + esc(d.prize) + '</p>' : '') + (win ? '<p class="when">Enter ' + esc(win) + '</p>' : '') + (d.draw ? '<p class="where">Winner drawn at random ' + esc(nice(d.draw, { weekday: 'long', month: 'long', day: 'numeric' })) + '</p>' : '') +
+      (d.about ? '<p class="about">' + esc(d.about) + '</p>' : '') + form +
+      '<p class="fine">' + short + '</p>' + (d.rules ? '<details class="rules" id="rules"><summary>Official rules</summary><div class="rulestext">' + esc(d.rules) + '</div></details>' : '') +
+      '<footer>' + esc([d.host, d.brokerage].filter(Boolean).join(', ')) + (d.host ? '. ' : '') + 'Your details go only to the sponsor and are never sold.</footer>';
+    var f = document.getElementById('f'); if (!f) return;
+    var v = function (x) { var el = document.getElementById(x); return el ? el.value.trim() : ''; };
+    var ck = function (x) { var el = document.getElementById(x); return !!(el && el.checked); };
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var msg = document.getElementById('msg'), go = document.getElementById('go'); msg.className = 'msg err'; msg.textContent = '';
+      if (v('website')) { f.innerHTML = '<b>You\u2019re entered!</b>'; return; }
+      if (!v('first') || !v('last')) { msg.textContent = 'Please add your first and last name.'; return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { msg.textContent = 'Please add a good email address.'; return; }
+      if (v('phone').replace(/\D/g, '').length < 10) { msg.textContent = 'Please add your mobile number.'; return; }
+      if (!/^\d{5}/.test(v('zip'))) { msg.textContent = 'Please add your ZIP code.'; return; }
+      if (!ck('agree')) { msg.textContent = 'Please tick the box to confirm you\u2019re eligible and agree to the rules.'; return; }
+      msg.className = 'msg'; go.disabled = true; go.textContent = 'Saving\u2026';
+      var extra = { kind: 'giveaway', zip: v('zip').slice(0, 10), ig: v('ig').slice(0, 60), heard: v('heard'), agreed: true, consentEmail: ck('cemail'), consentText: ck('ctext'), rulesVersion: d.rulesAt || '', textWording: ck('ctext') ? 'Send me occasional texts from ' + (d.host || 'the host') + '. Message and data rates may apply. Reply STOP to opt out.' : '' };
+      fetch(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: v('first') + ' ' + v('last'), email: v('email'), phone: v('phone'), guests: 1, note: null, extra: extra }) })
+        .then(function (r) {
+          if (r.status === 409) { f.innerHTML = '<b>You\u2019re already entered, ' + esc(v('first')) + '.</b><p class="where">One entry per person. Good luck!</p>'; return; }
+          if (!r.ok) throw new Error(r.status);
+          f.innerHTML = '<b>You\u2019re entered, ' + esc(v('first')) + '!</b><p class="where">' + (d.draw ? 'The winner is drawn ' + esc(nice(d.draw, { weekday: 'long', month: 'long', day: 'numeric' })) + ' and contacted by email and phone.' : 'Good luck!') + '</p>';
+        })
+        .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\u2019t go through. Please try again in a minute.'; go.disabled = false; go.textContent = 'Enter'; });
+    });
+  }
   if (!id) { closed('This invitation link is missing a part.'); return; }
   fetch(API + 'event_pages?id=eq.' + encodeURIComponent(id) + '&select=data,published')
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (rows) {
-      var row = rows && rows[0]; if (!row || !row.published) { closed('RSVPs for this event are closed.'); return; }
+      var row = rows && rows[0]; if (!row || !row.published) { closed('This page is closed.'); return; }
       var d = row.data || {}; document.title = (d.name || 'Event') + ': RSVP';
       var dt = d.date ? new Date(d.date + 'T12:00:00') : null;
       var when = dt ? dt.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
       var fmt = function (t) { if (!t) return ''; var p = t.split(':'); var h = +p[0]; return (h % 12 || 12) + ':' + p[1] + (h < 12 ? ' AM' : ' PM'); };
       if (d.time) when += ' · ' + fmt(d.time) + (d.end ? ' to ' + fmt(d.end) : '');
+      if (d.giveaway) { giveaway(d); return; }
       var past = d.date && d.date < new Date().toISOString().slice(0, 10);
       m.innerHTML = '<h1>' + esc(d.name) + '</h1><p class="when">' + esc(when) + '</p>' + (d.place || d.address ? '<p class="where">' + esc([d.place, d.address].filter(Boolean).join(', ')) + '</p>' : '') +
         (d.about ? '<p class="about">' + esc(d.about) + '</p>' : '') +

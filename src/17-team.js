@@ -196,7 +196,9 @@ const EVENT_PAGE = 'https://porchsidecrm.com/events/?e=';
 async function publishEvent(e, on) {
   if (typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me) { toast('Sign in to Porchside to publish an event page'); return false; }
   e.pageId = e.pageId || (uid() + uid());
-  const data = { name: e.name, date: e.date, time: e.time || '', end: e.end || '', place: e.place || '', address: e.address || '', about: e.about || '', host: S.settings.agent !== 'Your Name' ? S.settings.agent : '', brokerage: S.settings.brokerage !== 'Your Brokerage' ? S.settings.brokerage : '', capacity: +e.capacity || 0, askPhone: !!e.askPhone };
+  if (e.giveaway) { gwRefill(e); if (on) { const why = gwBlocker(e); if (why) { save(); toast(why); return false; } } }
+  if (e.giveaway) e.rulesAt = e.rulesAt && e.rulesText === e.rules ? e.rulesAt : new Date().toISOString().slice(0, 16), e.rulesText = e.rules;
+  const data = { name: e.name, date: e.date, time: e.time || '', end: e.end || '', place: e.place || '', address: e.address || '', about: e.about || '', host: S.settings.agent !== 'Your Name' ? S.settings.agent : '', brokerage: S.settings.brokerage !== 'Your Brokerage' ? S.settings.brokerage : '', capacity: +e.capacity || 0, askPhone: !!e.askPhone, ...(e.giveaway ? { giveaway: true, opens: e.opens || '', closes: e.closes || '', draw: e.date, prize: e.prize || '', value: e.value || '', rules: e.rules || '', rulesAt: e.rulesAt || '' } : {}) };
   const { error } = await sb.from('event_pages').upsert({ id: e.pageId, owner_id: me.id, data, published: !!on, updated_at: new Date().toISOString() }, { onConflict: 'id' });
   if (error) { toast("Couldn't publish: " + (error.message || 'try again')); return false; }
   e.published = !!on; save(); return true;
@@ -213,16 +215,18 @@ async function pullRsvps(force) {
       if (ev.web.some(w => w.id === r.id)) continue;
       const em = String(r.email || '').trim().toLowerCase(), ph = mDigits(r.phone || '');
       let c = S.contacts.find(x => (em && String(x.email || '').toLowerCase() === em) || (ph.length === 10 && allPhones(x).some(p => mDigits(p) === ph)));
+      if (ev.giveaway) { c = gwTakeEntry(ev, r, c); ev.web.push({ id: r.id, cid: c.id, name: r.name, guests: 1, at: r.created_at, isNew: !!c.__new, zip: (r.extra || {}).zip || '', heard: (r.extra || {}).heard || '' }); delete c.__new; ev.invited = ev.invited || []; if (!ev.invited.includes(c.id)) ev.invited.push(c.id); ev.rsvp = ev.rsvp || []; if (!ev.rsvp.includes(c.id)) ev.rsvp.push(c.id); added++; continue; }
       if (!c) { const parts = String(r.name || '').trim().split(/\s+/); c = { id: uid(), first: parts.shift() || '', last: parts.join(' '), phone: '', email: r.email || '', address: '', tier: '', source: 'Event RSVP', tags: '', created: today(), lat: null, lng: null, notes: 'RSVP for ' + ev.name }; setPhones(c, [r.phone || '']); S.contacts.push(c); }
       ev.web.push({ id: r.id, cid: c.id, name: r.name, guests: r.guests || 1, note: r.note || '', at: r.created_at });
       ev.invited = ev.invited || []; if (!ev.invited.includes(c.id)) ev.invited.push(c.id);
       ev.rsvp = ev.rsvp || []; if (!ev.rsvp.includes(c.id)) ev.rsvp.push(c.id);
       added++;
     }
-    if (added) { save(); toast(added + ' new RSVP' + (added === 1 ? '' : 's')); if (route === 'soi') rerender(); }
+    if (added) { save(); toast(added + ' new ' + (S.events.some(x => x.giveaway) ? 'entr' + (added === 1 ? 'y' : 'ies') + ' or RSVP' + (added === 1 ? '' : 's') : 'RSVP' + (added === 1 ? '' : 's'))); if (route === 'soi') rerender(); }
   } catch (err) {} finally { rsvpBusy = false; }
 }
 function eventDetailsHtml(e) {
+  if (e.giveaway) return gwDetailsHtml(e);
   const link = e.pageId ? EVENT_PAGE + e.pageId : '';
   const yes = (e.rsvp || []).length, heads = (e.web || []).reduce((s, w) => s + (+w.guests || 1), 0);
   return `<details${e.pageId ? '' : ' open'} style="margin:8px 0"><summary><b>Event page and RSVPs</b>${e.published ? ' <span class="tag good">Page is live</span>' : ''}</summary>
@@ -243,6 +247,8 @@ document.addEventListener('click', async ev => {
     case 'agent-toggle': { const ag = TEAM().agents.find(x => x.id === d.id); if (ag) { ag.active = ag.active === false; save(); rerender(); } break; }
     case 'rule-del': TEAM().rules.splice(+d.i, 1); save(); rerender(); break;
     case 'rule-up': { const r = TEAM().rules; const i = +d.i; [r[i - 1], r[i]] = [r[i], r[i - 1]]; save(); rerender(); break; }
+    case 'gw-draw': gwDraw(d.id); break;
+    case 'gw-new': gwForm(); break;
     case 'ev-publish': case 'ev-unpublish': { const e = byId('events', d.id); if (!e) break; a.disabled = true; const ok = await publishEvent(e, d.act === 'ev-publish'); a.disabled = false; if (ok) { toast(d.act === 'ev-publish' ? 'Your RSVP page is live' : 'RSVPs closed'); openEvent(e.id); } break; }
   }
 });
@@ -255,9 +261,9 @@ render = function () { try { if (S && S.contacts) { stampNewLeads(); startFastFi
 views.events = (main) => {
   S.events = S.events || []; const t = today();
   const up = S.events.filter(e => e.date >= t).sort((a, b) => a.date.localeCompare(b.date)), past = S.events.filter(e => e.date < t).sort((a, b) => b.date.localeCompare(a.date));
-  const row = e => { const d = parseD(e.date); const web = (e.web || []).length; const heads = (e.web || []).reduce((s, w) => s + (+w.guests || 1), 0);
+  const row = e => { if (e.giveaway) return gwRowHtml(e); const d = parseD(e.date); const web = (e.web || []).length; const heads = (e.web || []).reduce((s, w) => s + (+w.guests || 1), 0);
     return `<li class="row"><div class="evdate"><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small><b>${d.getDate()}</b></div><div class="row-main"><div class="row-t"><b>${esc(e.name)}</b> ${e.published ? '<span class="tag good">RSVP page live</span>' : e.pageId ? '<span class="tag">RSVPs closed</span>' : '<span class="tag">No RSVP page yet</span>'}</div><div class="row-s">${esc([e.time ? e.time + (e.end ? ' to ' + e.end : '') : '', e.place, e.address].filter(Boolean).join(' · ')) || 'Add a time and place'} · ${e.date < t ? `${(e.attended || []).length} came` : `${(e.rsvp || []).length} said yes${web ? ` (${web} from the page, ${heads} people)` : ''}${+e.capacity ? ' of ' + e.capacity + ' spots' : ''} · ${(e.invited || []).length} invited`}</div></div><div class="row-act">${e.published ? `<button class="btn sm" data-act="g-copy" data-text="${esc(EVENT_PAGE + e.pageId)}">Copy RSVP link</button>` : ''}<button class="btn sm pri" data-act="open-event" data-id="${e.id}">${e.date < t ? 'Attendance' : e.published ? 'Guest list' : 'Set up and publish'}</button></div></li>`; };
-  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Events</div><h1>Your events</h1><p class="lede">Plan an event, publish a free RSVP page and share its link in texts, emails and posts. Every RSVP lands on the guest list, and anyone new joins your sphere. No Eventbrite needed.</p></div><div class="inline"><button class="btn pri" data-act="new-event">Plan an event</button></div></div>
+  main.innerHTML = `<div class="pad"><div class="head"><div><div class="eyebrow">Events</div><h1>Your events</h1><p class="lede">Plan an event, publish a free RSVP page and share its link in texts, emails and posts. Every RSVP lands on the guest list, and anyone new joins your sphere. No Eventbrite needed.</p></div><div class="inline"><button class="btn" data-act="gw-new">Set up a giveaway</button><button class="btn pri" data-act="new-event">Plan an event</button></div></div>
   <div class="tiles"><div class="tile acc"><b>${up.length}</b><span>coming up</span></div><div class="tile"><b>${up.filter(e => e.published).length}</b><span>RSVP pages live</span></div><div class="tile good"><b>${up.reduce((s, e) => s + (e.rsvp || []).length, 0)}</b><span>RSVPs for coming events</span></div><div class="tile"><b>${past.reduce((s, e) => s + (e.attended || []).length, 0)}</b><span>people at past events</span></div></div>
   <h2>Coming up</h2>${up.length ? `<ul class="rows evrows">${up.map(row).join('')}</ul>` : `<div class="rows"><p class="empty">No events planned yet. <button class="linkb" data-act="new-event">Plan your first one</button>: a spring plant day, a summer pop-up, a client party or a charity drive.</p></div>`}
   ${past.length ? `<h2>Past events</h2><ul class="rows evrows">${past.map(row).join('')}</ul>` : ''}
