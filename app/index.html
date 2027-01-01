@@ -4509,13 +4509,16 @@ async function inboxPull(force) {
   try {
     const { data, error } = await sb.from('workspace_inbox').select('id, kind, item, note').is('applied_at', null).order('created_at').limit(50);
     if (error || !data || !data.length) return;
-    let added = 0; S.inboxSeen = S.inboxSeen || [];
+    let added = 0, patched = 0; S.inboxSeen = S.inboxSeen || [];
     for (const r of data) {
       if (!S.inboxSeen.includes(r.id) && r.kind === 'event' && r.item && r.item.id && !byId('events', r.item.id)) { S.events = S.events || []; S.events.push(r.item); added++; }
+      /* a small fix to something already here: swap one exact piece of text in one field, only if that text is still there */
+      if (!S.inboxSeen.includes(r.id) && r.kind === 'event-fix' && r.item) { const ev = byId('events', r.item.id); const f = r.item.field; if (ev && typeof ev[f] === 'string' && ev[f].includes(r.item.find)) { ev[f] = ev[f].split(r.item.find).join(r.item.put); patched++; } }
       if (!S.inboxSeen.includes(r.id)) S.inboxSeen.push(r.id);
     }
     save();
     await sb.from('workspace_inbox').update({ applied_at: new Date().toISOString() }).in('id', data.map(r => r.id));
+    if (patched && !added) { toast('Updated: ' + patched + ' change' + (patched === 1 ? '' : 's') + ' from Claude'); rerender(); }
     if (added) { toast(added === 1 ? 'Added: ' + (data.find(r => r.kind === 'event') || {}).item.name : added + ' items added'); rerender(); }
   } catch (err) {} finally { inboxBusy = false; }
 }
