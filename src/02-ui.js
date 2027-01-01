@@ -217,8 +217,11 @@ function todayItems() {
   const lifeRows = typeof lifeDateRows === 'function' ? lifeDateRows() : [];
   const tails = S.contacts.filter(c => c.tailEnd && daysBetween(t, c.tailEnd) <= 7 && c.tier !== '1st');
   const stalled = S.deals.filter(d => !isClosed(d) && d.stage !== 'Lost' && daysBetween(d.updated || d.created, t) >= 10);
-  const blockCount = Object.entries(block).reduce((a, [b, l]) => a + Math.min(l.length, BLOCK_LIMIT[b]), 0);
-  return { steps, freshExp, block, handoffs, bdays, annivs, tails, stalled, lifeRows, total: handoffs.length + steps.length + freshExp.length + blockCount + bdays.length + annivs.length + tails.length + stalled.length + lifeRows.length };
+  const blockCount = Object.entries(block).reduce((a, [b, l]) => a + (b === 'call' ? 0 : Math.min(l.length, BLOCK_LIMIT[b])), 0);
+  /* Calls live in one place, the call list, so they aren't repeated under plan steps or the relationship block */
+  const inbound = clInbound(), otherSteps = steps.filter(s => { if (s.step.kind !== 'call') return true; const x = target(s.en.type, s.en.tid); return !(clOpen(s.en.type, x) && clPhone(s.en.type, x, inbound)); });
+  const calls = Math.min(callList().length, CL_GOAL);
+  return { steps: otherSteps, calls, freshExp, block, handoffs, bdays, annivs, tails, stalled, lifeRows, total: calls + handoffs.length + otherSteps.length + freshExp.length + blockCount + bdays.length + annivs.length + tails.length + stalled.length + lifeRows.length };
 }
 function actionBtns(type, id, phone, kind = 'call') {
   return `${phone ? `<a class="btn sm${kind === 'call' ? ' pri' : ''}" href="${telHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="call">Call</a><a class="btn sm" href="${smsHref(phone)}" data-act="open-log" data-type="${type}" data-id="${id}" data-kind="text">Text</a>` : ''}<button class="btn sm" data-act="open-${type}" data-id="${id}">Open</button>`;
@@ -248,7 +251,6 @@ views.today = (main) => {
   const row = (c, sub, extra, sev) => `<li class="row${sev ? ' ' + sev : ''}"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${c.id}" title="Open ${esc(fullName(c))}'s card">${esc(fullName(c))}</button>${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' <span class="tag acc" title="Opened or clicked a Lofty email this week">Engaged in Lofty</span>' : ''}</div><div class="row-s">${sub}</div></div><div class="row-act">${extra}<button class="btn sm ghost" data-act="pause-contact" data-id="${c.id}" title="Stop check-ins until they show signs of life">Pause</button></div></li>`;
   const late = (c, b) => { const n = daysBetween(bucketDue(c, b), t); return n > 0 ? `<span class="${n > 14 ? 'crit-t' : 'warn-t'}">${n}d past due</span>` : 'due today'; };
   const blockHtml = [
-    ['call', 'Calls', B.call.filter(c => !quietOn(c, 'call')).slice(0, BLOCK_LIMIT.call).map(c => row(c, `${late(c, 'call')} · last call ${ago((lastTouches().get(c.id) || {}).call)}`, `${c.phone ? `<a class="btn sm pri" href="${telHref(c.phone)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a>` : ''}<button class="btn sm" data-act="call-script" data-id="${c.id}">Talking points</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`, c.tier === '1st' ? 'sev-2' : '')), B.call.length],
     ['video', 'Personal videos and handwritten notes', B.video.slice(0, BLOCK_LIMIT.video).map(c => row(c, `${late(c, 'video')}${c.engaged && daysBetween(c.engaged, today()) < 8 ? ' · opened your Lofty email this week: send a video while it\'s fresh' : ''}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="video">Sent a video</button><button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="handnote">Mailed a note</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.video.length],
     ['social', 'Engage on people\'s posts', B.social.filter(c => !quietOn(c, 'social')).slice(0, BLOCK_LIMIT.social).map(c => row(c, `last engaged ${ago((lastTouches().get(c.id) || {}).social)}`, `${c.fb ? `<a class="btn sm" href="${esc(c.fb)}" target="_blank" rel="noopener">Facebook</a>` : ''}${c.ig ? `<a class="btn sm" href="${esc(c.ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}${!c.fb && !c.ig ? `<a class="btn sm" target="_blank" rel="noopener" href="https://www.facebook.com/search/people/?q=${encodeURIComponent(fullName(c))}">Find on Facebook</a>` : ''}<button class="btn sm pri" data-act="log-now" data-id="${c.id}" data-kind="social">Engaged</button>`)), B.social.length],
     ['popby', 'Pop-bys', B.popby.slice(0, BLOCK_LIMIT.popby).map(c => row(c, `${late(c, 'popby')}${c.address ? ' · ' + esc(c.address.split(',')[0]) : ' · <span class="warn-t">no address</span>'}`, `<button class="btn sm" data-act="log-now" data-id="${c.id}" data-kind="popby">Dropped off</button><button class="btn sm" data-act="open-contact" data-id="${c.id}">Open</button>`)), B.popby.length],
@@ -264,6 +266,8 @@ views.today = (main) => {
     <button class="tile ${T.freshExp.length ? 'crit' : ''}" data-act="go" data-to="expireds"><b>${T.freshExp.length}</b><span>new expireds to call</span></button>
     <div class="tile"><b>${T.bdays.length + T.annivs.length + T.lifeRows.length}</b><span>birthdays, anniversaries and life events this week</span></div>
   </div>
+  ${callListSection()}
+  ${cnTodaySection()}
   ${wakesSection()}
   ${loftyTodaySection()}
   ${typeof goalsTodaySection === 'function' ? goalsTodaySection() : ''}

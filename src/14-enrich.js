@@ -47,7 +47,7 @@ function enrichTodaySection() {
   const all = enrichAll(); const open = all.slice(0, 10);
   const miss = missingInfo(); const close = miss.filter(c => c.tier !== '3rd+').length;
   if (!open.length && !close) return '';
-  return `<h2 id="enrich">Fill in missing info</h2>${open.length ? `<p class="small muted" style="margin:-4px 0 8px">Found in your own records and free public property records. A public record can be someone else with the same name, so nothing goes on a card until you tap.${all.length > open.length ? ` Showing 10 of ${all.length}.` : ''}</p><ul class="rows">${open.map(enrichRow).join('')}</ul>` : ''}
+  return `<h2 id="enrich">Fill in missing info</h2>${open.length ? `<p class="small muted" style="margin:-4px 0 8px">Found in your own records and free public property records. A public record can be someone else with the same name, so nothing goes on a card until you tap.${all.length > open.length ? ` Showing 10 of ${all.length}.` : ''}</p>${typeof enrichBatchButton === 'function' ? enrichBatchButton() : ''}<ul class="rows">${open.map(enrichRow).join('')}</ul>` : ''}
   ${close ? `<p class="small" style="margin-top:8px">${close === 1 ? '1 person' : close + ' people'} in your 1st and 2nd tiers still ${close === 1 ? 'has' : 'have'} no address or phone. <button class="linkb" data-act="enrich-missing">See who</button></p>` : ''}${typeof prStatusHtml === 'function' ? prStatusHtml() : ''}`;
 }
 function enrichCardHtml(c) {
