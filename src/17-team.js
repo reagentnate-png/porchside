@@ -283,7 +283,11 @@ const NAV_GROUPS = [
   ['', ['settings']]
 ];
 const NAV_MOBILE = ['today', 'soi', 'expireds', 'pipeline'];
-let navHover = null; /* sections start closed; hovering opens one, a click on its name keeps it open */
+/* Sections start closed. Hovering opens one, and it stays open while the mouse is anywhere in the menu,
+   so nothing shifts under the cursor on the way to the next section. Leaving the menu closes them after a short pause.
+   A click on a section's name keeps it open. */
+const navHover = new Set(); let navCloseT = null, navWired = false;
+function navCloseHovered() { const o = navOpen(); document.querySelectorAll('#nav details.nav-g').forEach(d => { if (navHover.has(d.dataset.g) && o[d.dataset.g] !== true) d.open = false; }); navHover.clear(); }
 const navOpen = () => { try { return JSON.parse(localStorage.getItem('porchside-nav2') || '{}'); } catch (e) { return {}; } };
 renderNav = function () {
   const cnt = navCounts(); const labels = Object.fromEntries(NAV); const open = navOpen();
@@ -292,17 +296,18 @@ renderNav = function () {
   const link = k => labels[k] ? `<a class="nav-i${route === k ? ' on' : ''}" href="#/${k}">${ico(k)}<span>${labels[k]}</span>${cnt[k] ? `<b>${cnt[k] > 999 ? '999+' : cnt[k]}</b>` : ''}</a>` : '';
   $('#nav').innerHTML = groups.map(([g, keys]) => {
     if (!g) return keys.map(link).join('');
-    const here = keys.includes(route); const isOpen = open[g] === true || navHover === g;
+    const here = keys.includes(route); const isOpen = open[g] === true || navHover.has(g);
     const sum = keys.reduce((s, k) => s + (cnt[k] || 0), 0);
     return `<details class="nav-g${here ? ' here' : ''}"${isOpen ? ' open' : ''} data-g="${g}"><summary class="nav-h"><span>${g}</span>${sum ? `<b>${sum > 999 ? '999+' : sum}</b>` : ''}</summary>${keys.map(link).join('')}</details>`;
   }).join('');
+  const navEl = $('#nav');
+  if (!navWired && navEl) { navWired = true; navEl.addEventListener('mouseenter', () => clearTimeout(navCloseT)); navEl.addEventListener('mouseleave', () => { clearTimeout(navCloseT); navCloseT = setTimeout(navCloseHovered, 450); }); }
   const canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   document.querySelectorAll('#nav details.nav-g').forEach(d => {
     const g = d.dataset.g;
-    d.querySelector('summary').addEventListener('click', e => { e.preventDefault(); const o = navOpen(); o[g] = !(o[g] === true || (!canHover && d.open)); if (!o[g]) navHover = null; d.open = o[g]; try { localStorage.setItem('porchside-nav2', JSON.stringify(o)); } catch (x) {} });
+    d.querySelector('summary').addEventListener('click', e => { e.preventDefault(); const o = navOpen(); o[g] = !(o[g] === true || (!canHover && d.open)); if (!o[g]) navHover.delete(g); d.open = o[g]; try { localStorage.setItem('porchside-nav2', JSON.stringify(o)); } catch (x) {} });
     if (canHover) {
-      d.addEventListener('mouseenter', () => { navHover = g; d.open = true; });
-      d.addEventListener('mouseleave', () => { if (navHover === g) navHover = null; if (navOpen()[g] !== true) d.open = false; });
+      d.addEventListener('mouseenter', () => { clearTimeout(navCloseT); if (!d.open) { navHover.add(g); d.open = true; } });
     }
   });
   const moreOn = !NAV_MOBILE.includes(route);
