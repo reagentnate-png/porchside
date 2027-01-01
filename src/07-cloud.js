@@ -37,13 +37,114 @@ function trialInfo() {
 /* ---------- cloud save ---------- */
 const _localSave = save;
 save = function () { _localSave(); if (me && cloudOn()) { cloudDirty = true; clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 2500); } };
+/* Several tabs, browsers or phones can have the same account open, and each keeps its own copy.
+   So a save only goes through if nobody else has saved since this tab last loaded or saved. When
+   someone has, their version is read first and the two are merged: each side's changes since that
+   last shared copy are kept, person by person and field by field. Only where both sides changed
+   the very same field does this tab's value win. */
+let cloudBase = null, cloudAt = null, cloudChecked = 0, cloudChecking = null, cloudRedraw = false;
+function cloudMark(row) { cloudBase = JSON.parse(JSON.stringify(row.data)); cloudAt = row.updated_at; cloudChecked = Date.now(); }
 async function pushCloud() {
-  if (!me || cloudBusy || !cloudDirty) return; cloudBusy = true; cloudDirty = false;
+  if (!me || !cloudDirty) return;
+  if (cloudBusy) { clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 1500); return; }
+  cloudBusy = true; let merged = false, saved = false;
   try {
-    const { error } = await sb.from('workspaces').upsert({ user_id: me.id, data: S, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (error) throw error; cloudLastSync = new Date(); setSyncBadge('Saved');
+    for (let i = 0; i < 6 && !saved; i++) {
+      const data = JSON.parse(JSON.stringify(S)), at = new Date().toISOString(); cloudDirty = false;
+      if (!cloudAt) { const { error } = await sb.from('workspaces').upsert({ user_id: me.id, data, updated_at: at }, { onConflict: 'user_id' }); if (error) throw error; cloudMark({ data, updated_at: at }); saved = true; break; }
+      const { data: rows, error } = await sb.from('workspaces').update({ data, updated_at: at }).eq('user_id', me.id).eq('updated_at', cloudAt).select('updated_at');
+      if (error) throw error;
+      if (rows && rows.length) { cloudMark({ data, updated_at: rows[0].updated_at }); saved = true; break; }
+      const row = await pullCloud(); if (!row || !row.data) { cloudAt = null; continue; }
+      mergeCloud(row); merged = true;
+    }
+    if (!saved) throw new Error('Another tab kept saving at the same time');
+    cloudLastSync = new Date(); setSyncBadge('Saved');
   } catch (e) { cloudDirty = true; setSyncBadge('Not saved yet, retrying'); clearTimeout(cloudT); cloudT = setTimeout(pushCloud, 15000); }
   finally { cloudBusy = false; }
+  if (merged) cloudShow();
+}
+/* Has another tab or device saved since this one last looked? Then bring its changes in. */
+function cloudFresh(maxAge = 10000) {
+  if (!me || !cloudAt || cloudBusy || Date.now() - cloudChecked < maxAge) return Promise.resolve();
+  if (!cloudChecking) cloudChecking = (async () => {
+    const { data, error } = await sb.from('workspaces').select('updated_at').eq('user_id', me.id).maybeSingle();
+    if (error || !data || !me || cloudBusy) return;
+    cloudChecked = Date.now(); if (data.updated_at === cloudAt) return;
+    cloudBusy = true;
+    try { const row = await pullCloud(); if (row && row.data && me) { mergeCloud(row); cloudShow(); } } finally { cloudBusy = false; }
+  })().catch(() => {}).finally(() => { cloudChecking = null; });
+  return cloudChecking;
+}
+function mergeCloud(row) { mergeValue(S, cloudBase || {}, row.data); mergeActs(cloudBase || {}, row.data); cloudMark(row); _localSave(); }
+/* The same Lofty item can arrive in two tabs at once; keep it once */
+function mergeActs(base, theirs) {
+  const had = new Set((base.acts || []).map(a => a.id)), other = new Map();
+  for (const a of theirs.acts || []) if (a.lcid && !had.has(a.id)) other.set(a.lcid, a.id);
+  if (other.size) S.acts = S.acts.filter(a => !(a.lcid && other.has(a.lcid) && other.get(a.lcid) !== a.id && !had.has(a.id)));
+}
+/* Redraw with what came in, but never under someone who is typing or has a window open */
+function cloudShow() {
+  const a = document.activeElement;
+  if ($('#modal') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { cloudRedraw = true; return; }
+  cloudRedraw = false; if (!document.body.classList.contains('authmode')) { rerender(); renderAccountBar(); }
+}
+document.addEventListener('focusout', () => { if (cloudRedraw) setTimeout(() => { if (cloudRedraw) cloudShow(); }, 300); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cloudFresh(2000); });
+window.addEventListener('focus', () => cloudFresh(2000));
+setInterval(() => { if (!document.hidden) { cloudFresh(60000); if (cloudRedraw) cloudShow(); } }, 2 * 60 * 1000);
+
+/* Three-way merge. m = this tab (changed in place, so open cards keep working), b = the last copy both sides had, t = the newer saved copy */
+const isRow = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function sameValue(a, b) {
+  if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => sameValue(x, b[i]));
+  for (const k in a) if (a[k] !== undefined && !sameValue(a[k], b[k])) return false;
+  for (const k in b) if (b[k] !== undefined && a[k] === undefined) return false;
+  return true;
+}
+const copyValue = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+function mergeValue(m, b, t) {
+  if (sameValue(t, b) || sameValue(m, t)) return m;
+  if (isRow(m) && isRow(t)) {
+    const was = isRow(b) ? b : {};
+    for (const k of new Set([...Object.keys(m), ...Object.keys(t)])) {
+      if (k === '__proto__') continue;
+      if (t[k] === undefined) { if (was[k] !== undefined && sameValue(m[k], was[k])) delete m[k]; }
+      else if (m[k] === undefined) { if (was[k] === undefined || !sameValue(t[k], was[k])) m[k] = copyValue(t[k]); }
+      else m[k] = mergeValue(m[k], was[k], t[k]);
+    }
+    return m;
+  }
+  const mineSame = sameValue(m, b);
+  if (Array.isArray(m) && Array.isArray(t)) {
+    const out = mergeList(m, Array.isArray(b) ? b : [], t) || (mineSame ? copyValue(t) : null);
+    if (out) { m.length = 0; for (const x of out) m.push(x); }
+    return m;
+  }
+  return mineSame ? copyValue(t) : m;
+}
+/* Lists are merged row by row when every row can be told apart (by id, or plain unique values); otherwise returns null */
+function rowMap(list) {
+  const map = new Map();
+  for (const x of list) { const k = isRow(x) ? (x.id != null ? 'id:' + x.id : x.leadId != null ? 'lead:' + x.leadId : null) : Array.isArray(x) || x == null ? null : typeof x + ':' + x; if (k === null || map.has(k)) return null; map.set(k, x); }
+  return map;
+}
+function mergeList(m, b, t) {
+  const M = rowMap(m), B = rowMap(b), T = rowMap(t); if (!M || !B || !T) return null;
+  const keep = new Map();
+  for (const [k, x] of M) { if (T.has(k)) keep.set(k, mergeValue(x, B.get(k), T.get(k))); else if (!B.has(k) || !sameValue(x, B.get(k))) keep.set(k, x); }
+  for (const [k, x] of T) if (!M.has(k) && (!B.has(k) || !sameValue(x, B.get(k)))) keep.set(k, copyValue(x));
+  /* Order: whoever moved things decides; the other side's new rows go after the row they followed */
+  const shared = [...B.keys()].filter(k => M.has(k)), moved = [...M.keys()].filter(k => B.has(k)).some((k, i) => k !== shared[i]);
+  const [first, second] = moved ? [M, T] : [T, M];
+  const order = [...first.keys()].filter(k => keep.has(k)), placed = new Set(order); let prev = null, at = -1;
+  for (const k of second.keys()) {
+    if (!keep.has(k)) continue;
+    if (!placed.has(k)) { at = prev === null ? 0 : order.indexOf(prev) + 1; order.splice(at, 0, k); placed.add(k); }
+    prev = k;
+  }
+  return order.map(k => keep.get(k));
 }
 window.addEventListener('beforeunload', e => { if (cloudDirty && me) { pushCloud(); e.preventDefault(); e.returnValue = ''; } });
 function setSyncBadge(t) { const b = $('#syncb'); if (b) b.textContent = t; }
@@ -216,7 +317,7 @@ async function afterSignIn(user) {
     await loadProfile();
     const row = await pullCloud();
     if (row && row.data && row.data.v) {
-      S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
+      cloudMark(row); S = row.data; S.settings = deepMerge(DEFAULT_SETTINGS(), S.settings || {});
       for (const k of ['contacts', 'expireds', 'deals', 'plans', 'enroll', 'acts', 'events']) S[k] = S[k] || [];
       if (fixContactPhones()) { cloudDirty = true; setTimeout(pushCloud, 3000); }
     } else {
@@ -237,7 +338,7 @@ async function afterSignIn(user) {
 }
 
 async function signOut() {
-  if (cloudDirty) await pushCloud();
+  for (let i = 0; i < 20 && (cloudDirty || cloudBusy); i++) { await pushCloud(); if (cloudDirty || cloudBusy) await new Promise(r => setTimeout(r, 300)); }
   const uid0 = me && me.id;
   await sb.auth.signOut(); me = null; profile = null;
   /* Leave nothing of this account in the browser: its data copy and its Lofty relay link */
