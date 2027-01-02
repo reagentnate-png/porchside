@@ -1118,13 +1118,13 @@ function drawSoiTable() {
 }
 /* ---------- events ---------- */
 function eventForm() {
-  const kinds = ['Spring shred or plant day', 'Summer pop-up', 'Fall client party', 'Winter charity drive', 'Other'];
+  const kinds = ['Spring shred or plant day', 'Summer pop-up', 'Fall client party', 'Winter charity drive', 'Homebuyer class', 'Other'];
   const b = modal(`<h2>Plan an event</h2><form id="evf"><div class="grid2"><label class="f wide"><span>Name</span><input name="name" required placeholder="Spring plant day"></label><label class="f"><span>Kind</span><select name="kind">${kinds.map(k => `<option>${k}</option>`).join('')}</select></label><label class="f"><span>Date</span><input type="date" name="date" required></label><label class="f"><span>Starts</span><input type="time" name="time"></label><label class="f"><span>Ends</span><input type="time" name="end"></label><label class="f"><span>Place name</span><input name="place" placeholder="Heritage Park"></label><label class="f"><span>Address</span><input name="address"></label><label class="f wide"><span>About the event (shows on the RSVP page)</span><textarea name="about" rows="3"></textarea></label></div>
   <h3>Invite</h3><div class="inline">${TIERS.map(t => `<label class="chip-check"><input type="checkbox" name="tier" value="${t}"${t !== '3rd+' ? ' checked' : ''}> ${t} (${activeSOI().filter(c => c.tier === t).length})</label>`).join('')}</div>
   <p class="small muted" style="margin-top:8px">After you save, publish a free RSVP page and share its link anywhere. RSVPs land on the guest list; mark who came and everyone who comes gets a face-to-face touch.</p>
   <div class="mf"><button type="button" class="btn" data-x>Cancel</button><button class="btn pri">Save event</button></div></form>`);
   b.querySelector('[data-x]').onclick = closeModal;
-  $('#evf').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); const tiers = fd.getAll('tier'); const nev = { id: uid(), name: String(fd.get('name')).trim(), kind: fd.get('kind'), date: fd.get('date'), time: fd.get('time') || '', end: fd.get('end') || '', place: String(fd.get('place') || '').trim(), address: String(fd.get('address') || '').trim(), about: String(fd.get('about') || '').trim(), invited: activeSOI().filter(c => tiers.includes(c.tier)).map(c => c.id), rsvp: [], attended: [] }; S.events.push(nev); save(); closeModal(); toast('Event saved'); rerender(); openEvent(nev.id); };
+  $('#evf').onsubmit = e => { e.preventDefault(); const fd = new FormData(e.target); const tiers = fd.getAll('tier'); const nev = { id: uid(), name: String(fd.get('name')).trim(), kind: fd.get('kind'), date: fd.get('date'), time: fd.get('time') || '', end: fd.get('end') || '', place: String(fd.get('place') || '').trim(), address: String(fd.get('address') || '').trim(), about: String(fd.get('about') || '').trim(), ...(fd.get('kind') === 'Homebuyer class' ? { interest: true, askPhone: true } : {}), invited: activeSOI().filter(c => tiers.includes(c.tier)).map(c => c.id), rsvp: [], attended: [] }; S.events.push(nev); save(); closeModal(); toast('Event saved'); rerender(); openEvent(nev.id); };
 }
 function openEvent(id) {
   const e = byId('events', id); if (!e) return; const past = e.date < today();
@@ -4230,7 +4230,7 @@ async function publishEvent(e, on) {
   e.pageId = e.pageId || (uid() + uid());
   if (e.giveaway) { gwRefill(e); if (on) { const why = gwBlocker(e); if (why) { save(); toast(why); return false; } } }
   if (e.giveaway) e.rulesAt = e.rulesAt && e.rulesText === e.rules ? e.rulesAt : new Date().toISOString().slice(0, 16), e.rulesText = e.rules;
-  const data = { name: e.name, date: e.date, time: e.time || '', end: e.end || '', place: e.place || '', address: e.address || '', about: e.about || '', host: S.settings.agent !== 'Your Name' ? S.settings.agent : '', brokerage: S.settings.brokerage !== 'Your Brokerage' ? S.settings.brokerage : '', capacity: +e.capacity || 0, askPhone: !!e.askPhone, ...(e.giveaway ? { giveaway: true, opens: e.opens || '', closes: e.closes || '', draw: e.date, prize: e.prize || '', value: e.value || '', rules: e.rules || '', rulesAt: e.rulesAt || '' } : {}) };
+  const data = { name: e.name, date: e.date, time: e.time || '', end: e.end || '', place: e.place || '', address: e.address || '', about: e.about || '', host: S.settings.agent !== 'Your Name' ? S.settings.agent : '', brokerage: S.settings.brokerage !== 'Your Brokerage' ? S.settings.brokerage : '', capacity: +e.capacity || 0, askPhone: !!e.askPhone, ...(e.interest ? { interest: true } : {}), ...(e.cohost ? { cohost: e.cohost } : {}), ...(e.giveaway ? { giveaway: true, opens: e.opens || '', closes: e.closes || '', draw: e.date, prize: e.prize || '', value: e.value || '', rules: e.rules || '', rulesAt: e.rulesAt || '' } : {}) };
   const { error } = await sb.from('event_pages').upsert({ id: e.pageId, owner_id: me.id, data, published: !!on, updated_at: new Date().toISOString() }, { onConflict: 'id' });
   if (error) { toast("Couldn't publish: " + (error.message || 'try again')); return false; }
   e.published = !!on; save(); return true;
@@ -4249,7 +4249,9 @@ async function pullRsvps(force) {
       let c = S.contacts.find(x => (em && String(x.email || '').toLowerCase() === em) || (ph.length === 10 && allPhones(x).some(p => mDigits(p) === ph)));
       if (ev.giveaway) { c = gwTakeEntry(ev, r, c); ev.web.push({ id: r.id, cid: c.id, name: r.name, guests: 1, at: r.created_at, isNew: !!c.__new, zip: (r.extra || {}).zip || '', heard: (r.extra || {}).heard || '' }); delete c.__new; ev.invited = ev.invited || []; if (!ev.invited.includes(c.id)) ev.invited.push(c.id); ev.rsvp = ev.rsvp || []; if (!ev.rsvp.includes(c.id)) ev.rsvp.push(c.id); added++; continue; }
       if (!c) { const parts = String(r.name || '').trim().split(/\s+/); c = { id: uid(), first: parts.shift() || '', last: parts.join(' '), phone: '', email: r.email || '', address: '', tier: '', source: 'Event RSVP', tags: '', created: today(), lat: null, lng: null, notes: 'RSVP for ' + ev.name }; setPhones(c, [r.phone || '']); S.contacts.push(c); }
-      ev.web.push({ id: r.id, cid: c.id, name: r.name, guests: r.guests || 1, note: r.note || '', at: r.created_at });
+      const x = r.extra || {};
+      if (x.kind === 'class') classRsvp(ev, r, c, x);
+      ev.web.push({ id: r.id, cid: c.id, name: r.name, guests: r.guests || 1, note: r.note || '', at: r.created_at, ...(x.kind === 'class' ? { interest: x.interest || '', timeline: x.timeline || '', cohostOk: !!x.cohostOk, email: r.email || '', phone: r.phone || '' } : {}) });
       ev.invited = ev.invited || []; if (!ev.invited.includes(c.id)) ev.invited.push(c.id);
       ev.rsvp = ev.rsvp || []; if (!ev.rsvp.includes(c.id)) ev.rsvp.push(c.id);
       added++;
@@ -4257,15 +4259,36 @@ async function pullRsvps(force) {
     if (added) { save(); toast(added + ' new ' + (S.events.some(x => x.giveaway) ? 'entr' + (added === 1 ? 'y' : 'ies') + ' or RSVP' + (added === 1 ? '' : 's') : 'RSVP' + (added === 1 ? '' : 's'))); if (route === 'soi') rerender(); }
   } catch (err) {} finally { rsvpBusy = false; }
 }
+/* Class RSVPs: what brings them becomes a hand-raise, so Lofty's plans pick up the follow-up */
+const CLASS_INTEREST = { 'buyer-first': 'First-time buyer', buyer: 'Buyer', seller: 'Homeowner, may sell', investor: 'Investor', learning: 'Just learning' };
+function classRsvp(ev, r, c, x) {
+  const tag = 'Class: ' + ev.name; if (!hasTag(c, tag)) setTag(c, tag, true);
+  if (x.interest === 'buyer-first' && !hasTag(c, 'First-time buyer')) setTag(c, 'First-time buyer', true);
+  if (x.consentText && !c.consent) c.consent = { email: false, text: true, at: String(r.created_at || '').slice(0, 10), wording: x.textWording || '', from: ev.name };
+  const path = { 'buyer-first': 'buyer', buyer: 'buyer', seller: 'seller', investor: 'investor' }[x.interest];
+  const tl = TIMELINES[x.timeline] ? x.timeline : '12+';
+  if (path && (!c.handoff || c.handoff === 'done')) handRaise(c, [path], tl, 0, 'RSVP for ' + ev.name + (x.cohostOk ? ' · OK for ' + (x.cohost || 'the co-host') + ' to call' : ''));
+  else logAct('contact', c.id, 'note', '', 'RSVP for ' + ev.name + ' · ' + (CLASS_INTEREST[x.interest] || 'class') + (x.cohostOk ? ' · OK for ' + (x.cohost || 'the co-host') + ' to call' : ''));
+}
+/* The n-th weekday of next month, so a monthly class keeps its slot (2nd Tuesday stays 2nd Tuesday) */
+function nextMonthSameSlot(iso) {
+  const d = parseD(iso); const n = Math.ceil(d.getDate() / 7), wd = d.getDay();
+  const f = new Date(d.getFullYear(), d.getMonth() + 1, 1); let day = 1 + ((wd - f.getDay() + 7) % 7) + (n - 1) * 7;
+  const last = new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate(); if (day > last) day -= 7;
+  const t = new Date(f.getFullYear(), f.getMonth(), day); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+function cohostList(e) { return (e.web || []).filter(w => w.cohostOk).map(w => [w.name, w.email, w.phone, CLASS_INTEREST[w.interest] || '', TIMELINES[w.timeline] || ''].filter(Boolean).join(' · ')).join('\n'); }
 function eventDetailsHtml(e) {
   if (e.giveaway) return gwDetailsHtml(e);
   const link = e.pageId ? EVENT_PAGE + e.pageId : '';
   const yes = (e.rsvp || []).length, heads = (e.web || []).reduce((s, w) => s + (+w.guests || 1), 0);
   return `<details${e.pageId ? '' : ' open'} style="margin:8px 0"><summary><b>Event page and RSVPs</b>${e.published ? ' <span class="tag good">Page is live</span>' : ''}</summary>
-  <div class="grid2" style="margin-top:8px"><label class="f"><span>Starts</span><input type="time" data-ev="time" value="${esc(e.time || '')}"></label><label class="f"><span>Ends</span><input type="time" data-ev="end" value="${esc(e.end || '')}"></label><label class="f"><span>Place name</span><input data-ev="place" value="${esc(e.place || '')}"></label><label class="f"><span>Address</span><input data-ev="address" value="${esc(e.address || '')}"></label><label class="f"><span>Spots (0 for no limit)</span><input type="number" data-ev="capacity" value="${+e.capacity || 0}"></label><label class="check small" style="align-self:end"><input type="checkbox" data-ev="askPhone"${e.askPhone ? ' checked' : ''}> Ask for a phone number</label><label class="f wide"><span>About the event</span><textarea rows="3" data-ev="about">${esc(e.about || '')}</textarea></label></div>
+  <div class="grid2" style="margin-top:8px"><label class="f"><span>Starts</span><input type="time" data-ev="time" value="${esc(e.time || '')}"></label><label class="f"><span>Ends</span><input type="time" data-ev="end" value="${esc(e.end || '')}"></label><label class="f"><span>Place name</span><input data-ev="place" value="${esc(e.place || '')}"></label><label class="f"><span>Address</span><input data-ev="address" value="${esc(e.address || '')}"></label><label class="f"><span>Spots (0 for no limit)</span><input type="number" data-ev="capacity" value="${+e.capacity || 0}"></label><label class="check small" style="align-self:end"><input type="checkbox" data-ev="askPhone"${e.askPhone ? ' checked' : ''}> Ask for a phone number</label><label class="check small" style="align-self:end"><input type="checkbox" data-ev="interest"${e.interest ? ' checked' : ''}> Class: ask what brings them and when</label><label class="f"><span>Co-host, name and company (optional)</span><input data-ev="cohost" value="${esc(e.cohost || '')}" placeholder="Mike Pietila, Nebo Lending"></label><label class="f wide"><span>About the event</span><textarea rows="3" data-ev="about">${esc(e.about || '')}</textarea></label></div>
   <div class="inline"><button class="btn sm pri" data-act="ev-publish" data-id="${e.id}">${e.published ? 'Update the page' : 'Publish the RSVP page'}</button>${e.published ? `<button class="btn sm ghost" data-act="ev-unpublish" data-id="${e.id}">Close RSVPs</button>` : ''}</div>
   ${link && e.published ? `<p class="small" style="margin-top:8px">Your page: <a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a> <button class="btn sm" data-act="g-copy" data-text="${esc(link)}">Copy link</button></p><p class="small">${(e.web || []).length} RSVP${(e.web || []).length === 1 ? '' : 's'} from the page${heads ? ` (${heads} people with guests)` : ''}${+e.capacity ? ` of ${e.capacity} spots` : ''} · ${yes} saying yes in all</p>
   <div class="inline small"><span class="muted">Invite draft:</span>${draftBtns(`You're invited: ${e.name} on ${niceDate(e.date)}${e.time ? ' at ' + e.time : ''}${e.place ? ', ' + e.place : ''}. Save your spot here: ${link}`, '', '', e.name)}</div>` : '<p class="small muted" style="margin-top:6px">Publish to get a free RSVP page you can share in texts, emails and posts. RSVPs land on this guest list, and anyone new is added to your sphere.</p>'}
+  ${e.interest ? (() => { const w = e.web || []; const by = k => w.filter(x => x.interest === k).length; const ok = w.filter(x => x.cohostOk).length; return `<p class="small" style="margin-top:8px">What brings them: ${Object.keys(CLASS_INTEREST).map(k => `${CLASS_INTEREST[k]} ${by(k)}`).join(' · ')}</p>${e.cohost ? `<div class="inline small"><span class="muted">${ok} said it's OK for ${esc(e.cohost)} to contact them.</span>${ok ? `<button class="btn sm" data-act="g-copy" data-text="${esc(cohostList(e))}">Copy that list for ${esc(e.cohost.split(',')[0])}</button>` : ''}</div>` : ''}`; })() : ''}
+  <div class="inline" style="margin-top:8px"><button class="btn sm" data-act="ev-repeat" data-id="${e.id}">Set up next month's (${niceDate(nextMonthSameSlot(e.date))})</button></div>
   ${e.date < today() && (e.attended || []).length ? `<div class="inline small" style="margin-top:8px"><span class="muted">Thank-you draft for the ${(e.attended || []).length} who came:</span>${draftBtns(`Thank you for coming to ${e.name}! It was great to see you. If anyone you know is thinking about buying or selling this year, I'd love to help.`, '', '', 'Thank you for coming')}</div>` : ''}
   </details>`;
 }
@@ -4281,6 +4304,7 @@ document.addEventListener('click', async ev => {
     case 'rule-up': { const r = TEAM().rules; const i = +d.i; [r[i - 1], r[i]] = [r[i], r[i - 1]]; save(); rerender(); break; }
     case 'gw-draw': gwDraw(d.id); break;
     case 'gw-new': gwForm(); break;
+    case 'ev-repeat': { const e = byId('events', d.id); if (!e) break; const date = nextMonthSameSlot(e.date); const have = S.events.find(x => x.name === e.name && x.date === date); if (have) { openEvent(have.id); break; } const nev = { id: uid(), name: e.name, kind: e.kind, date, time: e.time || '', end: e.end || '', place: e.place || '', address: e.address || '', about: e.about || '', capacity: +e.capacity || 0, askPhone: !!e.askPhone, interest: !!e.interest, cohost: e.cohost || '', invited: [], rsvp: [], attended: [] }; S.events.push(nev); save(); toast('Next month\'s is set up for ' + niceDate(date) + '. Check the place, then publish its page.'); openEvent(nev.id); break; }
     case 'ev-publish': case 'ev-unpublish': { const e = byId('events', d.id); if (!e) break; a.disabled = true; const ok = await publishEvent(e, d.act === 'ev-publish'); a.disabled = false; if (ok) { toast(d.act === 'ev-publish' ? 'Your RSVP page is live' : 'RSVPs closed'); openEvent(e.id); } break; }
   }
 });

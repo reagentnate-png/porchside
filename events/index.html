@@ -113,11 +113,15 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
         '<label for="name">Your name</label><input id="name" autocomplete="name" maxlength="120" required>' +
         '<label for="email">Email <span class="opt">(for a reminder)</span></label><input id="email" type="email" autocomplete="email" maxlength="200">' +
         (d.askPhone ? '<label for="phone">Phone <span class="opt">(optional)</span></label><input id="phone" type="tel" autocomplete="tel" maxlength="40">' : '') +
+        (d.interest ? '<label for="interest">What brings you?</label><select id="interest"><option value="buyer-first">Buying my first home</option><option value="buyer">Buying my next home</option><option value="seller">I own a home and may sell</option><option value="investor">Investing in rentals or flips</option><option value="learning">Just learning for now</option></select>' +
+          '<label for="timeline">When might you make a move?</label><select id="timeline"><option value="0-3">In the next 3 months</option><option value="3-6">3 to 6 months</option><option value="6-12">6 to 12 months</option><option value="12+">A year or more, or not sure</option></select>' : '') +
+        (d.cohost ? '<label class="check"><input type="checkbox" id="cohostok"> <span>It\u2019s OK for ' + esc(d.cohost) + ' to contact me about a home loan.</span></label>' : '') +
+        (d.interest && d.askPhone ? '<label class="check"><input type="checkbox" id="ctext"> <span>Text me about this class and homes from ' + esc(d.host || 'the host') + '. Message and data rates may apply. Reply STOP to opt out.</span></label>' : '') +
         '<label for="guests">How many people, including you?</label><select id="guests">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<option>' + n + '</option>'; }).join('') + '</select>' +
         '<label for="note">Anything we should know? <span class="opt">(optional)</span></label><textarea id="note" maxlength="500"></textarea>' +
         '<input class="hp" id="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<button id="go" type="submit">RSVP</button><div class="msg" id="msg" role="status"></div></form>') +
-        '<footer>' + esc([d.host, d.brokerage].filter(Boolean).join(', ')) + (d.host ? '. ' : '') + 'Your details go only to the host and are never sold.</footer>';
+        '<footer>' + esc([d.host, d.brokerage].filter(Boolean).join(', ')) + (d.host ? '. ' : '') + (d.cohost ? 'Your details go only to the host' + (d.cohost ? ', and to ' + esc(d.cohost) + ' only if you tick the box' : '') + ', and are never sold.' : 'Your details go only to the host and are never sold.') + '</footer>';
       var f = document.getElementById('f'); if (!f) return;
       var v = function (x) { var el = document.getElementById(x); return el ? el.value.trim() : ''; };
       f.addEventListener('submit', function (e) {
@@ -126,7 +130,9 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
         var name = v('name'); if (!name) { msg.className = 'msg err'; msg.textContent = 'Please add your name.'; return; }
         var email = v('email'); if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.className = 'msg err'; msg.textContent = 'That email doesn\'t look right.'; return; }
         go.disabled = true; go.textContent = 'Saving…';
-        api(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ event_id: id, name: name, email: email || null, phone: v('phone') || null, guests: +v('guests') || 1, note: v('note') || null }) })
+        var ck = function (x) { var el = document.getElementById(x); return !!(el && el.checked); };
+        var extra = d.interest || d.cohost ? { kind: 'class', interest: v('interest'), timeline: v('timeline'), cohost: d.cohost || '', cohostOk: ck('cohostok'), consentText: ck('ctext'), textWording: ck('ctext') ? 'Text me about this class and homes from ' + (d.host || 'the host') + '. Message and data rates may apply. Reply STOP to opt out.' : '' } : null;
+        api(API + 'event_rsvps', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(Object.assign({ event_id: id, name: name, email: email || null, phone: v('phone') || null, guests: +v('guests') || 1, note: v('note') || null }, extra ? { extra: extra } : {})) })
           .then(function (r) { if (!r.ok) throw new Error(r.status); f.innerHTML = '<b>You\'re on the list, ' + esc(name.split(' ')[0]) + '!</b><p class="where">See you ' + esc(when) + '.</p>'; })
           .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\'t go through. Please try again in a minute.'; go.disabled = false; go.textContent = 'RSVP'; });
       });
