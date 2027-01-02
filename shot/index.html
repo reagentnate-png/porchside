@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start page preview</title>
+<meta name="claude:search" content="A working preview of a real estate agent's start page with four choices: buying, selling, a general consultation and a path for agents. Each choice opens a short form and a thank you screen. Nothing typed here is sent.">
+<meta name="description" content="Buying, selling, investing, just have a question, or an agent yourself? Tell Nathaniel Richards what you need and get a clear next step. Michigan real estate with LPT Realty.">
+<meta name="theme-color" content="#13232E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800;100,500;100,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mist: #EEF2F1; --card: #FFFFFF; --ink: #13232E; --soft: #4B5D66; --line: #CAD4D2;
+    --lake: #1D5C63; --lake-2: #164a50; --sign: #F2B33D; --bad: #A33A2B;
+    --display: 'Archivo', 'Arial Narrow', sans-serif; --body: 'Public Sans', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--mist); color: var(--ink); font: 400 17px/1.55 var(--body); }
+  a { color: var(--lake); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--sign); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 28px 20px 40px; }
+  .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* who */
+  .who { display: flex; align-items: center; gap: 14px; }
+  .mono { width: 64px; height: 64px; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--sign); border-radius: 50%; background: var(--ink); color: var(--sign); display: grid; place-items: center; font: 800 20px/1 var(--display); font-stretch: 112%; flex: none; }
+  .mono img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  .name { font: 600 17px/1.3 var(--display); font-stretch: 100%; letter-spacing: .01em; }
+  .name span { color: var(--soft); font-weight: 500; padding: 0 4px; }
+  .proof { color: var(--soft); font-size: 14px; margin-top: 2px; }
+
+  h1 { font: 800 clamp(34px, 9.5vw, 44px)/1.02 var(--display); font-stretch: 112%; letter-spacing: -.01em; margin: 30px 0 10px; }
+  .lede { margin: 0 0 26px; color: var(--soft); }
+
+  /* the signature: rider signs hanging from a post arm */
+  .arm { height: 10px; background: var(--ink); border-radius: 2px; margin: 0 -6px; }
+  .signs { display: grid; gap: 22px; margin: 0 0 30px; padding-top: 2px; }
+  .sign { position: relative; display: block; width: 100%; text-align: left; border: 0; cursor: pointer; background: var(--card); color: var(--ink);
+          border-radius: 6px; padding: 18px 20px 17px; font: inherit; box-shadow: 0 1px 0 var(--line), 0 10px 22px -16px rgba(19,35,46,.5);
+          transform-origin: 50% -16px; transition: transform .25s ease; }
+  .sign::before, .sign::after { content: ""; position: absolute; top: -18px; width: 2px; height: 18px; background: var(--ink); }
+  .sign::before { left: 22%; } .sign::after { right: 22%; }
+  .signs .sign:first-child::before, .signs .sign:first-child::after { top: -14px; height: 14px; }
+  .sign:hover { transform: rotate(-1deg); }
+  .sign:active { transform: rotate(1deg) scale(.99); }
+  .sign b { display: block; font: 800 22px/1.15 var(--display); font-stretch: 112%; }
+  .sign small { display: block; color: var(--soft); font-size: 15px; margin-top: 3px; }
+  .sign .go { position: absolute; right: 18px; top: 50%; translate: 0 -50%; width: 34px; height: 34px; border-radius: 50%; background: var(--sign); display: grid; place-items: center; }
+  .sign .go svg { width: 16px; height: 16px; }
+  .sign.sell { border-top: 6px solid var(--lake); } .sign.buy { border-top: 6px solid var(--sign); } .sign.talkit { border-top: 6px solid var(--ink); } .sign.agents { border-top: 6px solid #B08D57; }
+  .sign b, .sign small { padding-right: 48px; }
+
+  .talk { background: var(--card); border-radius: 6px; padding: 14px 16px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .talk a { font-weight: 600; white-space: nowrap; }
+
+  /* form */
+  .back { background: none; border: 0; color: var(--lake); font: 600 15px var(--body); padding: 6px 0; cursor: pointer; margin: 18px 0 4px; }
+  .formhead { font: 800 30px/1.08 var(--display); font-stretch: 112%; margin: 6px 0 6px; }
+  form { display: grid; gap: 18px; margin-top: 18px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label.f span, fieldset legend { display: block; font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+  label.f em, legend em { font-style: normal; font-weight: 400; color: var(--soft); }
+  input[type=text], input[type=email], input[type=tel] { width: 100%; font: 400 17px var(--body); color: var(--ink); padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--card); }
+  input:focus { border-color: var(--lake); outline: none; box-shadow: 0 0 0 3px rgba(242,179,61,.55); }
+  textarea { width: 100%; min-height: 96px; font: 400 17px/1.45 var(--body); color: var(--ink); padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--card); resize: vertical; }
+  textarea:focus { border-color: var(--lake); outline: none; box-shadow: 0 0 0 3px rgba(242,179,61,.55); }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .opts { display: grid; gap: 10px; }
+  .opts label { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+  .opts label:has(input:checked) { border-color: var(--lake); box-shadow: inset 0 0 0 1px var(--lake); }
+  .opts input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--lake); }
+  .opts b { display: block; font-size: 16px; line-height: 1.35; } .opts small { display: block; color: var(--soft); font-size: 14px; line-height: 1.45; margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { position: relative; }
+  .chips input { position: absolute; opacity: 0; inset: 0; }
+  .chips span { display: block; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); font-size: 15px; cursor: pointer; user-select: none; }
+  .chips input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chips input:focus-visible + span { outline: 3px solid var(--sign); outline-offset: 2px; }
+  .consent { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--soft); line-height: 1.45; }
+  .consent input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--lake); }
+  .submit { border: 0; border-radius: 6px; background: var(--lake); color: #fff; font: 800 19px var(--display); font-stretch: 112%; padding: 16px; cursor: pointer; }
+  .submit:hover { background: var(--lake-2); } .submit[disabled] { opacity: .6; cursor: wait; }
+  .err { color: var(--bad); font-size: 15px; min-height: 1em; margin: -6px 0 0; }
+  .fine { font-size: 13px; color: var(--soft); margin: -4px 0 0; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  /* thanks */
+  .done { background: var(--card); border-radius: 6px; padding: 24px 20px; margin-top: 24px; border-top: 6px solid var(--sign); }
+  .done h2 { font: 800 28px/1.1 var(--display); font-stretch: 112%; margin: 0 0 10px; }
+  .done p { margin: 0 0 12px; }
+  .done .next { display: grid; gap: 10px; margin-top: 16px; }
+  .btn { display: block; text-align: center; text-decoration: none; border-radius: 6px; padding: 14px; font: 700 17px var(--display); font-stretch: 100%; }
+  .btn.pri { background: var(--lake); color: #fff; } .btn.sec { border: 1.5px solid var(--line); color: var(--ink); background: var(--card); }
+  .soft { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
+  .soft small { display: block; color: var(--soft); font-size: 13px; margin-top: 6px; }
+
+  footer { margin-top: 36px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); display: grid; gap: 8px; }
+  footer .lineup { font: 600 15px var(--display); font-stretch: 100%; color: var(--ink); }
+  footer .eho { display: flex; gap: 8px; align-items: center; }
+  footer .eho svg { width: 26px; height: 26px; flex: none; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .sign { transition: none; } .sign:hover, .sign:active { transform: none; } }
+</style>
+</head>
+<body>
+<div style="background:#13232E;color:#fff;font:600 14px/1.4 system-ui;padding:10px 20px;text-align:center">Preview. Nothing you type here is sent or saved. Your photo shows on the real page.</div>
+<main class="wrap">
+  <header class="who">
+    <div class="mono">NR</div>
+    <div>
+      <div class="name">Nathaniel Richards<span>|</span>LPT Realty</div>
+      <div class="proof">Michigan agent · 37 homes closed · About $5.5M in sales, team years included</div>
+    </div>
+  </header>
+
+  <!-- choose a path -->
+  <section id="v-start" aria-labelledby="h-start">
+    <h1 id="h-start">What's your next move?</h1>
+    <p class="lede">Tell me your plans and I'll send you a clear next step. Takes about a minute.</p>
+    <div class="arm" aria-hidden="true"></div>
+    <div class="signs">
+      <button class="sign buy" data-path="buy"><b>I'm ready to buy</b><small>Get your buyer roadmap</small><i class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h9M8 3.5 12.5 8 8 12.5" fill="none" stroke="#13232E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+      <button class="sign sell" data-path="sell"><b>I'm thinking of selling</b><small>Get your home value review</small><i class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h9M8 3.5 12.5 8 8 12.5" fill="none" stroke="#13232E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+      <button class="sign talkit" data-path="talk"><b>I want to talk it through</b><small>Get a general consultation on anything real estate</small><i class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h9M8 3.5 12.5 8 8 12.5" fill="none" stroke="#13232E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+      <button class="sign agents" data-path="agents"><b>I'm a real estate agent</b><small>Plug into my systems at LPT Realty</small><i class="go" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 8h9M8 3.5 12.5 8 8 12.5" fill="none" stroke="#13232E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i></button>
+    </div>
+    <div class="talk">Rather talk? <a href="tel:+17342991209">Call or text (734) 299-1209</a></div>
+  </section>
+
+  <!-- form -->
+  <section id="v-form" hidden aria-labelledby="h-form">
+    <button class="back" type="button" data-back>← Back</button>
+    <h2 class="formhead" id="h-form"></h2>
+    <p class="lede" id="form-lede" style="margin:0"></p>
+    <form id="lead" novalidate>
+      <div class="row2">
+        <label class="f"><span>First name</span><input type="text" name="first" autocomplete="given-name" required></label>
+        <label class="f"><span>Last name</span><input type="text" name="last" autocomplete="family-name"></label>
+      </div>
+      <label class="f"><span>Mobile number</span><input type="tel" name="phone" autocomplete="tel" inputmode="tel" required></label>
+      <label class="f"><span>Email</span><input type="email" name="email" autocomplete="email" required></label>
+
+      <label class="f" data-for="sell"><span>Home address</span><input type="text" name="address" autocomplete="street-address" placeholder="Street, city"></label>
+
+      <fieldset data-for="buy sell">
+        <legend data-text-buy="When do you want to move?" data-text-sell="When are you thinking of selling?"></legend>
+        <div class="chips">
+          <label><input type="radio" name="timeline" value="0-3"><span>0 to 3 months</span></label>
+          <label><input type="radio" name="timeline" value="3-6"><span>3 to 6 months</span></label>
+          <label><input type="radio" name="timeline" value="6-12"><span>6 to 12 months</span></label>
+          <label><input type="radio" name="timeline" value="looking"><span>Just looking</span></label>
+        </div>
+      </fieldset>
+      <fieldset data-for="talk">
+        <legend>What would you like to talk about? <em>(pick any that fit)</em></legend>
+        <div class="chips">
+          <label><input type="checkbox" name="topics" value="buying"><span>Buying</span></label>
+          <label><input type="checkbox" name="topics" value="selling"><span>Selling</span></label>
+          <label><input type="checkbox" name="topics" value="investing"><span>Investing</span></label>
+          <label><input type="checkbox" name="topics" value="renting"><span>Renting</span></label>
+          <label><input type="checkbox" name="topics" value="question"><span>Just a question</span></label>
+          <label><input type="checkbox" name="topics" value="unsure"><span>Not sure yet</span></label>
+        </div>
+      </fieldset>
+      <fieldset data-for="talk">
+        <legend>Any timing in mind? <em>(optional)</em></legend>
+        <div class="chips">
+          <label><input type="radio" name="timeline" value="0-3"><span>0 to 3 months</span></label>
+          <label><input type="radio" name="timeline" value="3-6"><span>3 to 6 months</span></label>
+          <label><input type="radio" name="timeline" value="6-12"><span>6 to 12 months</span></label>
+          <label><input type="radio" name="timeline" value="12+"><span>No rush</span></label>
+        </div>
+      </fieldset>
+      <label class="f" data-for="talk"><span>What's on your mind? <em>(optional)</em></span><textarea name="message" maxlength="1000"></textarea></label>
+
+      <fieldset data-for="agents">
+        <legend>What are you interested in? <em>(pick any that fit)</em></legend>
+        <div class="opts">
+          <label><input type="checkbox" name="topics" value="lpt"><span><b>Joining LPT Realty</b><small>Ask me what it's like and how I use it.</small></span></label>
+          <label><input type="checkbox" name="topics" value="community"><span><b>My agent community</b><small>Coming later. It isn't open yet. It's where I'll show what I'm building. Get on the list and I'll tell you when it opens.</small></span></label>
+          <label><input type="checkbox" name="topics" value="team"><span><b>Joining my team at LPT Realty</b><small>Work with me and the systems I've built.</small></span></label>
+        </div>
+      </fieldset>
+      <fieldset data-for="agents">
+        <legend>Are you licensed?</legend>
+        <div class="chips">
+          <label><input type="radio" name="license" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="license" value="working"><span>Working on it</span></label>
+          <label><input type="radio" name="license" value="no"><span>Not yet</span></label>
+        </div>
+      </fieldset>
+      <label class="f" data-for="agents"><span>Where do you work? <em>(optional)</em></span><input type="text" name="area" maxlength="120" placeholder="City and state"></label>
+      <label class="f" data-for="agents"><span>What would you like to know? <em>(optional)</em></span><textarea name="message" maxlength="1000"></textarea></label>
+
+      <label class="f" data-for="buy"><span>Which cities or areas are you looking in?</span><input type="text" name="areas" placeholder="Canton, Plymouth, Northville…"></label>
+      <fieldset data-for="buy">
+        <legend>Are you pre-approved?</legend>
+        <div class="chips">
+          <label><input type="radio" name="preapproved" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="preapproved" value="lender"><span>Talking to a lender</span></label>
+          <label><input type="radio" name="preapproved" value="no"><span>Not yet</span></label>
+        </div>
+      </fieldset>
+      <fieldset data-for="sell">
+        <legend>Will you also need to buy your next home?</legend>
+        <div class="chips">
+          <label><input type="radio" name="alsoBuy" value="yes"><span>Yes</span></label>
+          <label><input type="radio" name="alsoBuy" value="no"><span>No</span></label>
+          <label><input type="radio" name="alsoBuy" value="unsure"><span>Not sure yet</span></label>
+        </div>
+      </fieldset>
+
+      <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      <label class="consent"><input type="checkbox" name="consent"><span id="consentText">Yes, Nathaniel Richards of LPT Realty may text and email me about my real estate plans. Message and data rates may apply. Reply STOP to opt out. Consent isn't required to get my next step.</span></label>
+      <p class="err" id="err" role="alert"></p>
+      <button class="submit" type="submit" id="submit"></button>
+      <p class="fine" data-for="agents">If you have an agreement with another brokerage, this isn't asking you to break it.</p>
+      <p class="fine">Your info goes only to Nathaniel Richards. <a href="/privacy">Privacy policy</a></p>
+    </form>
+  </section>
+
+  <!-- thanks -->
+  <section id="v-done" hidden aria-live="polite">
+    <div class="done" id="done"></div>
+  </section>
+
+  <footer>
+    <div class="lineup">Nathaniel Richards | LPT Realty</div>
+    <div>LPT Realty · 101 W Big Beaver Rd, Troy, MI 48084 · <a href="tel:+17342991209">(734) 299-1209</a></div>
+    <div class="eho"><svg viewBox="0 0 32 32" role="img" aria-label="Equal Housing Opportunity"><path d="M16 3 2 13h4v15h20V13h4z" fill="none" stroke="#4B5D66" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 17h10M11 22h10" stroke="#4B5D66" stroke-width="2.6"/></svg>Equal Housing Opportunity</div>
+    <nav><a href="https://reagentnathaniel.com/listing">Browse homes</a><a href="/privacy">Privacy policy</a><a href="/privacy#accessibility">Accessibility</a></nav>
+  </footer>
+</main>
+
+<script>
+/* Preview only: pretend every send works, keep the address bar still, and open the booking page inside this one */
+window.fetch = async () => ({ ok: true, json: async () => ({ token: 'preview' }) });
+try { history.pushState = () => {}; history.replaceState = () => {}; } catch (e) {}
+document.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; const h = a.getAttribute('href');
+  if (h === '/book?for=consult') { e.preventDefault(); const f = document.createElement('iframe'); f.src = 'book.html'; f.title = 'Booking page preview'; f.style.cssText = 'display:block;width:100%;height:calc(100vh - 42px);border:0'; document.querySelector('main').replaceWith(f); }
+  else if (h[0] === '/') e.preventDefault(); });
+(() => {
+  const RELAY = 'https://porchside-relay.vercel.app/api/capture';
+  const loadedAt = Date.now();
+  const $ = s => document.querySelector(s);
+  const PATHS = {
+    buy: { head: "Let's get you a buyer roadmap", lede: "A few quick questions so I can send the right next step.", cta: 'Send my roadmap' },
+    sell: { head: "Let's look at what your home could sell for", lede: "I'll review recent sales near you and send a value range.", cta: 'Get my home value review' },
+    talk: { head: "Let's talk it through", lede: "Buying, selling, investing, renting or just a question. Tell me what's on your mind and we'll talk about it.", cta: 'Ask for a consultation' },
+    agents: { head: "Let's talk about working together", lede: "I build my own systems for running a real estate business. Tell me which part you'd like to plug into.", cta: 'Send it to Nathaniel' }
+  };
+
+  const aliases = { ready: 'talk', agent: 'agents' }; /* older links that still work */
+  const here = () => { const p = location.pathname.replace(/\//g, ''); return aliases[p] || p; };
+  const CLIENT_OK = "Yes, Nathaniel Richards of LPT Realty may text and email me about my real estate plans. Message and data rates may apply. Reply STOP to opt out. Consent isn't required to get my next step.";
+  const AGENT_OK = "Yes, Nathaniel Richards of LPT Realty may text and email me about working together. Message and data rates may apply. Reply STOP to opt out. Consent isn't required to send this.";
+
+  /* The consultation and agent forms go straight to Porchside, not to Lofty: nobody gets buyer or seller follow-up from them.
+     The database only takes answers that carry a visitor token, and a visitor can never read anything back. */
+  const DB = 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/start_intake';
+  const TOKEN = 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous';
+  async function toPorchside(d, topics) {
+    if (d.website || false) return;
+    const t = await fetch(TOKEN); if (!t.ok) throw new Error('That didn\'t go through.'); const { token } = await t.json();
+    const txt = v => v || null;
+    const r = await fetch(DB, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ kind: d.path === 'agents' ? 'agent' : 'consult', first: d.first.slice(0, 60), last: txt(d.last.slice(0, 80)), phone: d.phone.slice(0, 40), email: d.email.slice(0, 200), topics, timeline: txt(d.timeline), license: txt(d.license), area: txt(d.area.slice(0, 120)),
+        message: txt(d.message.slice(0, 1000)), source: txt(d.source), campaign: txt(d.campaign), consent: d.consent, consent_text: d.consent ? (d.path === 'agents' ? AGENT_OK : CLIENT_OK) : null }) });
+    if (!r.ok) throw new Error('That didn\'t go through.');
+  }
+
+  /* Which bio link brought them here, kept for the whole visit */
+  const q = new URLSearchParams(location.search);
+  try {
+    if (q.get('utm_source')) sessionStorage.setItem('src', q.get('utm_source'));
+    if (q.get('utm_campaign')) sessionStorage.setItem('cmp', q.get('utm_campaign'));
+    /* Saved for this visit, so tidy the address bar */
+    if (q.has('utm_source') || q.has('utm_campaign')) {
+      ['utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'utm_term'].forEach(k => q.delete(k));
+      const rest = q.toString();
+      history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+    }
+  } catch (e) {}
+  const tag = k => { try { return sessionStorage.getItem(k) || ''; } catch (e) { return q.get(k === 'src' ? 'utm_source' : 'utm_campaign') || ''; } };
+
+  let path = '';
+  function show(view) { ['start', 'form', 'done'].forEach(v => $('#v-' + v).hidden = v !== view); window.scrollTo({ top: 0 }); }
+  function openPath(p, push) {
+    path = p; const P = PATHS[p];
+    $('#h-form').textContent = P.head; $('#form-lede').textContent = P.lede; $('#submit').textContent = P.cta;
+    document.querySelectorAll('[data-for]').forEach(el => {
+      const on = el.dataset.for.split(' ').includes(p);
+      el.hidden = !on; el.querySelectorAll('input, textarea').forEach(i => i.disabled = !on);
+    });
+    const lg = document.querySelector('[data-for="buy sell"] legend'); lg.textContent = lg.dataset['text' + (p === 'sell' ? 'Sell' : 'Buy')];
+    $('#consentText').textContent = p === 'agents' ? AGENT_OK : CLIENT_OK;
+    $('#submit').disabled = false; $('#err').textContent = '';
+    show('form');
+    if (push) history.pushState({ p }, '', '/' + p + location.search);
+    setTimeout(() => document.querySelector('input[name=first]').focus(), 50);
+  }
+  function home(push) { path = ''; show('start'); if (push) history.pushState({}, '', '/' + location.search); }
+
+  document.querySelectorAll('.sign').forEach(b => b.addEventListener('click', () => openPath(b.dataset.path, true)));
+  $('[data-back]').addEventListener('click', () => home(true));
+  window.addEventListener('popstate', () => { const p = here(); PATHS[p] ? openPath(p) : home(); });
+  if (PATHS[here()]) openPath(here());
+
+  const val = (f, n) => { const el = f.querySelector(`[name=${n}]:checked:not(:disabled)`) || f.querySelector(`[name=${n}]:not([type=radio]):not(:disabled)`); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : ''; };
+
+  $('#lead').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, err = $('#err');
+    const data = { path, first: val(f, 'first'), last: val(f, 'last'), phone: val(f, 'phone'), email: val(f, 'email'), timeline: val(f, 'timeline'),
+      address: val(f, 'address'), areas: val(f, 'areas'), preapproved: val(f, 'preapproved'), alsoBuy: val(f, 'alsoBuy'), license: val(f, 'license'), area: val(f, 'area'), message: val(f, 'message'),
+      consent: f.querySelector('[name=consent]').checked, website: f.querySelector('[name=website]').value, source: tag('src'), campaign: tag('cmp'), ms: Date.now() - loadedAt };
+    const direct = path === 'talk' || path === 'agents', topics = [...f.querySelectorAll('[name=topics]:checked:not(:disabled)')].map(i => i.value);
+    const miss = [];
+    if (!data.first) miss.push('first name');
+    if (data.phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').length !== 10) miss.push('a 10-digit mobile number');
+    if (!/^\S+@\S+\.\S+$/.test(data.email)) miss.push('your email');
+    if (path === 'sell' && !data.address) miss.push('your home address');
+    if (!direct && !data.timeline) miss.push('your timeline');
+    if (direct && !topics.length) miss.push(path === 'agents' ? 'what you\'re interested in' : 'what you\'d like to talk about');
+    if (path === 'agents' && !data.license) miss.push('whether you\'re licensed');
+    if (miss.length) { err.textContent = 'Please add ' + miss.join(', ') + '.'; return; }
+    err.textContent = ''; const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      if (direct) { await toPorchside(data, topics); return thanks(data.first, topics, data); }
+      const r = await fetch(RELAY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+      thanks(data.first);
+    } catch (x) {
+      err.textContent = (x.message && x.message !== 'Failed to fetch' ? x.message + ' ' : '') + 'If it keeps happening, call or text (734) 299-1209.';
+      btn.disabled = false; btn.textContent = PATHS[path].cta;
+    }
+  });
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function thanks(name, topics = [], d = {}) {
+    /* Carry their answers to the booking page so nobody types them twice. Kept in this tab only. */
+    if (path === 'talk') { try { sessionStorage.setItem('nr_consult', JSON.stringify({ name: [d.first, d.last].filter(Boolean).join(' '), phone: d.phone, email: d.email, topics, message: d.message })); } catch (e) {} }
+    const n = esc(name || 'friend'), call = '<a class="btn pri" href="tel:+17342991209">Call or text me: (734) 299-1209</a>';
+    const html = {
+      buy: `<h2>You're in, ${n}!</h2><p>Your next steps are on the way to your email. I'll reach out shortly to learn what you're looking for.</p><p>Want to talk sooner? Call or text anytime.</p><div class="next">${call}<a class="btn sec" href="https://reagentnathaniel.com/listing">Browse homes while you wait</a></div>`,
+      sell: `<h2>Got it, ${n}!</h2><p>I'll look at recent sales near your home and send you a value range. A quick walkthrough gives you a much sharper number, so I may ask to stop by.</p><div class="next">${call}<a class="btn sec" href="https://reagentnathaniel.com/sell">See seller plans</a></div>`,
+      talk: `<h2>Got it, ${n}!</h2><p>Thanks for telling me what's on your mind. I'll reach out to talk it through.</p><p>Want to lock in a time now? Pick one that works for you.</p><div class="next"><a class="btn pri" href="/book?for=consult">Pick a time</a><a class="btn sec" href="tel:+17342991209">Call or text me: (734) 299-1209</a></div>${topics.includes('buying') ? `<div class="soft">Getting ready to buy? My app <a href="https://getshacklesoff.com">Shackles Off</a> walks you through getting mortgage-ready for $35.98 a year.<small>Shackles Off is my own app and an education tool. It doesn't guarantee loan approval or any change to your credit score.</small></div>` : ''}`,
+      agents: `<h2>Thanks, ${n}!</h2><p>I'll reach out to talk about what you picked.</p>${topics.includes('community') ? `<p>The community isn't open yet. You're on the list, and I'll tell you when it is.</p>` : ''}<div class="next">${call}</div>`
+    }[path];
+    $('#done').innerHTML = html; show('done');
+    history.replaceState({}, '', '/' + path + '/thanks' + location.search); $('#lead').reset(); $('#submit').disabled = false;
+  }
+})();
+</script>
+</body>
+</html>
