@@ -52,4 +52,6 @@ assert.equal(receiptRow(r('onlineordering@littlecaesars.com', 'Receipt', 'Total:
 assert.equal(receiptRow(r('info@gmaronline.com', 'Receipt#:1', 'see attached'))[7], "I couldn't read the amount. What was it?");
 const rg = { writes: [], get: async () => [['Jan 5, 2027', 'GMAR', '', '$99.00', '', '', 'x']], search: async () => [r('info@gmaronline.com', 'Receipt#:2', 'Total paid: $99.00')], set: async function (_, range, v) { this.writes.push(v); } };
 assert.equal((await receipts({ g: rg, sheet: 's', now: new Date(), live: true, log: quiet })).length, 0, 'already logged');
+const seen = { get: async () => [['Dec 31, 2026', 'GMAR', '', '$99.00', '', '', 'https://mail.google.com/mail/?authuser=a#all/thread-f:1886141975482320800|msg-f:1']], search: async () => [{ ...r('info@gmaronline.com', 'Receipt#:3', 'see attached'), threadId: '1a2cec222c93c7a0' }], set: async () => {} };
+assert.equal((await receipts({ g: seen, sheet: 's', now: new Date(), live: false, log: quiet })).length, 0, 'a receipt already linked in the sheet is not added again');
 console.log('all job tests passed');

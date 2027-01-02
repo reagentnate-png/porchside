@@ -207,6 +207,8 @@ export function amountIn(text) {
   }
   return null;
 }
+/* Gmail's web links carry the thread id as a number, the API gives it in hex */
+export const gmailNumber = id => /^[0-9a-f]{10,}$/i.test(id) ? BigInt('0x' + id).toString() : String(id);
 export function receiptRow(m) {
   const v = VENDORS.find(x => x.from.test(m.from));
   const all = m.subject + ' ' + m.text;
@@ -217,7 +219,7 @@ export function receiptRow(m) {
   const name = v.vendor || m.from.replace(/\s*<.*$/, '').replace(/"/g, '') || m.from;
   const refund = /refund|credit issued/i.test(m.subject);
   const question = amount === null ? "I couldn't read the amount. What was it?" : v.business === 'Not sure yet' ? 'Which business was this for?' : '';
-  const link = `https://mail.google.com/mail/?authuser=0#all/${m.threadId}`;
+  const link = `https://mail.google.com/mail/?authuser=0#all/thread-f:${gmailNumber(m.threadId)}`;
   return [day(m.at), safe(name), safe(m.subject.slice(0, 90)), amount === null ? '' : refund ? -amount : amount, v.category, v.business, link, question, ''];
 }
 export async function receipts({ g, sheet, now, live, log }) {
@@ -228,7 +230,7 @@ export async function receipts({ g, sheet, now, live, log }) {
   const rows = [];
   for (const m of mail.sort((a, b) => a.at - b.at)) {
     const row = receiptRow(m);
-    if (!row || links.includes(m.threadId) || links.includes(m.id) || have.has(`${row[1]}|${row[0]}|${row[3]}`)) continue;
+    if (!row || links.includes(m.threadId) || links.includes(m.id) || links.includes(gmailNumber(m.threadId)) || have.has(`${row[1]}|${row[0]}|${row[3]}`)) continue;
     rows.push(row);
   }
   log(`${rows.length} new receipts.`); rows.forEach(r => log(`  ${r[0]} ${r[1]} ${r[3]}`));
