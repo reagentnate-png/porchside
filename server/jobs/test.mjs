@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { porchsideLines, calendarLines, signatureLines, offerLines, tracker, expireds, fromSignature, amountIn, receiptRow, classify, receipts, nice, fromNice, day } from './jobs.mjs';
+import { porchsideLines, calendarLines, signatureLines, offerLines, tracker, expireds, fromSignature, amountIn, receiptRow, classify, statement, receipts, nice, fromNice, day } from './jobs.mjs';
 const T = '2027-01-08', F = '2027-01-01', at = s => new Date(s);
 assert.equal(nice('2027-01-05'), 'Jan 5, 2027'); assert.equal(fromNice('Jan 5, 2027'), '2027-01-05');
 assert.equal(day(at('2027-01-01T01:00:00Z')), '2026-12-31', 'a 1 AM UTC signature belongs to the evening before');
@@ -111,4 +111,5 @@ assert.deepEqual(got.map(r => [r[3], r[4], r[5]]), [[50, 'Advertising', 'Real es
   const waits = [], g = google({ clientId: 'i', clientSecret: 's', tokenFile, fetch: async () => answers.shift(), wait: async ms => waits.push(ms) });
   assert.deepEqual(await g.get('s', 'A1'), [['ok']]); assert.equal(waits.length, 1);
   await assert.rejects(g.get('s', 'A1'), /403/); assert.equal(waits.length, 1); }
+assert.equal(statement([['1/5/2027', 'ANTHROPIC CLAUDE', '100.00']], { rules: new Map(), receipts: [] }).status[0], 'Waiting', 'a Claude charge on a statement is asked about, not dropped');
 console.log('all job tests passed');

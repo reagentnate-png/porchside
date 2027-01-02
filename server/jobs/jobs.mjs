@@ -206,7 +206,7 @@ const SITES = [[/porchsidecrm|\bKVM ?\d/i, 'Porchside CRM'], [/stakeoutcre/i, 'S
 /* Private spending is never written down or asked about. Which senders count is the owner's own
    setting on the server (PRIVATE_WORDS, comma separated), not part of this code. Health is always left out. */
 const HEALTH = /pharmacy|medical|dental|clinic|hospital/i;
-const isPrivate = (text, list) => { const t = String(text).toLowerCase(), c = t.replace(/\s+/g, ''); return HEALTH.test(t) || /anthropic/.test(t) || list.some(w => w && (t.includes(w) || c.includes(w))); };
+const isPrivate = (text, list) => { const t = String(text).toLowerCase(), c = t.replace(/\s+/g, ''); return HEALTH.test(t) || list.some(w => w && (t.includes(w) || c.includes(w))); };
 /* One vendor sells both business and private things, so each order is asked about */
 const EVERY_TIME = /amazon\.com|walmart|target\.com|ebay|apple\.com|paypal|venmo|cash\.app|google\.com/i;
 const PARTLY = [[/xfinity|comcast|verizon|t-mobile|att\.com/i, 'Utilities (phone and internet)'], [/progressive|geico|allstate|statefarm|state farm/i, 'Insurance'], [/parking|shell\.|speedway|\bbp\.com/i, 'Car and truck']];
@@ -239,7 +239,8 @@ export function classify(m, rules = new Map(), priv = []) {
     const p = m.subject.match(/invoice for (.+?),? - closing on (.+)$/i) || [, m.subject, ''];
     return { income: [date, safe(p[1]), p[2], '', link, 'LPT commission statement. The amount is in the attached PDF.'] };
   }
-  if (isPrivate(who, priv) || NOT_PAID.test(m.subject)) return null;
+  /* Anthropic's account mail is not read; those charges come in from a card statement */
+  if (/anthropic\.com/i.test(m.from) || isPrivate(who, priv) || NOT_PAID.test(m.subject)) return null;
   const key = vendorKey(m), rule = rules.get(key);
   if (rules.has('msg:' + gmailNumber(m.id)) || rule?.business === 'Personal') return null;
   const all = m.subject + ' ' + m.text, amount = amountIn(all);
