@@ -2,11 +2,13 @@
    Buyer consults: people book themselves at start.reagentnathaniel.com/book.
    Each booking adds (or finds) the person in your sphere, raises
    their hand as a buyer, opens a buyer deal at Consult, and shows
+   (a general consultation from the start page does neither of those)
    on Today with their answers and a confirmation draft you send.
    Porchside sends nothing itself.
    ============================================================ */
 const BOOK_ID = 'buyer-consult', BOOK_URL = 'https://start.reagentnathaniel.com/book/', BOOK_TZ = 'America/Detroit';
-Object.assign(ACT_KINDS, { consultbook: 'Booked a buyer consult', consultcancel: 'Cancelled their buyer consult' }); NOT_TOUCH.add('consultbook'); NOT_TOUCH.add('consultcancel');
+Object.assign(ACT_KINDS, { consultbook: 'Booked a consult', consultcancel: 'Cancelled their consult' });
+const cGen = r => !!r && r.kind === 'general'; /* a consultation on anything, not a buyer consult */ NOT_TOUCH.add('consultbook'); NOT_TOUCH.add('consultcancel');
 NAV.splice(NAV.findIndex(n => n[0] === 'events') + 1, 0, ['consults', 'Buyer consults']);
 NAV_GROUPS.find(g => g[0] === 'People')[1].push('consults');
 ICONS.consults = '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>';
@@ -21,7 +23,7 @@ function cMoment(date, time) {
   for (let i = 0; i < 2; i++) { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: BOOK_TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); t += want - Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`); }
   return new Date(t).toISOString();
 }
-const cNote = r => [`Booked a buyer consult for ${cWhen(r.starts)} (${C_FMT[r.format]})`, 'Where: ' + r.area, 'Why: ' + r.motivation, 'When: ' + (TIMELINES[r.timeline] || r.timeline), C_FIN[r.financing], r.has_agent === 'yes' ? 'Says they signed with another agent' : r.has_agent === 'unsure' ? 'Not sure if they signed with another agent' : '', r.note ? 'Note: ' + r.note : '', r.source ? 'Came from: ' + r.source : '', r.consent ? 'Agreed to calls and texts on ' + new Date(r.created_at).toLocaleString() + ': "' + (r.consent_text || '') + '"' : 'Did not opt in to marketing calls or texts'].filter(Boolean).join(' · ');
+const cNote = r => [`Booked a ${cGen(r) ? 'general consultation' : 'buyer consult'} for ${cWhen(r.starts)} (${C_FMT[r.format]})`, ...(cGen(r) ? ['Wants to talk about: ' + r.motivation] : ['Where: ' + r.area, 'Why: ' + r.motivation, 'When: ' + (TIMELINES[r.timeline] || r.timeline), C_FIN[r.financing]]), r.has_agent === 'yes' ? 'Says they signed with another agent' : r.has_agent === 'unsure' ? 'Not sure if they signed with another agent' : '', r.note ? 'Note: ' + r.note : '', r.source ? 'Came from: ' + r.source : '', r.consent ? 'Agreed to calls and texts on ' + new Date(r.created_at).toLocaleString() + ': "' + (r.consent_text || '') + '"' : 'Did not opt in to marketing calls or texts'].filter(Boolean).join(' · ');
 
 async function pullConsults(force) {
   if (consultBusy || typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me || !S || S.sample) return;
@@ -39,42 +41,42 @@ async function pullConsults(force) {
       }
       const em = String(r.email || '').trim().toLowerCase(), ph = mDigits(r.phone || '');
       let c = S.contacts.find(x => (em && String(x.email || '').toLowerCase() === em) || (ph.length === 10 && allPhones(x).some(p => mDigits(p) === ph)));
-      if (!c) { const parts = String(r.name || '').trim().split(/\s+/); c = { id: uid(), first: parts.shift() || '', last: parts.join(' '), phone: '', email: r.email || '', address: '', tier: '', source: 'Website: buyer consult', tags: '', created: today(), lat: null, lng: null, notes: '' }; S.contacts.push(c); }
+      if (!c) { const parts = String(r.name || '').trim().split(/\s+/); c = { id: uid(), first: parts.shift() || '', last: parts.join(' '), phone: '', email: r.email || '', address: '', tier: '', source: cGen(r) ? 'General consultation' : 'Website: buyer consult', tags: '', created: today(), lat: null, lng: null, notes: '' }; S.contacts.push(c); }
       if (!c.email) c.email = r.email || '';
       setPhones(c, [...allPhones(c), r.phone || '']);
       const note = cNote(r); c.notes = [c.notes, note].filter(Boolean).join('\n');
       const live = r.status === 'booked';
-      if (live && r.has_agent !== 'yes' && !c.dnc) {
+      if (live && !cGen(r) && r.has_agent !== 'yes' && !c.dnc) {
         handRaise(c, ['buyer'], r.timeline, 0, 'Booked a consult on your page');
         if (!S.deals.some(d => d.type === 'buyer' && d.srcType === 'contact' && d.srcId === c.id && !isClosed(d) && d.stage !== 'Lost')) S.deals.push({ id: uid(), type: 'buyer', name: fullName(c), stage: 'Consult', price: S.settings.soi.price, commPct: S.settings.soi.commPct, srcType: 'contact', srcId: c.id, source: leadSource(c, 'contact') || 'Website', created: today(), updated: today(), closeDate: '' });
       }
       logAct('contact', c.id, 'consultbook', live ? 'appt' : '', note);
-      S.consults.unshift({ rowId: r.id, cid: c.id, starts: r.starts, ends: r.ends, format: r.format, status: r.status, by: r.cancelled_by || '', agent: r.has_agent, cal: r.calendar_event_id || '', done: !live });
+      S.consults.unshift({ rowId: r.id, cid: c.id, starts: r.starts, ends: r.ends, format: r.format, status: r.status, kind: r.kind || 'buyer', by: r.cancelled_by || '', agent: r.has_agent, cal: r.calendar_event_id || '', done: !live });
       added++;
     }
-    if (added || changed) { save(); if (added) toast(added + ' new buyer consult' + (added === 1 ? '' : 's') + ' booked'); if (route === 'today' || route === 'consults') rerender(); }
+    if (added || changed) { save(); if (added) toast(added + ' new consult' + (added === 1 ? '' : 's') + ' booked'); if (route === 'today' || route === 'consults') rerender(); }
   } catch (e) { consultErr = 'Couldn\'t load bookings. Try again in a minute.'; } finally { consultBusy = false; }
 }
 function consultDraft(x) {
   const c = byId('contacts', x.cid) || {}; const ag = (S.settings.agent || '').split(/\s+/)[0], br = S.settings.brokerage;
   const how = x.format === 'phone' ? 'I\'ll call you then.' : x.format === 'video' ? 'I\'ll send the video link before we meet.' : 'Where\'s a good spot for you to meet?';
-  return `Hi ${c.first || 'there'}, it's ${ag && ag !== 'Your' ? ag : 'me'}${br && br !== 'Your Brokerage' ? ' with ' + br : ''}. You're set for ${cWhen(x.starts)}. ${how} Here's a short prep packet if you want to look it over first: ${BOOK_URL}prep/`;
+  return `Hi ${c.first || 'there'}, it's ${ag && ag !== 'Your' ? ag : 'me'}${br && br !== 'Your Brokerage' ? ' with ' + br : ''}. You're set for ${cWhen(x.starts)}. ${how}${cGen(x) ? '' : ` Here's a short prep packet if you want to look it over first: ${BOOK_URL}prep/`}`;
 }
 function consultCal(x) {
   const c = byId('contacts', x.cid) || {}; const z = s => new Date(s).toISOString().replace(/[-:]|\.\d{3}/g, '');
-  const r = consultRows.find(r => r.id === x.rowId); const info = r ? [`${C_FMT[r.format]} · ${r.phone} · ${r.email}`, 'Where: ' + r.area, 'Why: ' + r.motivation, 'When: ' + (TIMELINES[r.timeline] || ''), C_FIN[r.financing], r.note ? 'Note: ' + r.note : ''].filter(Boolean).join('\n') : '';
-  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Buyer consult: ' + fullName(c)) + '&dates=' + z(x.starts) + '/' + z(x.ends) + '&details=' + encodeURIComponent(info);
+  const r = consultRows.find(r => r.id === x.rowId); const info = r ? [`${C_FMT[r.format]} · ${r.phone} · ${r.email}`, ...(cGen(r) ? ['Wants to talk about: ' + r.motivation] : ['Where: ' + r.area, 'Why: ' + r.motivation, 'When: ' + (TIMELINES[r.timeline] || ''), C_FIN[r.financing]]), r.note ? 'Note: ' + r.note : ''].filter(Boolean).join('\n') : '';
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent((cGen(x) ? 'Consultation: ' : 'Buyer consult: ') + fullName(c)) + '&dates=' + z(x.starts) + '/' + z(x.ends) + '&details=' + encodeURIComponent(info);
 }
 function consultRow(x) {
   const c = byId('contacts', x.cid) || {}; const r = consultRows.find(r => r.id === x.rowId); const ph = allPhones(c)[0];
   if (x.status === 'cancelled') return `<li class="row sev-2"><div class="row-main"><div class="row-t">${esc(fullName(c))} cancelled ${esc(cWhen(x.starts))}</div><div class="row-s">Reach out to find a new time.</div></div><div class="row-act">${ph ? `<a class="btn sm" href="${telHref(ph)}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="call">Call</a>` : ''}<button class="btn sm" data-act="open-contact" data-id="${c.id || ''}">Open</button><button class="btn sm pri" data-act="consult-done" data-id="${x.rowId}">Done</button></div></li>`;
   const text = consultDraft(x), past = new Date(x.ends) < new Date();
-  return `<li class="row sev-3"><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${esc(cWhen(x.starts))}</div><div class="row-s">${esc(C_FMT[x.format] || '')}${r ? ` · ${esc(r.area)} · ${esc(TIMELINES[r.timeline] || '')} · ${esc(C_FIN[r.financing] || '')}<br>Why: ${esc(r.motivation)}${r.note ? '<br>Note: ' + esc(r.note) : ''}` : ''}${x.agent === 'yes' ? '<br><b class="warn-t">Says they signed with another agent.</b> Ask who that agent is and for a copy of the agreement first.' : x.agent === 'unsure' ? '<br><span class="warn-t">Not sure if they signed with another agent.</span> Ask before the consult.' : ''}</div>${past ? '' : `<div class="inline small" style="margin-top:6px"><span class="muted">Confirmation draft:</span>${draftBtns(text, ph, c.email, 'Your buyer consult')}</div>`}</div><div class="row-act">${x.cal ? '<span class="tag good">On your calendar</span>' : past ? '' : `<a class="btn sm" target="_blank" rel="noopener" href="${esc(consultCal(x))}">Add to calendar</a>`}<button class="btn sm" data-act="open-contact" data-id="${c.id || ''}">Open</button><button class="btn sm pri" data-act="consult-done" data-id="${x.rowId}">${past ? 'Met' : 'Confirmed'}</button></div></li>`;
+  return `<li class="row sev-3"><div class="row-main"><div class="row-t">${esc(fullName(c))} · ${esc(cWhen(x.starts))}</div><div class="row-s">${cGen(x) ? 'General consultation · ' : ''}${esc(C_FMT[x.format] || '')}${r ? `${cGen(x) ? '' : ` · ${esc(r.area)} · ${esc(TIMELINES[r.timeline] || '')} · ${esc(C_FIN[r.financing] || '')}`}<br>${cGen(x) ? 'About' : 'Why'}: ${esc(r.motivation)}${r.note ? '<br>Note: ' + esc(r.note) : ''}` : ''}${x.agent === 'yes' ? '<br><b class="warn-t">Says they signed with another agent.</b> Ask who that agent is and for a copy of the agreement first.' : x.agent === 'unsure' ? '<br><span class="warn-t">Not sure if they signed with another agent.</span> Ask before the consult.' : ''}</div>${past ? '' : `<div class="inline small" style="margin-top:6px"><span class="muted">Confirmation draft:</span>${draftBtns(text, ph, c.email, 'Your buyer consult')}</div>`}</div><div class="row-act">${x.cal ? '<span class="tag good">On your calendar</span>' : past ? '' : `<a class="btn sm" target="_blank" rel="noopener" href="${esc(consultCal(x))}">Add to calendar</a>`}<button class="btn sm" data-act="open-contact" data-id="${c.id || ''}">Open</button><button class="btn sm pri" data-act="consult-done" data-id="${x.rowId}">${past ? 'Met' : 'Confirmed'}</button></div></li>`;
 }
 function consultTodaySection() {
   setTimeout(() => pullConsults(false), 0);
   const now = Date.now(); const list = (S.consults || []).filter(x => x.status === 'cancelled' ? !x.done : new Date(x.ends) < now ? !x.met && now - new Date(x.ends) < 7 * 864e5 : !x.done || daysBetween(today(), iso(new Date(x.starts))) <= 1).sort((a, b) => a.starts.localeCompare(b.starts));
-  return list.length ? `<h2 id="consults">Buyer consults</h2><ul class="rows">${list.map(consultRow).join('')}</ul>` : '';
+  return list.length ? `<h2 id="consults">Consults</h2><ul class="rows">${list.map(consultRow).join('')}</ul>` : '';
 }
 /* Draw the section on Today right above the goals page sellers */
 if (typeof goalsTodaySection === 'function') { const _goalsToday = goalsTodaySection; goalsTodaySection = function () { return consultTodaySection() + _goalsToday(); }; }

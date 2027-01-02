@@ -35,10 +35,11 @@ create table if not exists public.consult_bookings (
   name text not null check (length(name) between 2 and 120),
   email text not null check (length(email) <= 200),
   phone text not null check (length(phone) <= 40),
-  area text not null check (length(area) <= 300),
+  kind text not null default 'buyer' check (kind in ('buyer', 'general')),  -- general: a consultation on anything, asked for from the start page
+  area text check (length(area) <= 300),
   motivation text not null check (length(motivation) <= 1000),
-  timeline text not null check (timeline in ('0-3', '3-6', '6-12', '12+')),
-  financing text not null check (financing in ('approved', 'talking', 'not-started', 'cash', 'unsure')),
+  timeline text check (timeline in ('0-3', '3-6', '6-12', '12+')),
+  financing text check (financing in ('approved', 'talking', 'not-started', 'cash', 'unsure')),
   has_agent text not null check (has_agent in ('no', 'yes', 'unsure')),
   format text not null check (format in ('phone', 'video', 'person')),
   note text check (length(note) <= 1000),
@@ -47,7 +48,8 @@ create table if not exists public.consult_bookings (
   consent_text text check (length(consent_text) <= 600),
   calendar_event_id text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint consult_bookings_buyer_answers check (kind = 'general' or (area is not null and timeline is not null and financing is not null))
 );
 create unique index if not exists consult_bookings_slot on public.consult_bookings (page_id, starts) where status = 'booked';
 create index if not exists consult_bookings_owner on public.consult_bookings (owner_id, starts);
@@ -76,6 +78,15 @@ grant select, delete on public.booking_busy to authenticated;
 grant insert (starts, ends) on public.booking_busy to authenticated;
 grant select on public.consult_bookings to authenticated;
 grant update (status, cancelled_by, updated_at) on public.consult_bookings to authenticated;
+
+-- Tables made before general consultations existed
+alter table public.consult_bookings add column if not exists kind text not null default 'buyer' check (kind in ('buyer', 'general'));
+alter table public.consult_bookings alter column area drop not null, alter column timeline drop not null, alter column financing drop not null;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'consult_bookings_buyer_answers' and conrelid = 'public.consult_bookings'::regclass) then
+    alter table public.consult_bookings add constraint consult_bookings_buyer_answers check (kind = 'general' or (area is not null and timeline is not null and financing is not null));
+  end if;
+end $$;
 
 -- Every open start time for a page. Internal: only the functions below call it.
 create or replace function public.booking_slots(p_page text) returns setof timestamptz
@@ -116,13 +127,13 @@ $f$;
 
 create or replace function public.booking_create(p_page text, p_starts timestamptz, p_data jsonb) returns jsonb
 language plpgsql security definer set search_path to '' as $f$
-declare pg public.booking_pages; b public.consult_bookings; em text := lower(trim(coalesce(p_data->>'email', ''))); ph text := trim(coalesce(p_data->>'phone', '')); nm text := trim(coalesce(p_data->>'name', ''));
+declare pg public.booking_pages; b public.consult_bookings; em text := lower(trim(coalesce(p_data->>'email', ''))); ph text := trim(coalesce(p_data->>'phone', '')); nm text := trim(coalesce(p_data->>'name', '')); gen boolean := coalesce(p_data->>'kind', '') = 'general';
 begin
   perform pg_advisory_xact_lock(hashtext('booking:' || p_page));
   select * into pg from public.booking_pages where id = p_page and published;
   if not found then return jsonb_build_object('ok', false, 'why', 'closed'); end if;
   if length(nm) < 2 or em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(regexp_replace(ph, '\D', '', 'g')) not between 10 and 15
-    or length(trim(coalesce(p_data->>'area', ''))) < 2 or length(trim(coalesce(p_data->>'motivation', ''))) < 2
+    or (not gen and length(trim(coalesce(p_data->>'area', ''))) < 2) or length(trim(coalesce(p_data->>'motivation', ''))) < 2
   then return jsonb_build_object('ok', false, 'why', 'missing'); end if;
   if exists (select 1 from public.consult_bookings x where x.page_id = p_page and x.status = 'booked' and x.starts > now() and (lower(x.email) = em or right(regexp_replace(x.phone, '\D', '', 'g'), 10) = right(regexp_replace(ph, '\D', '', 'g'), 10)))
   then return jsonb_build_object('ok', false, 'why', 'already'); end if;
@@ -130,12 +141,12 @@ begin
   then return jsonb_build_object('ok', false, 'why', 'busy'); end if;
   if not exists (select 1 from public.booking_slots(p_page) x where x = p_starts)
   then return jsonb_build_object('ok', false, 'why', 'taken'); end if;
-  insert into public.consult_bookings (page_id, owner_id, starts, ends, name, email, phone, area, motivation, timeline, financing, has_agent, format, note, source, consent, consent_text)
-  values (p_page, pg.owner_id, p_starts, p_starts + make_interval(mins => greatest(15, least(180, coalesce((pg.settings->>'len')::int, 45)))), nm, em, ph, trim(p_data->>'area'), trim(p_data->>'motivation'),
-    coalesce(p_data->>'timeline', ''), coalesce(p_data->>'financing', ''), coalesce(p_data->>'has_agent', ''), coalesce(p_data->>'format', ''), nullif(trim(coalesce(p_data->>'note', '')), ''),
+  insert into public.consult_bookings (page_id, owner_id, starts, ends, name, email, phone, kind, area, motivation, timeline, financing, has_agent, format, note, source, consent, consent_text)
+  values (p_page, pg.owner_id, p_starts, p_starts + make_interval(mins => greatest(15, least(180, coalesce((pg.settings->>'len')::int, 45)))), nm, em, ph, case when gen then 'general' else 'buyer' end, nullif(trim(coalesce(p_data->>'area', '')), ''), trim(p_data->>'motivation'),
+    case when gen then null else coalesce(p_data->>'timeline', '') end, case when gen then null else coalesce(p_data->>'financing', '') end, coalesce(p_data->>'has_agent', ''), coalesce(p_data->>'format', ''), nullif(trim(coalesce(p_data->>'note', '')), ''),
     nullif(left(regexp_replace(coalesce(p_data->>'source', ''), '[^A-Za-z0-9-]', '', 'g'), 40), ''), coalesce((p_data->>'consent')::boolean, false), case when (p_data->>'consent')::boolean then left(p_data->>'consent_text', 600) end)
   returning * into b;
-  return jsonb_build_object('ok', true, 'token', b.token, 'starts', b.starts, 'ends', b.ends, 'format', b.format);
+  return jsonb_build_object('ok', true, 'token', b.token, 'starts', b.starts, 'ends', b.ends, 'format', b.format, 'kind', b.kind);
 exception
   when unique_violation then return jsonb_build_object('ok', false, 'why', 'taken');
   when check_violation or invalid_text_representation then return jsonb_build_object('ok', false, 'why', 'missing');
@@ -143,7 +154,7 @@ end $f$;
 
 create or replace function public.booking_view(p_token uuid) returns jsonb
 language sql stable security definer set search_path to '' as $f$
-  select coalesce((select jsonb_build_object('ok', true, 'first', split_part(name, ' ', 1), 'starts', starts, 'ends', ends, 'format', format, 'status', status) from public.consult_bookings where token = p_token), '{"ok": false}'::jsonb)
+  select coalesce((select jsonb_build_object('ok', true, 'first', split_part(name, ' ', 1), 'starts', starts, 'ends', ends, 'format', format, 'status', status, 'kind', kind) from public.consult_bookings where token = p_token), '{"ok": false}'::jsonb)
 $f$;
 
 create or replace function public.booking_cancel(p_token uuid) returns jsonb
