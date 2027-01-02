@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>You're invited</title>
 <meta name="robots" content="noindex">
+<script>/* These pages live on the agent's own domain. Anyone landing on the Porchside address is sent there. */
+if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('https://start.reagentnathaniel.com/events/' + location.search);</script>
 <style>
   :root { --ink: #1f2a2e; --muted: #5d6b70; --line: #d8dfe1; --acc: #2f6f6a; --bg: #f7f6f2; }
   * { box-sizing: border-box; }
@@ -38,7 +40,9 @@
     return fetch('https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
   }
   function api(url, o) { o = o || {}; return token().then(function (t) { o.headers = o.headers || {}; o.headers.Authorization = 'Bearer ' + t; return fetch(url, o); }); }
-  var id = (new URLSearchParams(location.search).get('e') || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
+  /* start.reagentnathaniel.com/win shows the current giveaway */
+  var WIN = 'dn27vday8k3m2q';
+  var id = (new URLSearchParams(location.search).get('e') || (/^\/win\/?$/.test(location.pathname) ? WIN : '')).replace(/[^a-z0-9]/gi, '').slice(0, 40);
   var m = document.getElementById('m');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function closed(t) { m.innerHTML = '<h1>' + esc(t) + '</h1><p class="where">Ask the person who invited you for the latest details.</p>'; }

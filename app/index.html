@@ -4223,7 +4223,7 @@ function assignHtml(x, type) { return `<label class="f" style="margin-top:8px"><
 document.addEventListener('change', e => { const el = e.target.closest('[data-assign]'); if (!el) return; const x = byId(el.dataset.assign === 'expired' ? 'expireds' : 'contacts', el.dataset.id); if (x) { x.assignedTo = el.value; save(); toast('Assigned to ' + agentName(el.value)); } });
 
 /* ---------- self-hosted events: a public page with an RSVP form ---------- */
-const EVENT_PAGE = 'https://porchsidecrm.com/events/?e=';
+const EVENT_PAGE = 'https://start.reagentnathaniel.com/events/?e=';
 async function publishEvent(e, on) {
   if (typeof sb === 'undefined' || !sb || typeof me === 'undefined' || !me) { toast('Sign in to Porchside to publish an event page'); return false; }
   e.pageId = e.pageId || (uid() + uid());
