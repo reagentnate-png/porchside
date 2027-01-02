@@ -6,7 +6,7 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/calendar.events'
 ];
-export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.fetch }) {
+export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.fetch, wait = ms => new Promise(f => setTimeout(f, ms)) }) {
   let access = null, until = 0;
   async function token() {
     if (access && Date.now() < until) return access;
@@ -17,7 +17,14 @@ export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.f
     const b = await r.json(); access = b.access_token; until = Date.now() + (b.expires_in - 60) * 1000; return access;
   }
   async function api(url, { method = 'GET', body } = {}) {
-    const r = await fetch(url, { method, signal: AbortSignal.timeout(30000), headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let r;
+    for (let tries = 0; ; tries++) {
+      r = await fetch(url, { method, signal: AbortSignal.timeout(30000), headers: { Authorization: 'Bearer ' + await token(), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+      /* Google limits how fast mail can be read; a long read waits and carries on. Only reads are repeated. */
+      const slow = r.status === 429 || r.status === 503 || (r.status === 403 && /rate|quota/i.test(await r.clone().text()));
+      if (!slow || method !== 'GET' || tries >= 6) break;
+      await wait(Math.min(70, 5 * 2 ** tries) * 1000);
+    }
     if (!r.ok) throw new Error(`Google answered ${r.status} for ${new URL(url).pathname.split('/').slice(1, 4).join('/')}`);
     return r.json();
   }

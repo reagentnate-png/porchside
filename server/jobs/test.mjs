@@ -104,4 +104,11 @@ const answered = [...b.writes['To review'].values[0]]; answered[5] = 'Real estat
 b = book({ waiting: [answered], lines: lines.slice(3, 5).map(l => [...l, 'Waiting']) });
 got = await run(b);
 assert.deepEqual(got.map(r => [r[3], r[4], r[5]]), [[50, 'Advertising', 'Real estate (LPT)'], [25, 'Advertising', 'Real estate (LPT)']]);
+/* a rate limit is waited out, a real refusal is not */
+{ const { google } = await import('./google.mjs'), { writeFileSync } = await import('node:fs'), { tmpdir } = await import('node:os');
+  const tokenFile = tmpdir() + '/porchside-test-token.json'; writeFileSync(tokenFile, '{"refresh_token":"x"}');
+  const answers = [new Response('{"access_token":"a","expires_in":3600}'), new Response('rateLimitExceeded', { status: 403 }), new Response('{"values":[["ok"]]}'), new Response('no permission', { status: 403 })];
+  const waits = [], g = google({ clientId: 'i', clientSecret: 's', tokenFile, fetch: async () => answers.shift(), wait: async ms => waits.push(ms) });
+  assert.deepEqual(await g.get('s', 'A1'), [['ok']]); assert.equal(waits.length, 1);
+  await assert.rejects(g.get('s', 'A1'), /403/); assert.equal(waits.length, 1); }
 console.log('all job tests passed');
