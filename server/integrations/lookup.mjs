@@ -1,9 +1,9 @@
 /* Automatic contact lookups with Tracerfy, for people who connected their own key and turned lookups on.
 
    Each run, per person: finish what is waiting, then look up 1st and 2nd tier people who have an address
-   and no number (a "normal" trace: name plus address, 1 credit a find, misses free), then check every
-   number found against the Do Not Call lists (1 credit a number). Numbers land in contact_suggestions for
-   a tap in Porchside, and check results in dnc_results, the same table the other Do Not Call checks use.
+   and no number (a "normal" trace: name plus address, 1 credit a find, misses free). Numbers land in
+   contact_suggestions for a tap in Porchside. They are not checked against the Do Not Call lists: these are
+   people the owner knows, and the owner chose to skip that check.
 
    Money: a lookup_log row goes in at full price before each request, and the database refuses the row when
    lookups are off or the month's limit would be passed. A request that may or may not have gone through is
@@ -15,8 +15,6 @@ const HOST = 'https://tracerfy.com', CREDIT = 0.02, BATCH = 25, POLL_MS = 31000,
 const AGAIN_DAYS = 180, GIVE_UP_MS = 24 * 3600e3;
 const digits = p => String(p || '').replace(/\D/g, '').slice(-10);
 const words = s => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').trim();
-const yes = v => /^(true|yes|y|1)$/i.test(String(v ?? '').trim()), no = v => /^(false|no|n|0)$/i.test(String(v ?? '').trim());
-export const detroitDay = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Detroit' }).format(d);
 
 const SUF = 'st|street|ave|avenue|rd|road|dr|drive|ln|lane|ct|court|cir|circle|blvd|boulevard|pl|place|way|ter|terrace|trl|trail|pkwy|parkway|hwy|highway';
 export function splitAddress(a) {
@@ -38,18 +36,6 @@ export function samePerson(c, r) {
   const a = words(c.first).split(' ')[0], b = words(r.first_name).split(' ')[0];
   return words(c.last) === words(r.last_name) && !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a))));
 }
-/* Full results file: a number is clear only when is_clean is true and no flag is set. Unreadable rows are left out. */
-export function readScrub(text, asked) {
-  const rows = String(text).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map(l => (l.match(/("([^"]|"")*"|[^,]*)(,|$)/g) || []).map(x => x.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"').trim()));
-  const head = (rows.shift() || []).map(h => h.toLowerCase().replace(/[^a-z0-9]+/g, '_')), at = n => head.indexOf(n), out = new Map();
-  if (at('phone') < 0 || at('is_clean') < 0) throw new Error('Tracerfy changed its Do Not Call file');
-  for (const r of rows) {
-    const p = digits(r[at('phone')]), c = r[at('is_clean')]; if (!asked.has(p) || !(yes(c) || no(c))) continue;
-    out.set(p, !!out.get(p) || !yes(c) || ['national_dnc', 'state_dnc', 'litigator'].some(k => at(k) >= 0 && yes(r[at(k)])));
-  }
-  return out;
-}
-
 export function createLookup({ db, open, fetch = globalThis.fetch, now = () => new Date(), sleep = ms => new Promise(r => setTimeout(r, ms)), log = console }) {
   const call = async (key, path, { json, form } = {}) => {
     const r = await fetch(HOST + path, { method: json || form ? 'POST' : 'GET', redirect: 'error', headers: { Authorization: 'Bearer ' + key, Accept: 'application/json', 'User-Agent': 'Porchside/1.0', ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json ? JSON.stringify(json) : form, signal: AbortSignal.timeout(45000) });
@@ -88,15 +74,6 @@ export function createLookup({ db, open, fetch = globalThis.fetch, now = () => n
     }
     if (paid > 0 && rows[0]) await db.addCost(rows[0].id, paid * CREDIT);
   }
-  async function finishScrub(uid, queue, rows, job) {
-    const u = new URL(job.download_url); if (u.protocol !== 'https:' || !/(^|\.)(tracerfy\.com|digitaloceanspaces\.com)$/.test(u.hostname)) throw new Error('Unexpected file address from Tracerfy');
-    const f = await fetch(u.href, { redirect: 'error', signal: AbortSignal.timeout(45000) }); if (!f.ok) throw new Error("Couldn't read the Do Not Call file");
-    const res = readScrub(await f.text(), new Set(rows.map(r => r.ref)));
-    for (const row of rows) {
-      if (res.has(row.ref)) await db.dnc(uid, row.ref, res.get(row.ref), detroitDay(now()));
-      await db.set([row.id], { status: res.has(row.ref) ? 'found' : 'none', cost: CREDIT, detail: res.has(row.ref) ? '' : 'No result for this number' });
-    }
-  }
   /* Waiting jobs: true when none are left. */
   async function settle(uid, key) {
     const open_ = await db.openRows(uid); if (!open_.length) return true;
@@ -105,12 +82,12 @@ export function createLookup({ db, open, fetch = globalThis.fetch, now = () => n
     if (stuck.length) await db.set(stuck.map(r => r.id), { status: 'held', detail: 'Never finished, so not sent again' });
     const groups = new Map(); for (const r of open_) if (!stuck.includes(r)) { const k = r.kind + ':' + r.queue_id; groups.set(k, [...(groups.get(k) || []), r]); }
     if (!groups.size) return true;
-    const jobs = [...groups.values()].some(g => g[0].kind === 'trace') ? await call(key, '/v1/api/queues/') : [];
+    const jobs = await call(key, '/v1/api/queues/');
     let left = 0;
     for (const g of groups.values()) {
-      const q = g[0].queue_id, job = g[0].kind === 'trace' ? (jobs || []).find(j => String(j.id) === q) : await call(key, '/v2/api/dnc/queue/' + encodeURIComponent(q));
+      const q = g[0].queue_id, job = (jobs || []).find(j => String(j.id) === q);
       if (!job || job.pending !== false) { left++; continue; }
-      await (g[0].kind === 'trace' ? finishTrace(uid, key, q, g, job) : finishScrub(uid, q, g, job));
+      await finishTrace(uid, key, q, g, job);
     }
     return !left;
   }
@@ -121,20 +98,10 @@ export function createLookup({ db, open, fetch = globalThis.fetch, now = () => n
     if (!await settle(uid, key) && !await wait(uid, key)) return 'waiting';
     const s = await db.settings(uid); if (!s || !s.is_on) return 'off';
     let note = '';
-    /* 1. Numbers found earlier that never got their Do Not Call check, 2. new people, 3. their checks. */
-    const scrub = async () => {
-      const ps = (await db.unchecked(uid)).slice(0, 100); if (!ps.length) return;
-      if (await credits(key) < ps.length) { note = 'Out of Tracerfy credits, so new numbers still wait on their Do Not Call check.'; return; }
-      const { got, full } = await reserve(uid, ps.map(p => ({ kind: 'dnc', ref: p }))); if (full) note = 'limit'; if (!got.length) return;
-      await send(uid, got, async () => (await call(key, '/v2/api/dnc/scrub/', { json: { phones: got.map(g => g.ref) } })).dnc_queue_id);
-      await wait(uid, key);
-    };
-    await scrub();
     const done = await db.recent(uid, AGAIN_DAYS), todo = [];
     for (const c of await db.people(uid)) { const a = splitAddress(c.address); if (!a) continue; const r = ref(c, a); if (!done.has(c.contact_id + ':' + r)) todo.push({ kind: 'trace', contact_id: c.contact_id, ref: r, c, a }); }
     if (todo.length) {
-      /* Each person can cost a find plus a check, so keep room for both. */
-      const room = Math.floor((Number(s.monthly_cap) - await db.spent(uid) + 1e-6) / (2 * CREDIT)), have = Math.floor(await credits(key) / 2);
+      const room = Math.floor((Number(s.monthly_cap) - await db.spent(uid) + 1e-6) / CREDIT), have = Math.floor(await credits(key));
       const pick = todo.slice(0, Math.max(0, Math.min(BATCH, room, have)));
       if (!pick.length) note = room < 1 ? 'limit' : 'Out of Tracerfy credits. Add some and lookups carry on.';
       else {
@@ -144,7 +111,7 @@ export function createLookup({ db, open, fetch = globalThis.fetch, now = () => n
           form.set('json_data', JSON.stringify(got.map(g => ({ ref: g.id, first: g.c.first, last: g.c.last, ...g.a }))));
           for (const [k, v] of Object.entries({ address_column: 'address', city_column: 'city', state_column: 'state', zip_column: 'zip', first_name_column: 'first', last_name_column: 'last', mail_address_column: 'address', mail_city_column: 'city', mail_state_column: 'state', mailing_zip_column: 'zip', trace_type: 'normal', label_column: 'ref' })) form.set(k, v);
           await send(uid, got, async () => (await call(key, '/v1/api/trace/', { form })).queue_id);
-          if (await wait(uid, key)) await scrub();
+          await wait(uid, key);
         }
       }
     }
@@ -173,13 +140,10 @@ export function lookupDb(pool) {
     people: uid => q('select * from public.lookup_due($1)', [uid]),
     recent: async (uid, days) => new Set((await q(`select contact_id || ':' || ref k from public.lookup_log where owner_id = $1 and kind = 'trace' and status <> 'failed' and created_at > now() - make_interval(days => $2)`, [uid, days])).map(r => r.k)),
     openRows: uid => q(`select id, kind, contact_id, ref, status, queue_id, created_at from public.lookup_log where owner_id = $1 and status in ('sending','waiting') order by created_at, id`, [uid]),
-    unchecked: async uid => (await q(`select distinct s.value p from public.contact_suggestions s where s.owner_id = $1 and s.field = 'phone' and s.source like 'Tracerfy%' and s.status <> 'dismissed' and s.value ~ '^[0-9]{10}$'
-        and not exists (select 1 from public.dnc_results d where d.owner_id = $1 and d.phone = s.value) and not exists (select 1 from public.lookup_log l where l.owner_id = $1 and l.kind = 'dnc' and l.ref = s.value and l.status <> 'failed')`, [uid])).map(r => r.p),
     add: async (uid, kind, cid, ref_, max) => (await q('insert into public.lookup_log (owner_id, kind, contact_id, ref, max_cost) values ($1,$2,$3,$4,$5) returning id', [uid, kind, cid, ref_, max]))[0].id,
     set: (ids, { status, queue = null, cost = null, detail = '' }) => q('update public.lookup_log set status = $2, queue_id = coalesce($3, queue_id), cost = coalesce($4, cost), detail = $5, updated_at = now() where id = any ($1::uuid[])', [ids, status, queue, cost, detail]),
     addCost: (id, n) => q('update public.lookup_log set cost = coalesce(cost, 0) + $2, updated_at = now() where id = $1', [id, n]),
     suggest: (uid, cid, value, source) => q(`insert into public.contact_suggestions (owner_id, contact_id, field, value, source, status) values ($1,$2,'phone',$3,$4,'open') on conflict do nothing`, [uid, cid, value, source]),
-    dnc: (uid, phone, on, day) => q(`insert into public.dnc_results (owner_id, phone, on_list, checked_on, source) values ($1,$2,$3,$4,'Tracerfy') on conflict (owner_id, phone) do update set on_list = excluded.on_list, checked_on = excluded.checked_on, source = excluded.source where excluded.checked_on >= public.dnc_results.checked_on`, [uid, phone, on, day]),
     mark: (uid, err) => q(`update public.integration_secrets set last_error = $2, last_sync_at = case when $2::text is null then now() else last_sync_at end, updated_at = now() where user_id = $1 and app = 'tracerfy'`, [uid, err])
   };
 }

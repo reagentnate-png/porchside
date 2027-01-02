@@ -70,7 +70,8 @@ grant select, insert on public.lookup_log to porchside_server;
 grant update (status, queue_id, cost, detail, updated_at) on public.lookup_log to porchside_server;
 grant execute on function public.lookup_due(text), public.lookup_spent(text) to porchside_server;
 grant select, insert on public.contact_suggestions to porchside_server;
-grant select, insert, update on public.dnc_results to porchside_server;
+revoke insert, update on public.dnc_results from porchside_server;
+grant select on public.dnc_results to porchside_server;  -- an older lookup.mjs names it; no policy, so it sees no rows
 do $$ begin
   drop policy if exists lookup_settings_read_own on public.lookup_settings;
   drop policy if exists lookup_settings_add_own on public.lookup_settings;
@@ -88,6 +89,6 @@ create policy lookup_settings_change_own on public.lookup_settings for update to
 create policy lookup_settings_server on public.lookup_settings for select to porchside_server using (true);
 create policy lookup_log_read_own on public.lookup_log for select to authenticated using ((select auth.user_id()) = owner_id);
 create policy lookup_log_server on public.lookup_log for all to porchside_server using (true) with check (true);
-create policy contact_suggestions_server_read on public.contact_suggestions for select to porchside_server using (source like 'Tracerfy%');
+-- No read policy on purpose: the server can add a number it found and can't read any. That also keeps an older
+-- lookup.mjs from finding numbers to send for a paid Do Not Call check.
 create policy contact_suggestions_server_add on public.contact_suggestions for insert to porchside_server with check (status = 'open' and source like 'Tracerfy%');
-create policy dnc_results_server on public.dnc_results for all to porchside_server using (true) with check (true);

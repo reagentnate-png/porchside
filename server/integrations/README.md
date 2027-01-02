@@ -15,7 +15,7 @@ Runs on the Porchside server behind Caddy at `https://api.porchsidecrm.com/integ
   written to Sierra.
 
 - Every hour it runs `lookup.mjs` for people who connected Tracerfy and turned lookups on: phone lookups for
-  1st and 2nd tier people with an address and no number, then a Do Not Call check of each number found. Run
+  1st and 2nd tier people with an address and no number. Found numbers get no Do Not Call check. Run
   `../lookup/schema.sql` on the database first. Spending stops at the monthly limit set in Porchside.
 
 - PostGrid calls `/integrations/hooks/postgrid` when a letter or postcard moves. `postgrid.mjs` checks the signature,

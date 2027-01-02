@@ -18,9 +18,6 @@ const clBad = (x, p) => Array.isArray(x.badPhones) && x.badPhones.includes(phone
 const clKnown = (type, x) => type === 'contact' ? x.tier === '1st' || x.tier === '2nd' : x.source === 'Goals page';
 const dncFresh = (x, p) => !!(x.dncCheck && x.dncCheck.ok && x.dncCheck.ok[phoneKey(p)] && daysBetween(x.dncCheck.ok[phoneKey(p)], today()) <= DNC_DAYS);
 const dncHit = (x, p) => !!(x.dncCheck && x.dncCheck.hit && x.dncCheck.hit[phoneKey(p)]);
-/* A number that came from a paid lookup needs one clear check first, even for people you know */
-const clLooked = (x, p) => Array.isArray(x.lookupPhones) && x.lookupPhones.includes(phoneKey(p));
-const clLookOk = (x, p) => !clLooked(x, p) || (!dncHit(x, p) && !!(x.dncCheck && x.dncCheck.ok && x.dncCheck.ok[phoneKey(p)]));
 /* A hand-raise in the last three months, newest first: when and how they asked */
 const HR_DAYS = 90, HR_HOW = ['Answered your letter', 'Called or texted you', 'Messaged or commented on social', 'Filled out a form', 'Asked in person'];
 function raisedHand(type, x) {
@@ -29,9 +26,9 @@ function raisedHand(type, x) {
   return got.filter(r => r.at <= today() && daysBetween(r.at, today()) <= HR_DAYS).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
 }
 /* May this number have a Call or Text button? Expired owners need a hand-raise; anyone else only has to be off the lists */
-const clMay = (type, x, p) => raisedHand(type, x) ? true : clKnown(type, x) ? clLookOk(x, p) : (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
+const clMay = (type, x, p) => raisedHand(type, x) || clKnown(type, x) ? true : (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
 const okPhones = (type, x) => allPhones(x).filter(p => clMay(type, x, p));
-const dncWhy = (x, p) => dncHit(x, p) ? 'on a Do Not Call list, letter or door only' : clLooked(x, p) && (x.tier === '1st' || x.tier === '2nd') ? 'waiting on a Do Not Call check' : 'no calls until they raise a hand';
+const dncWhy = (x, p) => dncHit(x, p) ? 'on a Do Not Call list, letter or door only' : 'no calls until they raise a hand';
 const heldPhones = (type, x) => allPhones(x).filter(p => !clMay(type, x, p)).map(p => `<span class="small ${dncHit(x, p) ? 'crit-t' : 'muted'}">${esc(p)}: ${dncWhy(x, p)}</span>`).join('');
 const clSelf = p => phoneKey(p) === phoneKey(S.settings.phone);
 /* Could be called at all, leaving Do Not Call aside */
@@ -44,8 +41,7 @@ const clInbound = () => new Set(dueSteps().filter(s => s.step.kind === 'call' &&
 /* The number to dial, or '' if nobody should be called on it yet */
 function clPhone(type, x, inbound) {
   const ps = allPhones(x).filter(p => phoneKey(p).length === 10 && !clBad(x, p) && !clSelf(p));
-  if (raisedHand(type, x)) return ps[0] || '';
-  if (clKnown(type, x)) return ps.find(p => clLookOk(x, p)) || '';
+  if (raisedHand(type, x) || clKnown(type, x)) return ps[0] || '';
   if (inbound && inbound.has(x.id)) return ps[0] || '';
   return ps.find(p => dncFresh(x, p) && !dncHit(x, p)) || '';
 }
@@ -193,7 +189,7 @@ async function enrichAddAll(ids) {
   const set = new Set(ids); let n = 0;
   for (const r of enrichBatch().filter(x => set.has(String(x.id)))) {
     const c = byId('contacts', r.contact_id);
-    if (r.field === 'phone') { setPhones(c, [...allPhones(c), normPhone(r.value)]); lookMark(c, r); } else { if (c[r.field]) continue; c[r.field] = String(r.value).trim(); }
+    if (r.field === 'phone') { setPhones(c, [...allPhones(c), normPhone(r.value)]); } else { if (c[r.field]) continue; c[r.field] = String(r.value).trim(); }
     S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'contact', tid: c.id, kind: 'enrich', outcome: '', note: `${ENRICH_FIELDS[r.field]} from ${r.source}` }); n++;
   }
   bumpRhythm(); save(); enrichList = enrichList.filter(r => !set.has(String(r.id))); rerender(); toast(`Added ${n} to your cards`);

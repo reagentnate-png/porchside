@@ -3,15 +3,11 @@
    You connect your own Tracerfy key under Integrations, set a monthly
    limit and turn lookups on. Porchside's private server then looks up
    1st and 2nd tier people who have an address and no number, now and as
-   you add them, and checks each number found against the Do Not Call
-   lists. Numbers wait under "Fill in missing info" for your tap. A number
-   that came from a lookup has no Call or Text button until its check is
-   back clear, whatever tier the person is in.
+   you add them. Numbers wait under "Fill in missing info" for your tap,
+   then work like any other number for people you know. Nobody checks them
+   against the Do Not Call lists.
    ============================================================ */
 const LOOK_EACH = 0.02;
-const lookSrc = r => /^Tracerfy/.test((r && r.source) || '');
-/* Remember which numbers came from a lookup, so they wait for their check */
-function lookMark(c, r) { if (r.field !== 'phone' || !lookSrc(r)) return; c.lookupPhones = [...new Set([...(c.lookupPhones || []), phoneKey(r.value)])]; }
 let lookState = { at: 0, busy: false, set: null, spent: 0, tried: new Set(), ok: false };
 const lookMoney = n => '$' + (Math.round(n * 100) / 100).toFixed(2);
 function lookLoad(force) {
@@ -38,8 +34,8 @@ function lookCard() {
   if (S.sample || !lookState.ok) return '';
   const s = lookState.set, w = lookWho(), linked = integState.connected.some(c => c.app === 'tracerfy'), people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
   return `<div class="card" id="lookups"><h3>Automatic phone lookups <span class="tag${s.is_on ? ' good' : ''}">${s.is_on ? 'On' : 'Off'}</span></h3>
-  <p class="small muted">Looks up 1st and 2nd tier people who have an address and no number, now and as you add them. ${LOOK_EACH * 100} cents for each person found, ${LOOK_EACH * 100} cents for each Do Not Call check, and nothing for a miss. Numbers wait for your tap on Today.</p>
-  <ul class="small" style="padding-left:18px;display:grid;gap:4px;margin:8px 0"><li><b>Ready to look up:</b> ${people(w.ready)}, ${lookMoney(w.ready * LOOK_EACH * 2)} at most.</li>${w.waiting ? `<li><b>Number already found:</b> ${people(w.waiting)}, waiting for your tap on Today.</li>` : ''}${w.bare ? `<li><b>Need an address first:</b> ${people(w.bare)}. Tracerfy can't search by name alone.</li>` : ''}<li><b>This month:</b> ${lookMoney(lookState.spent)} of ${lookMoney(+s.monthly_cap)} used.</li></ul>
+  <p class="small muted">Looks up 1st and 2nd tier people who have an address and no number, now and as you add them. ${LOOK_EACH * 100} cents for each person found, nothing for a miss. Numbers wait for your tap on Today. They aren't checked against the Do Not Call lists, and one can turn out to be a stranger's.</p>
+  <ul class="small" style="padding-left:18px;display:grid;gap:4px;margin:8px 0"><li><b>Ready to look up:</b> ${people(w.ready)}, ${lookMoney(w.ready * LOOK_EACH)} at most.</li>${w.waiting ? `<li><b>Number already found:</b> ${people(w.waiting)}, waiting for your tap on Today.</li>` : ''}${w.bare ? `<li><b>Need an address first:</b> ${people(w.bare)}. Tracerfy can't search by name alone.</li>` : ''}<li><b>This month:</b> ${lookMoney(lookState.spent)} of ${lookMoney(+s.monthly_cap)} used.</li></ul>
   <div class="inline"><label class="f" style="max-width:170px"><span>Most to spend a month ($)</span><input id="lookcap" inputmode="decimal" value="${esc(String(+s.monthly_cap))}"></label><button class="btn" data-act="look-cap">Save limit</button>
   ${s.is_on ? '<button class="btn" data-act="look-off">Turn off</button>' : `<button class="btn pri" data-act="look-on"${linked ? '' : ' disabled'}>Turn on</button>`}</div>${linked || s.is_on ? '' : '<p class="small muted" style="margin-top:6px">Connect Tracerfy under Integrations first.</p>'}</div>`;
 }
@@ -57,7 +53,7 @@ document.addEventListener('click', e => {
   if (!(cap >= 0 && cap <= 200)) { toast('Enter a limit from $0 to $200'); return; }
   if (act === 'look-cap') { lookSave({ monthly_cap: cap }).then(ok => ok && toast(`Limit set to ${lookMoney(cap)} a month`)); return; }
   const w = lookWho();
-  confirmBox(`Turn on automatic lookups? It uses your Tracerfy credits: up to ${lookMoney(Math.min(cap, w.ready * LOOK_EACH * 2))} now for ${w.ready} ${w.ready === 1 ? 'person' : 'people'}, then new 1st and 2nd tier people as you add them, never more than ${lookMoney(cap)} a month.`, 'Turn on', async () => {
+  confirmBox(`Turn on automatic lookups? It uses your Tracerfy credits: up to ${lookMoney(Math.min(cap, w.ready * LOOK_EACH))} now for ${w.ready} ${w.ready === 1 ? 'person' : 'people'}, then new 1st and 2nd tier people as you add them, never more than ${lookMoney(cap)} a month.`, 'Turn on', async () => {
     if (!await lookSave({ is_on: true, monthly_cap: cap })) return;
     toast('Lookups are on'); integFetch('/tracerfy/sync', { method: 'POST' }).catch(() => {});
   });

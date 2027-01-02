@@ -136,8 +136,7 @@ function mergeContacts(keepId, dupId, pick = {}) {
   if (mName(keep.first) + mName(keep.last) !== mName(dup.first) + mName(dup.last) && !leftover.some(l => /^(First|Last) name/.test(l))) leftover.push('Also listed as: ' + fullName(dup));
   if (leftover.length) dup.notes = [dup.notes, 'From the merged record (' + today() + '): ' + leftover.join('; ')].filter(x => String(x || '').trim()).join('\n');
   if (dup.notes && String(dup.notes).trim() && !String(keep.notes || '').includes(String(dup.notes).trim())) keep.notes = [keep.notes, dup.notes].filter(x => String(x || '').trim()).join('\n\n');
-  /* Numbers from a lookup and their Do Not Call checks move with them */
-  if (dup.lookupPhones) keep.lookupPhones = [...new Set([...(keep.lookupPhones || []), ...dup.lookupPhones])];
+  /* Do Not Call checks move with the numbers */
   if (dup.dncCheck) { const k = keep.dncCheck || {}; keep.dncCheck = { ok: { ...dup.dncCheck.ok, ...k.ok }, hit: { ...dup.dncCheck.hit, ...k.hit } }; }
   const tags = [...new Set([keep.tags, dup.tags].flatMap(t => String(t || '').split(',')).map(t => t.trim()).filter(Boolean))];
   keep.tags = tags.join(', ');

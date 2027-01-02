@@ -27,7 +27,7 @@ async function enrichDecide(rowId, use) {
   const c = byId('contacts', r.contact_id);
   if (use && c) {
     const v = r.field === 'phone' ? normPhone(r.value) : String(r.value).trim();
-    c[r.field] = v; lookMark(c, r); logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
+    c[r.field] = v; logAct('contact', c.id, 'enrich', '', `${ENRICH_FIELDS[r.field]} from ${r.source}`); save();
   }
   enrichList = enrichList.filter(x => x.id !== rowId);
   try { await sb.from('contact_suggestions').update({ status: use ? 'approved' : 'dismissed', decided_at: new Date().toISOString() }).eq('id', rowId); } catch (e) {}
