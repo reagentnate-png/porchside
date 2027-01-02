@@ -5389,7 +5389,7 @@ async function mqLoad() {
     const [l, s, f] = await Promise.all([sb.from('mail_letters').select('*').order('created_at', { ascending: false }).limit(5000), sb.from('mail_settings').select('*'), sb.from('mail_funds').select('*')]);
     if (l.error || s.error || f.error) mqErr = 'Could not load your letters. Try again in a minute.'; else { mqErr = ''; mq = { letters: l.data || [], settings: (s.data || [])[0] || null, funds: f.data || [] }; }
   } catch (e) { mqErr = 'Could not load your letters. Check your connection.'; }
-  mqAt = Date.now(); mqBusy = false; if (route === 'mailqueue' && !$('#modal')) rerender();
+  mqAt = Date.now(); mqBusy = false; if (route === 'mailqueue') rerender();
 }
 async function mqDo(fn, args, said) {
   try { const { error } = await sb.rpc(fn, args); if (error) { toast(error.message || 'That did not save'); await mqLoad(); return false; } } catch (e) { toast('That did not save. Check your connection.'); return false; }

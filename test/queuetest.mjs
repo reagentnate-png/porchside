@@ -33,6 +33,8 @@ await a.click('[data-act="mq-cap"]'); a.$('#mq-n').value = '300'; await a.click(
 await a.click('[data-act="mq-off"]'); await a.click('[data-act="mq-normal"]'); ok('take out and undo', calls[4][1].p_do === 'off' && calls[5][1].p_do === 'normal', calls.slice(4));
 await a.click('[data-act="mq-open"]'); await a.click('[data-act="mq-skip"]'); ok('skipping all asks first', calls.length === 6 && /None of these 2/.test(a.$('#modal').textContent)); await a.click('#modal [data-y]'); ok('then skips that batch', calls[6][0] === 'mail_queue_skip' && calls[6][1].p_batch === 'B2', calls[6]);
 ok('only letters you took out can go back', a.w.document.querySelectorAll('[data-act="mq-back"]').length === 1); await a.click('[data-act="mq-back"]'); ok('put back', calls[7][1].p_do === 'back' && calls[7][1].p_piece === 'p10', calls[7]);
+await a.click('[data-act="mq-open"]'); a.db.mail_letters = a.db.mail_letters.map(r => r.piece_id === 'p7' ? { ...r, status: 'held', held_why: 'You took it out' } : r); await a.click('#modal [data-act="mq-off"]'); await wait(60);
+ok('the page behind is up to date after a letter is taken out', /Approve 1 for/.test(a.$('#modal').textContent) && /Expired owners: 1 piece/.test(a.text()) && a.w.document.querySelectorAll('[data-act="mq-back"]').length === 2, a.text().slice(0, 900));
 ok('no page errors', !a.errs.length, a.errs); a.w.close();
 const b = await make(false, T); ok('other accounts do not see it', !/Letters waiting/.test(b.text()) && !b.w.document.querySelector('a[href="#/mailqueue"]')); b.w.close();
 const c = await make(true, {}); ok('empty account', /Nothing approved is waiting/.test(c.text()), c.text().slice(0, 300)); c.w.close();
