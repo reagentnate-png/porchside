@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { porchsideLines, calendarLines, signatureLines, offerLines, tracker, expireds, fromSignature, amountIn, receiptRow, receipts, nice, fromNice, day } from './jobs.mjs';
+import { porchsideLines, calendarLines, signatureLines, offerLines, tracker, expireds, fromSignature, amountIn, receiptRow, classify, receipts, nice, fromNice, day } from './jobs.mjs';
 const T = '2027-01-08', F = '2027-01-01', at = s => new Date(s);
 assert.equal(nice('2027-01-05'), 'Jan 5, 2027'); assert.equal(fromNice('Jan 5, 2027'), '2027-01-05');
 assert.equal(day(at('2027-01-01T01:00:00Z')), '2026-12-31', 'a 1 AM UTC signature belongs to the evening before');
@@ -48,10 +48,60 @@ assert.deepEqual(fromSignature('ok\nJane\n\nOn Tue, Sam wrote:\n> 734-555-0000',
 
 assert.equal(amountIn('You paid $20.00 on January 1'), 20); assert.equal(amountIn('Thank you for your $59.16 USD payment to GMAR'), 59.16); assert.equal(amountIn('no money here'), null);
 const r = (from, subject, text) => ({ from, subject, text, at: at('2027-01-05T15:00:00Z'), threadId: 't1', id: 'm1' });
-assert.equal(receiptRow(r('onlineordering@littlecaesars.com', 'Receipt', 'Total: $9.00')), null, 'personal spending is never logged');
+const PRIV = ['pizza.example', 'lender.example', 'pizzaplace'];
+assert.equal(receiptRow(r('orders@pizza.example', 'Receipt', 'Total: $9.00'), undefined, PRIV), null, 'personal spending is never logged');
 assert.equal(receiptRow(r('info@gmaronline.com', 'Receipt#:1', 'see attached'))[7], "I couldn't read the amount. What was it?");
-const rg = { writes: [], get: async () => [['Jan 5, 2027', 'GMAR', '', '$99.00', '', '', 'x']], search: async () => [r('info@gmaronline.com', 'Receipt#:2', 'Total paid: $99.00')], set: async function (_, range, v) { this.writes.push(v); } };
-assert.equal((await receipts({ g: rg, sheet: 's', now: new Date(), live: true, log: quiet })).length, 0, 'already logged');
-const seen = { get: async () => [['Dec 31, 2026', 'GMAR', '', '$99.00', '', '', 'https://mail.google.com/mail/?authuser=a#all/thread-f:1886141975482320800|msg-f:1']], search: async () => [{ ...r('info@gmaronline.com', 'Receipt#:3', 'see attached'), threadId: '1a2cec222c93c7a0' }], set: async () => {} };
-assert.equal((await receipts({ g: seen, sheet: 's', now: new Date(), live: false, log: quiet })).length, 0, 'a receipt already linked in the sheet is not added again');
+/* A fake workbook: each tab is its own list of rows */
+function book({ done = [], waiting = [], rules = [], income = [], lines = [], mail = [] } = {}) {
+  const writes = {};
+  return { writes,
+    get: async (_, range) => range.startsWith('Receipts') ? done : range.startsWith("'To review'") ? waiting : range.startsWith("'Vendor") ? rules : range.startsWith('Statement') ? lines : income,
+    search: async () => mail,
+    set: async (_, range, values) => { writes[range.split('!')[0].replace(/'/g, '')] = { range, values }; } };
+}
+const msg = (id, from, subject, text, extra = {}) => ({ from, subject, text, at: at('2027-01-05T15:00:00Z'), threadId: id, id, labels: [], ...extra });
+const run = (b, live = true) => receipts({ g: b, sheet: 's', now: new Date(), live, log: quiet, priv: ['pizza.example', 'lender.example', 'pizzaplace'] });
+
+assert.equal((await run(book({ done: [['Jan 5, 2027', 'GMAR', '', '$99.00', '', '', 'x']], mail: [msg('2', 'info@gmaronline.com', 'Receipt#:2', 'Total paid: $99.00')] }))).length, 0, 'already logged');
+assert.equal((await run(book({ done: [['Dec 31, 2026', 'GMAR', '', '$99.00', '', '', 'https://mail.google.com/mail/?authuser=a#all/thread-f:1886141975482320800']], mail: [msg('1a2cec222c93c7a0', 'info@gmaronline.com', 'Receipt#:3', 'see attached')] }))).length, 0, 'a receipt already linked in the sheet is not added again');
+
+/* a new vendor waits for an answer; private spending and advertising are never written */
+let b = book({ mail: [msg('10', 'billing@newtool.io', 'Your receipt from New Tool', 'Amount paid $12.00'), msg('11', 'orders@pizza.example', 'Your order receipt', 'Total: $9.00'),
+  msg('12', 'billing@lender.example', 'You paid $16.07 on your plan', ''), msg('13', 'deals@shop.example', 'Big sale, order total: $5.00', '', { labels: ['CATEGORY_PROMOTIONS'] }),
+  msg('14', 'da@lpt.com', 'Invoice For 1 Test Road, Town, MI, 48000 - Closing on January 20, 2027', 'see attached')] });
+assert.equal((await run(b)).length, 0);
+assert.equal(b.writes['To review'].values.length, 1);
+assert.deepEqual([b.writes['To review'].values[0][1], b.writes['To review'].values[0][3], b.writes['To review'].values[0][8]], ['billing@newtool.io', 12, 'newtool.io']);
+assert.equal(b.writes.Income.values[0][1], '1 Test Road, Town, MI, 48000', 'a commission statement is income, not an expense');
+
+/* his answer moves the row to Receipts and is remembered for the next one */
+const waitingRow = ['Jan 5, 2027', 'New Tool', 'Your receipt', '$12.00', 'https://x#all/thread-f:16|msg-f:16', 'Porchside CRM', '', 'New vendor. Your answer is remembered.', 'newtool.io'];
+b = book({ waiting: [waitingRow], mail: [msg('20', 'billing@newtool.io', 'Your receipt from New Tool', 'Amount paid $13.00')] });
+const moved = await run(b);
+assert.deepEqual(moved.map(x => [x[3], x[5]]), [[12, 'Porchside CRM'], [13, 'Porchside CRM']]);
+assert.deepEqual(b.writes['Vendor rules'].values[0].slice(0, 3), ['newtool.io', 'New Tool', 'Porchside CRM']);
+assert.deepEqual(b.writes['To review'].values, [Array(9).fill('')], 'the answered row is cleared');
+b = book({ rules: [['newtool.io', 'New Tool', 'Personal', '']], mail: [msg('21', 'billing@newtool.io', 'Your receipt', 'Amount paid $13.00')] });
+await run(b); assert.equal(b.writes['To review'], undefined, 'a vendor marked personal is never asked about again');
+
+/* a marketplace is asked every time, and a Personal answer skips only that order */
+const shop = ['Jan 5, 2027', 'Amazon.com', 'Ordered', '$20.00', 'https://x#all/thread-f:48|msg-f:48', 'Personal', '', 'Asked each time: this seller is used for both.', 'amazon.com'];
+b = book({ waiting: [shop], mail: [msg('31', 'auto-confirm@amazon.com', 'Your invoice', 'Order total: $44.00')] });
+await run(b);
+assert.equal(b.writes['Vendor rules'].values[0][0], 'msg:48');
+assert.equal(b.writes['To review'].values[0][3], 44);
+assert.equal(classify(msg('40', 'Tracerfy <receipts+acct_1@stripe.com>', 'Your Tracerfy receipt', 'You paid $20.00')).row[5], 'Real estate (LPT)');
+assert.equal(classify(msg('41', 'team@info.hostinger.com', 'Payment successful', 'KVM 2 for 2 years Total: $189.86')).row[5], 'Porchside CRM');
+assert.equal(classify(msg('42', 'noreply@anthropic.com', 'Your receipt', 'Amount paid $20.00')), null);
+/* statement lines: signs flipped, receipts matched, private skipped, one question per merchant */
+const lines = [['1/5/2027', 'HOSTINGER INTL', '-40.59'], ['1/6/2027', 'TRACERFY', '-20.00'], ['1/7/2027', 'PIZZA PLACE 123', '-9.00'], ['1/8/2027', 'SQ *SIGN SHOP 88', '-50.00'], ['1/9/2027', 'SIGN SHOP 91', '-25.00'], ['1/9/2027', 'PAYMENT THANK YOU', '300.00']];
+b = book({ done: [['Jan 5, 2027', 'Hostinger', '', '$40.59', '', '', 'https://x']], lines });
+let got = await run(b);
+assert.deepEqual(b.writes.Statement.values.map(r => r[3]), ['Already on Receipts', 'Booked', 'Personal', 'Waiting', 'Waiting', 'Not a purchase']);
+assert.deepEqual(got.map(r => [r[1], r[3]]), [['Tracerfy', 20]]);
+assert.deepEqual(b.writes['To review'].values.map(r => [r[1], r[3], r[8]]), [['Sign Shop', 75, 'stmt:sign shop']]);
+const answered = [...b.writes['To review'].values[0]]; answered[5] = 'Real estate (LPT)'; answered[6] = 'Advertising';
+b = book({ waiting: [answered], lines: lines.slice(3, 5).map(l => [...l, 'Waiting']) });
+got = await run(b);
+assert.deepEqual(got.map(r => [r[3], r[4], r[5]]), [[50, 'Advertising', 'Real estate (LPT)'], [25, 'Advertising', 'Real estate (LPT)']]);
 console.log('all job tests passed');

@@ -186,55 +186,184 @@ export async function missing({ g, db, owner, loftySheet, now, live, log }) {
   return found;
 }
 
-/* ---------- 4. Receipts: known business vendors only. Anything it can't read gets a question. ---------- */
+/* ---------- 4. Bookkeeping from mail. Known vendors are logged, new ones are asked about once and
+   remembered, private spending is left out, and commission statements go to Income. ---------- */
+const RE = 'Real estate (LPT)', SOFT = 'Other expenses: software and hosting', WEB = 'Other expenses: website and domains', DUES = 'Other expenses: association and MLS dues', UNSURE = 'Not sure yet';
 export const VENDORS = [
-  { from: /gmaronline\.com/i, vendor: 'GMAR', category: 'Other expenses: association and MLS dues', business: 'Real estate (LPT)' },
-  { from: /hostinger\.com/i, vendor: 'Hostinger', category: 'Other expenses: website and domains', business: 'Not sure yet' },
-  { from: /vercel\.com/i, vendor: 'Vercel', category: 'Other expenses: software and hosting', business: 'Shared across apps' },
-  { from: /postgrid\.com|Tracerfy/i, vendor: null, category: 'Advertising', business: 'Real estate (LPT)' },
-  { from: /lofty\.com|metricool\.com|descript\.com|signnow\.com|docusign\.(net|com)|canva\.com/i, vendor: null, category: 'Other expenses: software and hosting', business: 'Real estate (LPT)' },
-  { from: /supabase\.com|neon\.tech|resend\.com/i, vendor: null, category: 'Other expenses: software and hosting', business: 'Not sure yet' },
-  { from: /inspectordata\.com/i, vendor: 'InspectorData', category: 'Other expenses: software and hosting', business: 'Not sure yet' },
-  { from: /lpt\.com|lptrealty\.com/i, vendor: 'LPT Realty', category: 'Other expenses: association and MLS dues', business: 'Real estate (LPT)' },
-  { from: /michigan\.gov/i, vendor: 'State of Michigan', category: 'Taxes and licenses', business: 'Not sure yet' },
-  { from: /vistaprint\.com/i, vendor: 'Vistaprint', category: 'Advertising', business: 'Real estate (LPT)' },
-  { from: /stripe\.com/i, vendor: null, category: 'Other expenses: software and hosting', business: 'Not sure yet' }
+  { from: /gmaronline\.com/i, vendor: 'GMAR', word: /\bgmar\b/i, category: DUES, business: RE },
+  { from: /hostinger\.com/i, vendor: 'Hostinger', word: /hostinger/i, category: WEB, business: UNSURE },
+  { from: /vercel\.com/i, vendor: 'Vercel', word: /vercel/i, category: SOFT, business: 'Shared across apps' },
+  { from: /postgrid|tracerfy/i, word: /postgrid|tracerfy/i, vendor: null, category: 'Advertising', business: RE },
+  { from: /lofty\.com|metricool\.com|descript\.com|signnow\.com|docusign\.(net|com)|canva\.com/i, word: /lofty|metricool|descript|signnow|docusign|canva/i, vendor: null, category: SOFT, business: RE },
+  { from: /supabase\.com|neon\.tech|resend\.com/i, word: /supabase|neon\.tech|resend/i, vendor: null, category: SOFT, business: UNSURE },
+  { from: /inspectordata\.com/i, vendor: 'InspectorData', word: /inspectordata/i, category: SOFT, business: 'Nexus Real Property Inspections' },
+  { from: /lpt\.com|lptrealty\.com/i, vendor: 'LPT Realty', word: /\blpt\b/i, category: DUES, business: RE },
+  { from: /michigan\.gov/i, vendor: 'State of Michigan', category: 'Taxes and licenses', business: UNSURE },
+  { from: /fiserv\.com/i, text: /MiBusiness/i, vendor: 'State of Michigan (MiBusiness Registry)', category: 'Taxes and licenses', business: UNSURE },
+  { from: /vistaprint\.com/i, vendor: 'Vistaprint', word: /vistaprint/i, category: 'Advertising', business: RE }
 ];
+const SITES = [[/porchsidecrm|\bKVM ?\d/i, 'Porchside CRM'], [/stakeoutcre/i, 'Stakeout CRE'], [/getshacklesoff/i, 'Shackles Off'], [/reagentnathaniel/i, RE]];
+/* Private spending is never written down or asked about. Which senders count is the owner's own
+   setting on the server (PRIVATE_WORDS, comma separated), not part of this code. Health is always left out. */
+const HEALTH = /pharmacy|medical|dental|clinic|hospital/i;
+const isPrivate = (text, list) => { const t = String(text).toLowerCase(), c = t.replace(/\s+/g, ''); return HEALTH.test(t) || /anthropic/.test(t) || list.some(w => w && (t.includes(w) || c.includes(w))); };
+/* One vendor sells both business and private things, so each order is asked about */
+const EVERY_TIME = /amazon\.com|walmart|target\.com|ebay|apple\.com|paypal|venmo|cash\.app|google\.com/i;
+const PARTLY = [[/xfinity|comcast|verizon|t-mobile|att\.com/i, 'Utilities (phone and internet)'], [/progressive|geico|allstate|statefarm|state farm/i, 'Insurance'], [/parking|shell\.|speedway|\bbp\.com/i, 'Car and truck']];
+const NOT_PAID = /\b(declined|failed|past due|unsuccessful|quote|estimate|upcoming|will be charged|reminder|expir\w*|trial|pre-?approv\w*|cart)\b/i;
+
 export function amountIn(text) {
   const t = String(text).replace(/\s+/g, ' ');
-  for (const re of [/you paid \$([\d,]+\.\d\d)/i, /amount (?:paid|charged)\s*:?\s*\$([\d,]+\.\d\d)/i, /your \$([\d,]+\.\d\d)(?: USD)? payment/i, /payment of \$([\d,]+\.\d\d)/i, /total(?: paid| charged| amount)?\s*:?\s*(?:USD\s*)?\$([\d,]+\.\d\d)/i]) {
+  for (const re of [/you paid \$([\d,]+\.\d\d)/i, /(?:amount|payment) (?:paid|charged|received)\s*:?\s*\$?\s*([\d,]+\.\d\d)/i, /payment amount\s*:?\s*\$\s*([\d,]+\.\d\d)/i,
+    /your \$([\d,]+\.\d\d)(?: USD)? payment/i, /payment of \$([\d,]+\.\d\d)/i, /\b(?:grand |order )?total(?: paid| charged| amount)?\s*:?\s*(?:USD\s*)?\$([\d,]+\.\d\d)/i,
+    /\bcharged?(?: of)?\s*\$([\d,]+\.\d\d)/i, /\breceipt\s+\$([\d,]+\.\d\d)/i]) {
     const m = t.match(re); if (m) return Number(m[1].replace(/,/g, ''));
   }
   return null;
 }
-/* Gmail's web links carry the thread id as a number, the API gives it in hex */
+/* Gmail's web links carry ids as numbers, the API gives them in hex */
 export const gmailNumber = id => /^[0-9a-f]{10,}$/i.test(id) ? BigInt('0x' + id).toString() : String(id);
-export function receiptRow(m) {
-  const v = VENDORS.find(x => x.from.test(m.from));
-  const all = m.subject + ' ' + m.text;
-  if (!v || /\b(declined|failed|past due|unsuccessful|quote|upcoming|will be charged|reminder)\b/i.test(m.subject)) return null;
-  const amount = amountIn(all);
-  if (amount === 0) return null;
-  if (amount === null && !/receipt|payment/i.test(m.subject)) return null;
-  const name = v.vendor || m.from.replace(/\s*<.*$/, '').replace(/"/g, '') || m.from;
-  const refund = /refund|credit issued/i.test(m.subject);
-  const question = amount === null ? "I couldn't read the amount. What was it?" : v.business === 'Not sure yet' ? 'Which business was this for?' : '';
-  const link = `https://mail.google.com/mail/?authuser=0#all/thread-f:${gmailNumber(m.threadId)}`;
-  return [day(m.at), safe(name), safe(m.subject.slice(0, 90)), amount === null ? '' : refund ? -amount : amount, v.category, v.business, link, question, ''];
+const mailLink = m => `https://mail.google.com/mail/?authuser=0#all/thread-f:${gmailNumber(m.threadId)}|msg-f:${gmailNumber(m.id)}`;
+const nameOf = from => from.replace(/\s*<.*$/, '').replace(/"/g, '').trim() || (from.match(/@([\w.-]+)/) || [, from])[1];
+/* The key a remembered answer is filed under: the sender's domain, or the merchant behind a shared payment processor */
+export function vendorKey(m) {
+  const domain = ((m.from.match(/@([\w.-]+?)>?\s*$/) || [])[1] || m.from).toLowerCase().split('.').slice(-2).join('.');
+  if (/^(stripe\.com|paddle\.com|fiserv\.com|squareup\.com|shopify\.com)$/.test(domain)) return `${domain}:${words(nameOf(m.from))}`;
+  return domain;
 }
-export async function receipts({ g, sheet, now, live, log }) {
-  const done = await g.get(sheet, 'Receipts!A2:I2000');
-  const have = new Set(done.map(r => `${r[1]}|${fromNice(r[0]) || r[0]}|${Number(String(r[3]).replace(/[$,]/g, ''))}`));
-  const links = done.map(r => r[6] || '').join(' ');
-  const mail = await g.search('subject:(receipt OR invoice OR "payment confirmation" OR "order confirmation" OR "payment received" OR renewal OR refund) newer_than:14d', 60);
-  const rows = [];
-  for (const m of mail.sort((a, b) => a.at - b.at)) {
-    const row = receiptRow(m);
-    if (!row || links.includes(m.threadId) || links.includes(m.id) || links.includes(gmailNumber(m.threadId)) || have.has(`${row[1]}|${row[0]}|${row[3]}`)) continue;
-    rows.push(row);
+/* What a message is: null (nothing to record), { income } , { row } for Receipts, or { review } for him to answer */
+export function classify(m, rules = new Map(), priv = []) {
+  const who = m.from + ' ' + m.subject, link = mailLink(m), date = day(m.at);
+  const subject = safe(m.subject.replace(/\d{9,}/g, '…').slice(0, 90));
+  if (/@lpt\.com/i.test(m.from) && /invoice for .* closing on/i.test(m.subject)) {
+    const p = m.subject.match(/invoice for (.+?),? - closing on (.+)$/i) || [, m.subject, ''];
+    return { income: [date, safe(p[1]), p[2], '', link, 'LPT commission statement. The amount is in the attached PDF.'] };
   }
-  log(`${rows.length} new receipts.`); rows.forEach(r => log(`  ${r[0]} ${r[1]} ${r[3]}`));
-  if (live && rows.length) await g.set(sheet, `Receipts!A${done.length + 2}:I${done.length + 1 + rows.length}`, rows);
+  if (isPrivate(who, priv) || NOT_PAID.test(m.subject)) return null;
+  const key = vendorKey(m), rule = rules.get(key);
+  if (rules.has('msg:' + gmailNumber(m.id)) || rule?.business === 'Personal') return null;
+  const all = m.subject + ' ' + m.text, amount = amountIn(all);
+  if (amount === 0) return null;
+  const known = VENDORS.find(v => v.from.test(m.from) && (!v.text || v.text.test(all)));
+  const saysPaid = /receipt|payment (received|successful|confirmation)|paid/i.test(m.subject);
+  if (amount === null && !(known && /receipt|payment/i.test(m.subject)) && !/receipt|invoice|payment (received|successful|confirmation)/i.test(m.subject)) return null;
+  const name = safe(known?.vendor || nameOf(m.from));
+  const value = amount === null ? '' : /refund|credit issued/i.test(m.subject) ? -amount : amount;
+  const note = /\b[2-9][ -]years?\b|\b\d{2} months\b/i.test(all) ? 'Paid up front for more than a year. Ask your preparer how to count it.' : '';
+  if (rule || known) {
+    let business = rule?.business || known.business, category = rule?.category || known?.category || SOFT;
+    if (!rule && known?.vendor === 'Hostinger') { const s = SITES.find(x => x[0].test(all)); if (s) business = s[1]; if (/\bKVM|server|VPS/i.test(all)) category = SOFT; }
+    const question = amount === null ? "I couldn't read the amount. What was it?" : business === UNSURE ? 'Which business was this for?' : '';
+    return { row: [date, name, subject, value, category, business, link, question, note] };
+  }
+  /* A new vendor: advertising mail is not proof of a payment */
+  if ((m.labels || []).includes('CATEGORY_PROMOTIONS') && !saysPaid) return null;
+  const part = PARTLY.find(x => x[0].test(who));
+  return { review: [date, name, subject, value, link, '', part ? part[1] : '', part ? 'New. Partly business? Your preparer sets the share.' : EVERY_TIME.test(m.from) ? 'Asked each time: this seller is used for both.' : 'New vendor. Your answer is remembered.', key], everyTime: EVERY_TIME.test(m.from) };
+}
+export function receiptRow(m, rules, priv) { const c = classify(m, rules, priv); return c?.row || null; }
+
+const QUERY = '{category:purchases subject:(receipt OR invoice OR "payment confirmation" OR "order confirmation" OR "payment received" OR "payment successful" OR renewal OR refund) "you paid" "amount paid"} -from:me -from:anthropic.com';
+const num = v => v === '' || v === undefined ? '' : Number(String(v).replace(/[$,]/g, '').replace(/^\((.*)\)$/, '-$1'));
+export const anyDate = v => { const us = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); return us ? `${us[3].length === 2 ? '20' : ''}${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : fromNice(v) || (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''); };
+const near = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) <= 3 * 864e5;
+const merchant = d => words(String(d).replace(/\b(sq|tst|pos|purchase|debit|card|recurring|checkcard)\b|\d+/gi, ' ')).split(' ').slice(0, 2).join(' ');
+const title = s => s.replace(/\b\w/g, c => c.toUpperCase());
+const NOT_PURCHASE = /payment thank|autopay|online payment|transfer|zelle|direct dep|deposit|payroll|\batm\b|interest charge/i;
+
+/* Lines he pastes from a bank or card export: date, description, amount. Covers what email never shows. */
+export function statement(lines, { rules, receipts: booked, priv = [] }) {
+  const amounts = lines.map(l => num(l[2])).filter(n => typeof n === 'number' && n);
+  const flip = amounts.filter(n => n < 0).length > amounts.length / 2 ? -1 : 1;
+  const free = booked.map(r => ({ date: anyDate(r[0]), amount: num(r[3]), from: r[6] })).filter(r => r.from !== 'Statement');
+  const rows = [], ask = new Map();
+  const status = lines.map(([when, text = '', raw, was = '']) => {
+    if (was && was !== 'Waiting') return was;
+    const date = anyDate(when), amount = typeof num(raw) === 'number' ? Math.round(num(raw) * flip * 100) / 100 : NaN;
+    if (!text && !when) return '';
+    if (!date || !amount) return "Couldn't read this line";
+    if (NOT_PURCHASE.test(text)) return 'Not a purchase';
+    if (isPrivate(text, priv)) return 'Personal';
+    const same = free.findIndex(r => r.amount === amount && near(r.date, date));
+    if (same >= 0) { free.splice(same, 1); return 'Already on Receipts'; }
+    const key = 'stmt:' + merchant(text), known = VENDORS.find(v => v.word?.test(text)), rule = rules.get(key);
+    if (rule?.business === 'Personal') return 'Personal';
+    const business = rule?.business || known?.business, category = rule?.category || known?.category || SOFT;
+    if (business) { rows.push([date, safe(known?.vendor || title(merchant(text))), 'Card or bank statement', amount, category, business, 'Statement', business === UNSURE ? 'Which business was this for?' : '', '']); return 'Booked'; }
+    const a = ask.get(key) || { date, n: 0, total: 0 }; a.n++; a.total = Math.round((a.total + amount) * 100) / 100; ask.set(key, a);
+    return 'Waiting';
+  });
+  const review = [...ask].map(([key, a]) => [a.date, safe(title(key.slice(5))), `${a.n} charge${a.n === 1 ? '' : 's'} on your statement`, a.total, 'Statement tab', '', '', 'From your statement. Your answer is remembered.', key]);
+  return { rows, review, status };
+}
+const msgIds = rows => new Set(rows.flatMap(r => [...r.join(' ').matchAll(/msg-f:(\d+)/g)].map(x => x[1])));
+
+export async function receipts({ g, sheet, now, live, log, since = '', priv = [] }) {
+  const done = await g.get(sheet, 'Receipts!A2:I3000');
+  const held = await g.get(sheet, "'To review'!A2:I1000"), waiting = held.filter(r => r.some(Boolean));
+  const ruleRows = (await g.get(sheet, "'Vendor rules'!A2:D1000")).filter(r => r[0]);
+  const income = await g.get(sheet, 'Income!A2:F1000');
+  const lines = await g.get(sheet, 'Statement!A2:D5000');
+  const rules = new Map(ruleRows.map(r => [r[0], { business: r[2], category: r[3] }]));
+  const newRules = [], rows = [], open = [];
+
+  /* 1. Take his answers first: one answer settles every waiting row from that vendor */
+  const iso = v => fromNice(v) || v;
+  for (const r of waiting) { const [date, vendor, , , link, business, category, why, key] = r; if (!business) continue;
+    const once = /Asked each time/.test(why || '');
+    if (!once && key && !rules.has(key)) { rules.set(key, { business, category }); newRules.push([key, vendor, business, category || '']); }
+    else if (business === 'Personal') { const id = (String(link).match(/msg-f:(\d+)/) || [])[1]; if (id) { rules.set('msg:' + id, { business }); newRules.push(['msg:' + id, vendor, business, '']); } }
+  }
+  for (const r of waiting) { const [date, vendor, what, amount, link, own, cat, why, key] = r;
+    if (String(key).startsWith('stmt:')) continue;
+    const rule = /Asked each time/.test(why || '') ? null : rules.get(key);
+    const business = own || rule?.business, category = cat || rule?.category || SOFT;
+    if (!business) { open.push([iso(date), vendor, what, num(amount), link, own || '', cat || '', why || '', key || '']); continue; }
+    if (business !== 'Personal') rows.push([iso(date), safe(vendor), safe(what), num(amount), category, business, link, amount === '' || amount === undefined ? "I couldn't read the amount. What was it?" : '', '']);
+  }
+
+  /* 2. Read the mail */
+  const seen = msgIds([...done, ...waiting, ...income]);
+  /* Rows with only a thread link (added by hand or by the earlier logger) also block that thread */
+  const threadPaid = new Set(done.filter(r => r[6] && !/msg-f:\d/.test(r[6])).flatMap(r => { const t = (r[6].match(/thread-f:(\d+)/) || [])[1]; return [`${t}|${num(r[3])}`, `${t}|`]; }));
+  const have = new Set([...done, ...rows].map(r => `${r[1]}|${iso(r[0])}|${num(r[3])}`));
+  const mail = await g.search(`${QUERY} ${since ? 'after:' + since : 'newer_than:14d'}`, since ? 2000 : 150);
+  const incomeRows = [];
+  for (const m of mail.sort((a, b) => a.at - b.at)) {
+    const id = gmailNumber(m.id);
+    if (seen.has(id)) continue;
+    const c = classify(m, rules, priv); if (!c) continue;
+    if (c.income) { incomeRows.push(c.income); continue; }
+    const item = c.row || c.review, amount = item[3];
+    if (done.some(r => r[6] === 'Statement' && num(r[3]) === amount && near(anyDate(r[0]), item[0]))) continue;
+    if (threadPaid.has(`${gmailNumber(m.threadId)}|${amount}`)) continue;
+    const twin = `${item[1]}|${item[0]}|${amount}`;
+    if (have.has(twin)) {
+      if (done.some(r => `${r[1]}|${iso(r[0])}|${num(r[3])}` === twin) || amount === '') continue;
+      open.push([item[0], item[1], item[2], amount, mailLink(m), '', c.row ? c.row[4] : '', 'Asked each time: may be a second email for a charge already listed.', vendorKey(m)]);
+      continue;
+    }
+    have.add(twin);
+    if (c.row) rows.push(c.row); else open.push(c.review);
+  }
+
+  const st = statement(lines, { rules, receipts: [...done, ...rows], priv });
+  rows.push(...st.rows);
+  /* keep what he typed on a statement row that is still unanswered */
+  for (const r of st.review) { const typed = waiting.find(w => w[8] === r[8]); if (typed) { r[5] = typed[5] || ''; r[6] = typed[6] || ''; } }
+  open.push(...st.review.filter(r => !rules.has(r[8])));
+  log(`${rows.length} new receipts, ${open.length} waiting for an answer, ${incomeRows.length} commission statements.`);
+  if (!since || !live) rows.forEach(r => log(`  ${r[0]} ${r[1]} ${r[3]} | ${r[5]}`));
+  if (!live) open.forEach(r => log(`  ask: ${r[1]} ${r[3]}`));
+  if (live) {
+    const put = (tab, col, at, list) => list.length ? g.set(sheet, `${tab}!A${at}:${col}${at + list.length - 1}`, list) : null;
+    await put('Receipts', 'I', done.length + 2, rows);
+    await put("'Vendor rules'", 'D', ruleRows.length + 2, newRules);
+    await put('Income', 'F', income.length + 2, incomeRows);
+    const blank = Array.from({ length: Math.max(0, held.length - open.length) }, () => Array(9).fill(''));
+    await put("'To review'", 'I', 2, [...open, ...blank]);
+    await put('Statement', 'D', 2, lines.map((l, i) => [l[0] ?? '', l[1] ?? '', l[2] ?? '', st.status[i]]));
+  }
   return rows;
 }
 
@@ -242,10 +371,11 @@ async function main() {
   const name = process.argv[2], jobs = { expireds, tracker, missing, receipts };
   if (!jobs[name]) { console.error('Use: node jobs.mjs expireds|tracker|missing|receipts'); process.exit(1); }
   const e = process.env, pg = (await import('pg')).default, { google } = await import('./google.mjs');
+  const since = process.env.SINCE || '';
   const db = new pg.Client({ connectionString: e.DATABASE_URL }); await db.connect();
   const g = google({ clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET, tokenFile: e.TOKEN_FILE });
   const sheet = { tracker: e.TRACKER_SHEET, receipts: e.RECEIPTS_SHEET }[name];
-  try { await jobs[name]({ g, db, owner: e.PORCHSIDE_OWNER_ID, sheet, loftySheet: e.LOFTY_SHEET, me: e.OWNER_NAME || '', now: new Date(), live: e.LIVE === '1', log: console.log }); }
+  try { await jobs[name]({ g, db, owner: e.PORCHSIDE_OWNER_ID, sheet, loftySheet: e.LOFTY_SHEET, me: e.OWNER_NAME || '', now: new Date(), live: e.LIVE === '1', log: console.log, since, priv: (e.PRIVATE_WORDS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean) }); }
   finally { await db.end(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(String(e.message || e).slice(0, 200)); process.exit(1); });

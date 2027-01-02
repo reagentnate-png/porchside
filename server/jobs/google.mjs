@@ -34,12 +34,17 @@ export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.f
   };
   return {
     async search(q, max = 50) {
-      const list = await api(`${G}/messages?maxResults=${max}&q=${encodeURIComponent(q)}`);
+      const ids = [];
+      for (let page = ''; ids.length < max;) {
+        const list = await api(`${G}/messages?maxResults=${Math.min(500, max - ids.length)}&q=${encodeURIComponent(q)}${page ? '&pageToken=' + page : ''}`);
+        ids.push(...(list.messages || []).map(x => x.id));
+        if (!(page = list.nextPageToken)) break;
+      }
       const out = [];
-      for (const { id } of list.messages || []) {
+      for (const id of ids) {
         const m = await api(`${G}/messages/${id}?format=full`);
         const h = n => (m.payload.headers.find(x => x.name.toLowerCase() === n) || {}).value || '';
-        out.push({ id, threadId: m.threadId, subject: h('subject'), from: h('from'), at: new Date(+m.internalDate), text: plain(m.payload) });
+        out.push({ id, threadId: m.threadId, subject: h('subject'), from: h('from'), at: new Date(+m.internalDate), labels: m.labelIds || [], text: plain(m.payload) });
       }
       return out;
     },
