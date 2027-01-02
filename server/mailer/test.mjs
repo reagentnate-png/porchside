@@ -3,13 +3,14 @@ const mk = async u => { const c = new pg.Client({ host: '/var/tmp', port: 5544, 
 const own = await mk('postgres'), db = await mk('porchside_server');
 const S = JSON.parse(readFileSync('settings.json')); S.soi.cards['2'] = 'feb'; const O = S.ownerId;
 const env = { POSTGRID_KEY: 'live_x', LOFTY_API_KEY: 'l', RETURN_NAME: 'N', RETURN_LINE1: '1 A', RETURN_CITY: 'B', RETURN_STATE: 'MI', RETURN_ZIP: '48101' };
-let calls = [], mode = 'ok', found = null, imb = null, leads = [];
+let calls = [], mode = 'ok', addr = 'verified', found = null, imb = null, leads = [];
 const J = (s, b) => ({ ok: s < 400, status: s, text: async () => JSON.stringify(b) });
 const fetch = async (u, o) => { calls.push({ u, o });
   if (u.includes('lofty')) return J(200, { leads });
+  if (u.endsWith('/contacts')) return addr === 'down' ? J(500, {}) : J(200, { id: 'contact_1', live: true, ...(addr ? { addressStatus: addr } : {}) });
   if (o.method === 'POST') { if (mode === 'net') throw new Error('cut'); if (mode === '400') return J(400, { error: { message: 'bad addr' } }); if (mode === '401') return J(401, {}); return J(200, { id: 'letter_' + calls.length }); }
   if (u.includes('search')) return J(200, { data: found ? [found] : [] }); return J(200, { status: 'completed', imbStatus: imb }); };
-const posts = () => calls.filter(c => c.o.method === 'POST');
+const posts = () => calls.filter(c => c.o.method === 'POST' && !c.u.endsWith('/contacts'));
 const mkm = (e = {}, now) => createMailer({ db, fetch, env: { ...env, ...e }, settings: S, letterHtml: '<b>{{greeting}}</b>', readCard: () => ({ front: 'F', back: 'B' }), log: { error() {} }, ...(now ? { now: () => new Date(now) } : {}) });
 const add = (piece, batch = 'b1', st = 'approved') => own.query(`insert into mail_letters(owner_id,property,owner_name,mail_to,letter,batch,status,piece_id,recipient,vars) values($1,'p','A & B','m','Expired 1',$2,$3,$4,$5,$6)`, [O, batch, st, piece, { name: 'A & B', line1: '1 Main', city: 'D', state: 'MI', zip: '48201' }, { greeting: 'Dear A & B' }]);
 const reset = async () => { calls = []; await own.query('delete from mail_letters; delete from mail_batches'); await setup(); };
@@ -55,6 +56,8 @@ await t('the owner can take one out, move one up, set money; nothing else', asyn
   await assert.rejects(asUser(() => ui.query(`update mail_letters set status='approved'`))); await assert.rejects(asUser(() => ui.query(`update mail_settings set auto_on=true`))); await assert.rejects(asUser(() => ui.query(`insert into mail_batches values('x','b',1,1)`))); });
 await t('the server cannot switch itself on, add money or approve', async () => { await assert.rejects(db.query('update mail_settings set auto_on=true')); await assert.rejects(db.query(`insert into mail_funds(owner_id,amount) values('a',5)`)); await assert.rejects(db.query(`select public.mail_queue_settings(true,1)`)); });
 await t('moving up or a fresh MLS check keeps the yes', async () => { await addG('expired', { good: '2027-01-10' }); await yes(1, 9); await own.query(`update mail_letters set good_until='2027-02-01', prio=0`); assert.equal((await st())[0].status, 'approved'); });
+await t('an approved letter whose address fails the check never goes', async () => { for (const a of ['failed', '', 'skipped']) { addr = a; await reset(); await addG('expired'); await yes(1, 9); const r = await mkm().sendApproved(); assert.equal(posts().length, 0); assert.equal(r.held, 1); assert.equal((await st())[0].status, 'held'); }
+  addr = 'down'; await reset(); await addG('expired'); await yes(1, 9); await mkm().sendApproved(); assert.equal(posts().length, 0); assert.equal((await st())[0].status, 'approved'); addr = 'corrected'; assert.equal((await mkm().sendApproved()).sent, 1); addr = 'verified'; });
 await ui.end();
 await t('a letter changed after the yes waits for review again', async () => { const p = randomUUID(), q = randomUUID(); await add(p); await add(q); await yes(2, 9);
   await own.query(`update mail_letters set vars='{"greeting":"Changed"}' where piece_id=$1`, [p]); const r = await mkm().sendApproved(); assert.equal(r.sent, 1); assert.equal(posts()[0].o.headers['Idempotency-Key'], q); assert.equal((await own.query('select status from mail_letters where piece_id=$1', [p])).rows[0].status, 'ready'); });

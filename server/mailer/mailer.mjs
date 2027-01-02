@@ -114,6 +114,8 @@ export function createMailer({ db, fetch, env, settings, letterHtml, readCard, n
         }
         if (!res) {
           const body = order(p);
+          /* Every address passes PostGrid's own check right before its letter is ordered, whoever put it in the queue. */
+          if (!p.started) { const c = await pg('/contacts', body.to); if (!['verified', 'corrected'].includes(c.addressStatus)) { await hold(p, "The mailing address didn't pass PostGrid's check"); out.held++; return true; } }
           /* Taken back, changed or switched off a moment ago: leave it. */
           if (!p.started && !(await db.query(`update mail_letters set status='sending', sending_at=$3, updated_at=now() where owner_id=$1 and piece_id=$2 and status='approved' and exists (select 1 from mail_settings where owner_id=$1 and auto_on)`, [settings.ownerId, p.piece_id, now()])).rowCount) return true;
           res = await pg(path(p.kind), body, p.piece_id);
