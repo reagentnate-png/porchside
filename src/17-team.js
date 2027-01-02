@@ -128,7 +128,7 @@ function fastFivePlan() {
 function startFastFive() {
   const p = fastFivePlan(); let n = 0; const cut = addDays(today(), -45);
   for (const c of S.contacts) {
-    if (c.dnc || c.paused || isPartner(c)) continue;
+    if (c.dnc || c.paused || isPartner(c) || isRecruit(c)) continue;
     if (!(c.loftyId || INBOUND.test(leadSource(c, 'contact')))) continue;
     if ((c.created || '') < cut || /^(facebook|instagram)$/i.test(c.source || '') && !c.loftyId) continue;
     if (S.enroll.some(x => x.planId === p.id && x.tid === c.id)) continue;
