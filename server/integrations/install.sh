@@ -13,31 +13,17 @@ command -v caddy >/dev/null || { echo "Caddy isn't installed yet. Run the first 
 id porchside >/dev/null 2>&1 || { echo "The porchside user is missing. Run the first setup block, then this one."; exit 1; }
 
 mkdir -p "$D"
-for f in package.json index.mjs crypto.mjs apps.mjs lookup.mjs postgrid.mjs; do
+for f in package.json index.mjs crypto.mjs apps.mjs lookup.mjs postgrid.mjs login.mjs; do
   curl -fsSL "$RAW/$f" -o "$D/$f" || { echo "Could not download $f"; exit 1; }
 done
-cd "$D" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1 && echo "Integrations code installed."
+cd "$D"
+npm install --omit=dev --no-audit --no-fund >/tmp/porchside-npm.log 2>&1 && [ -d node_modules/pg ] && [ -d node_modules/jose ] \
+  || { echo "The server couldn't install its two add-ons. Its last lines:"; tail -5 /tmp/porchside-npm.log; exit 1; }
+echo "Integrations code installed."
 
 if [ ! -s "$ENVF" ]; then
-  echo
-  echo "In Neon, open the porchside project, click Connect, and copy the connection string."
-  printf "Paste it here, then press Enter (it won't show): "; read -rs OWNER_URL; echo
-  ROLE_PW=$(openssl rand -hex 24)
-  # Turns on the limited porchside_server role with a password made here, and checks it works.
-  # The pasted owner string is used once and not saved.
-  LIMITED_URL=$(OWNER_URL="$OWNER_URL" ROLE_PW="$ROLE_PW" node --input-type=module -e '
-    import pg from "/opt/porchside/integrations/node_modules/pg/lib/index.js";
-    const owner = new URL(process.env.OWNER_URL);
-    const c = new pg.Client({ connectionString: owner.href, ssl: { rejectUnauthorized: true } });
-    await c.connect();
-    await c.query(`alter role porchside_server with login password '"'"'${process.env.ROLE_PW}'"'"'`);
-    await c.end();
-    const lim = new URL(owner.href); lim.username = "porchside_server"; lim.password = process.env.ROLE_PW;
-    const t = new pg.Client({ connectionString: lim.href, ssl: { rejectUnauthorized: true } });
-    await t.connect(); await t.query("select count(*) from public.integration_secrets"); await t.end();
-    process.stdout.write(lim.href);
-  ') || { echo "Couldn't set up the database login. Check the connection string and run this again."; exit 1; }
-  unset OWNER_URL ROLE_PW
+  # Asks for the connection string (hidden), up to 3 times, and says what's wrong in plain words.
+  LIMITED_URL=$(node login.mjs) || exit 1
   umask 077
   printf 'DATABASE_URL=%s\nINTEGRATIONS_KEY=%s\nNEON_AUTH_BASE_URL=%s\nALLOWED_ORIGINS=%s\nPORT=3003\nPULL_EVERY_MINUTES=180\n' \
     "$LIMITED_URL" "$(openssl rand -base64 32)" \
