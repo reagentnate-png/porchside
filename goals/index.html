@@ -28,6 +28,9 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
   .hp { position: absolute; left: -5000px; }
   .msg { margin-top: 16px; }
   .err { color: #a3332b; }
+  .plan { margin-top: 16px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .plan p { margin: 0 0 10px; }
+  .planbtn { display: block; text-align: center; padding: 14px; border-radius: 8px; background: var(--acc); color: #fff; font-weight: 600; text-decoration: none; }
   footer { margin-top: 40px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
 </style>
 </head>
@@ -67,6 +70,7 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
   </form>
   <footer>Nathaniel Richards, REALTOR, LPT Realty. Equal Housing Opportunity. Your details go only to Nathaniel and are never sold. <a href="https://start.reagentnathaniel.com/privacy" style="color:inherit">Privacy</a></footer>
 </main>
+<script src="/book/plans/plans.js"></script>
 <script>
 (function () {
   var API = window.GOALS_API || 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/seller_intake';
@@ -82,6 +86,14 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
   var pre = q.get('type');
   if (pre === 'expired' || pre === 'fisbo') { var r = document.querySelector('input[name=situation][value=' + pre + ']'); if (r) r.checked = true; }
   var f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+  /* After a successful send, offer the flyer this visitor scanned (see /book/plans/plans.js). */
+  function plan() {
+    var p = window.nrPlanLink && window.nrPlanLink(src); if (!p || document.getElementById('plan')) return;
+    var d = document.createElement('div'); d.id = 'plan'; d.className = 'plan';
+    var t = document.createElement('p'); t.textContent = 'Here is your copy of the ' + p.title + '.';
+    var a = document.createElement('a'); a.className = 'planbtn'; a.href = p.href; a.setAttribute('download', p.file); a.textContent = 'Download the ' + p.title;
+    d.appendChild(t); d.appendChild(a); msg.parentNode.insertBefore(d, msg.nextSibling);
+  }
   function v(id) { return document.getElementById(id).value.trim(); }
   f.addEventListener('submit', function (e) {
     e.preventDefault(); msg.className = 'msg'; msg.textContent = '';
@@ -93,7 +105,7 @@ if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('htt
     var body = { name: name, address: address, phone: phone || null, email: v('email') || null, goal: v('goal') || null, timeline: v('timeline') || null, situation: sit ? sit.value : null, source: src || null, consent: consent, consent_text: consent ? document.getElementById('consentText').textContent.trim() : null };
     go.disabled = true; go.textContent = 'Sending…';
     api(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); f.reset(); msg.textContent = 'Thank you, ' + name.split(' ')[0] + '. I got your goals and will reach out soon.'; })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); f.reset(); msg.textContent = 'Thank you, ' + name.split(' ')[0] + '. I got your goals and will reach out soon.'; plan(); })
       .catch(function () { msg.className = 'msg err'; msg.textContent = 'That didn\'t go through. Please try again in a minute.'; })
       .then(function () { go.disabled = false; go.textContent = 'Share my goals'; });
   });

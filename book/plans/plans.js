@@ -1,0 +1,46 @@
+/* Flyer downloads. A QR code on each flyer adds ?src=<keyword>; after someone shares their goals or books a consult,
+   the page offers that flyer as a download. Files sit beside this one as <keyword>.pdf. */
+window.NR_PLANS = {
+ "sell": "Seller packages",
+ "units": "Investor seller packages",
+ "land": "Land seller packages",
+ "keys": "Low Cash Home Plan",
+ "portfolio": "First $20K Portfolio Plan",
+ "relaunch": "Expired listing relaunch plan",
+ "first": "First Home Roadmap",
+ "spring": "Winter listing plan",
+ "value": "How buyers price your home",
+ "price": "Pricing strategy",
+ "owner": "Seller closing checklist",
+ "net": "Net sheet guide",
+ "moveup": "Move-up plan",
+ "worth": "Home value guide",
+ "estate": "Inherited home checklist",
+ "rightsize": "Right-size plan",
+ "interview": "Agent interview questions",
+ "ready": "Pre-listing prep list",
+ "neighbor": "Neighborhood sales guide",
+ "buyerside": "Buyer game plan",
+ "build": "New construction checklist",
+ "winter": "Winter buyer plan",
+ "lease": "Lease-to-keys timeline",
+ "approved": "Pre-approval checklist",
+ "win": "Offer strategy guide",
+ "inspect": "Inspection guide",
+ "appraisal": "Appraisal game plan",
+ "debt": "Buy now or wait guide",
+ "search": "Home search guide",
+ "openhouse": "Open house question card",
+ "close": "Closing cost guide",
+ "moving": "Southeast Michigan relocation guide",
+ "deal": "Rental deal worksheet",
+ "landlord": "Selling with tenants guide",
+ "exchange": "Trade-up timeline",
+ "refer": "Referral card",
+ "checkup": "Home equity check-up",
+ "home": "Winter home checklist"
+};
+window.nrPlanLink = function (src) {
+  var k = String(src || '').toLowerCase(); if (!Object.prototype.hasOwnProperty.call(window.NR_PLANS, k)) return null;
+  return { title: window.NR_PLANS[k], href: '/book/plans/' + k + '.pdf', file: window.NR_PLANS[k].replace(/[^A-Za-z0-9]+/g, '-') + '.pdf' };
+};

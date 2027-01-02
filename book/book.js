@@ -107,6 +107,7 @@
     var title = 'Buyer consult with Nathaniel Richards, LPT Realty', link = location.origin + '/book/?b=' + b.token;
     if (b.status === 'cancelled') { document.querySelector('h1').textContent = 'Your consult is cancelled'; document.querySelector('.sub').textContent = 'No problem. You can pick a new time whenever you\'re ready.'; app.innerHTML = '<div class="btns"><a class="btn pri" href="/book/">Pick a new time</a></div>'; return; }
     var past = new Date(b.ends) < new Date();
+    var plan = window.nrPlanLink ? window.nrPlanLink(src) : null;
     document.title = 'You\'re booked | Nathaniel Richards | LPT Realty';
     document.querySelector('h1').textContent = fresh ? 'You\'re booked, ' + b.first : past ? 'Thanks for meeting, ' + b.first : 'Your buyer consult';
     document.querySelector('.sub').textContent = past ? 'Want to talk again? Call or text ' + PHONE + '.' : NEXT[b.format];
@@ -115,6 +116,7 @@
     var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Porchside//Consult//EN', 'BEGIN:VEVENT', 'UID:' + b.token + '@porchsidecrm.com', 'DTSTAMP:' + stamp(new Date().toISOString()), 'DTSTART:' + stamp(b.starts), 'DTEND:' + stamp(b.ends), 'SUMMARY:' + title.replace(/,/g, '\\,'), 'DESCRIPTION:' + details.replace(/,/g, '\\,').replace(/\n/g, '\\n'), 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Buyer consult in 1 hour', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     app.innerHTML = '<div class="ticket"><p class="when">' + esc(longDay(b.starts)) + '<br>' + esc(time(b.starts)) + ' to ' + esc(time(b.ends)) + '</p><p>' + esc(FORMATS[b.format]) + ' · Eastern Time</p></div>' +
       (past ? '' : '<h2>Save it</h2><div class="btns"><a class="btn" target="_blank" rel="noopener" href="' + esc(g) + '">Add to Google Calendar</a><a class="btn" id="ics" download="buyer-consult.ics" href="data:text/calendar;charset=utf-8,' + encodeURIComponent(ics) + '">Apple or Outlook calendar</a></div>' +
+      (fresh && plan ? '<div class="panel"><h2>Your ' + esc(plan.title) + '</h2><p>Here is the copy you asked for. Bring any questions to our consult.</p><a class="btn pri" href="' + esc(plan.href) + '" download="' + esc(plan.file) + '">Download it</a></div>' : '') +
       '<div class="panel"><h2>Get ready in 10 minutes</h2><p>Your prep packet has what we\'ll cover, a few things to think about, and what a lender usually asks for.</p><a class="btn pri" href="/book/prep/">Open my prep packet</a></div>' +
       '<p class="fine">Need to change your time? Cancel below, then pick a new one. This page\'s link is private to you, so save it or add the consult to your calendar to get back here.</p><button type="button" class="linkb" id="cancel">Cancel my consult</button><p class="err" id="cerr" role="alert"></p>');
     var c = $('cancel'); if (c) c.addEventListener('click', function () {
