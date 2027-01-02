@@ -31,7 +31,9 @@ function mailWords(r) {
 }
 const mailWhat = r => r.description || (r.kind === 'postcard' ? 'Postcard' : 'Letter');
 /* Who was it written to? Only a clear answer counts: the same name and nothing that disagrees. */
+let mailSent = {}; /* order -> the cards a queued letter was written for */
 function mailFind(r) {
+  const own = (mailSent[r.order_id] || []).filter(id => target('expired', id)); if (own.length) return { type: 'expired', ids: own };
   const names = mailNames(r.to_name), key = mailAddrKey(r.to_address), people = [], exps = [];
   for (const n of names) {
     const same = S.contacts.filter(c => mailNorm(fullName(c)) === n); if (!same.length) continue;
@@ -41,7 +43,9 @@ function mailFind(r) {
   }
   if (people.length) return { type: 'contact', ids: [...new Set(people)] };
   for (const e of S.expireds) { if (!key) break; const own = mailNames(e.owner).concat(mailNorm(e.owner)), to = mailNorm(r.to_name); if (mailAddrKey(e.mailAddr || e.address) === key && (own.includes(to) || names.some(n => own.includes(n)))) exps.push(e.id); }
-  return exps.length === 1 ? { type: 'expired', ids: exps } : null;
+  /* One owner with several homes gets one letter: it counts on each of them */
+  const one = new Set(exps.map(id => mailNorm(target('expired', id).owner))).size === 1;
+  return one ? { type: 'expired', ids: exps } : null;
 }
 /* A letter you logged when you ordered it, waiting for news: the piece updates it instead of adding a second touch */
 function mailOpenAct(type, id, r) {
@@ -80,6 +84,7 @@ async function mailPull(force) {
   try {
     const { data, error } = await sb.from('mail_pieces').select('order_id, kind, status, imb_status, imb_on, to_name, to_address, description, mailed_on, created_at').order('created_at', { ascending: false }).limit(2000);
     if (error || !data || !S) return;
+    try { const q = await sb.from('mail_letters').select('provider_ref, exp_id').limit(5000); if (!q.error && q.data) { mailSent = {}; for (const x of q.data) if (x.provider_ref && x.exp_id) (mailSent[x.provider_ref] = mailSent[x.provider_ref] || []).push(x.exp_id); } } catch (e) { /* match by name and address instead */ }
     const was = mailOpen().length; mailPieces = data; let n = 0; for (const r of data.slice().reverse()) if (mailApply(r)) n++;
     if (n) save(); if ((n || mailOpen().length !== was) && !mailTyping()) { if (route === 'today') rerender(); if (detailOpen) reopenDetail(); }
   } catch (e) { /* try again on the next visit */ }
