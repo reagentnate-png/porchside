@@ -9,7 +9,7 @@ RAW="https://raw.githubusercontent.com/reagentnate-png/porchside/$REF/server/job
 D=/opt/porchside/jobs; ENVF=/etc/porchside-jobs.env; DATA=/var/lib/porchside-jobs
 [ -s /etc/porchside-integrations.env ] || { echo "Run the Porchside integrations install first."; exit 1; }
 mkdir -p "$D" "$DATA"
-for f in package.json google.mjs jobs.mjs connect.mjs; do curl -fsSL "$RAW/$f" -o "$D/$f" || { echo "Could not download $f"; exit 1; }; done
+for f in package.json google.mjs jobs.mjs gridwise.mjs connect.mjs; do curl -fsSL "$RAW/$f" -o "$D/$f" || { echo "Could not download $f"; exit 1; }; done
 cd "$D"; npm install --omit=dev --no-audit --no-fund >/tmp/porchside-jobs-npm.log 2>&1 || { tail -5 /tmp/porchside-jobs-npm.log; exit 1; }
 if [ ! -s "$ENVF" ]; then
   # Everything but the Google key comes in with the command, so only the key has to be pasted.

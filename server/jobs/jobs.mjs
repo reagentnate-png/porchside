@@ -3,6 +3,7 @@
    With LIVE unset (the default) nothing is written anywhere: each job only prints what it would do,
    so it can run beside the scheduled task it replaces until the two agree. */
 import { pathToFileURL } from 'node:url';
+import { pdfText, mileage, expenses } from './gridwise.mjs';
 
 export const TZ = 'America/Detroit';
 export const day = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
@@ -264,6 +265,45 @@ export function classify(m, rules = new Map(), priv = []) {
 }
 export function receiptRow(m, rules, priv) { const c = classify(m, rules, priv); return c?.row || null; }
 
+/* Mileage and out-of-app expenses from the Gridwise reports in the mail. Only mail from Gridwise, or forwarded from the
+   owner's own addresses (GRIDWISE_FROM on the server), is believed, and a report whose rows don't add up is not written. */
+export async function gridwise({ g, since = '', from = [], log }) {
+  const mail = await g.search(`subject:"Gridwise Earnings Report" ${since ? 'after:' + since : 'newer_than:14d'}`, 20);
+  const out = { days: new Map(), spent: [], earned: [] };
+  for (const m of mail.sort((a, b) => a.at - b.at)) {
+    const sender = ((m.from.match(/<([^>]+)>/) || [, m.from])[1] || '').trim().toLowerCase();
+    if (!/@gridwise\.io$/.test(sender) && !from.includes(sender)) continue;
+    for (const f of m.files || []) {
+      if (!/\.pdf$/i.test(f.name)) continue;
+      const text = pdfText(await g.attachment(m.id, f.id));
+      if (/Mileages? Report/i.test(f.name)) {
+        const r = mileage(text), sum = r.rows.reduce((a, x) => a + x.miles, 0);
+        if (r.total === null || Math.abs(sum - r.total) > 0.5) { log("A mileage report didn't add up to its own total, so it was left out."); continue; }
+        const byDay = new Map();
+        for (const x of r.rows) { const d = byDay.get(x.date); if (d) { d.miles = Math.round((d.miles + x.miles) * 10) / 10; d.hours += x.hours; } else byDay.set(x.date, { ...x }); }
+        for (const [k, v] of byDay) out.days.set(k, v);
+      } else if (/Expenses? Report/i.test(f.name)) {
+        for (const x of expenses(text)) out.spent.push({ ...x, link: mailLink(m), key: `gw:${x.date}:${x.amount}` });
+      } else if (/Earnings Report/i.test(f.name)) {
+        const total = Number(((text.match(/\$([\d,]+\.\d\d) Earnings\b/) || [])[1] || '0').replace(/,/g, ''));
+        if (total > 0) out.earned.push([day(m.at), 'Gig driving (Gridwise)', '', total, mailLink(m), 'From the Gridwise earnings report.']);
+      }
+    }
+  }
+  return out;
+}
+
+/* One row per day. What he types in "Business miles" and "Where and why" stays when a new report comes in. */
+export function mileageRows(existing, days) {
+  const kept = new Map(existing.filter(r => r[0]).map(r => [anyDate(r[0]) || r[0], r]));
+  for (const [date, d] of days) {
+    const old = kept.get(date) || [];
+    const check = d.hours > 24 ? `Tracking ran ${Math.round(d.hours)} hours, so this likely includes personal or commute miles. Enter business miles.` : '';
+    kept.set(date, [date, d.miles, Math.round(d.hours * 10) / 10, d.rate, check, old[5] ?? '', old[6] ?? '']);
+  }
+  return [...kept.keys()].sort().map((k, i) => { const r = kept.get(k), at = i + 2; return [anyDate(r[0]) || r[0], r[1], r[2], r[3], r[4] || '', r[5] ?? '', r[6] ?? '', `=IF(F${at}="",B${at},F${at})`, `=ROUND(H${at}*D${at}/100,2)`]; });
+}
+
 const QUERY = '{category:purchases subject:(receipt OR invoice OR "payment confirmation" OR "order confirmation" OR "payment received" OR "payment successful" OR renewal OR refund) "you paid" "amount paid"} -from:me -from:anthropic.com';
 const num = v => v === '' || v === undefined ? '' : Number(String(v).replace(/[$,]/g, '').replace(/^\((.*)\)$/, '-$1'));
 export const anyDate = v => { const us = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); return us ? `${us[3].length === 2 ? '20' : ''}${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}` : fromNice(v) || (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''); };
@@ -299,7 +339,7 @@ export function statement(lines, { rules, receipts: booked, priv = [] }) {
 }
 const msgIds = rows => new Set(rows.flatMap(r => [...r.join(' ').matchAll(/msg-f:(\d+)/g)].map(x => x[1])));
 
-export async function receipts({ g, sheet, now, live, log, since = '', priv = [] }) {
+export async function receipts({ g, sheet, now, live, log, since = '', priv = [], gridFrom = [] }) {
   const done = await g.get(sheet, 'Receipts!A2:I3000');
   const held = await g.get(sheet, "'To review'!A2:I1000"), waiting = held.filter(r => r.some(Boolean));
   const ruleRows = (await g.get(sheet, "'Vendor rules'!A2:D1000")).filter(r => r[0]);
@@ -353,6 +393,14 @@ export async function receipts({ g, sheet, now, live, log, since = '', priv = []
   /* keep what he typed on a statement row that is still unanswered */
   for (const r of st.review) { const typed = waiting.find(w => w[8] === r[8]); if (typed) { r[5] = typed[5] || ''; r[6] = typed[6] || ''; } }
   open.push(...st.review.filter(r => !rules.has(r[8])));
+  const gw = await gridwise({ g, since, from: gridFrom, log });
+  for (const x of gw.spent) {
+    if (rules.has(x.key) || waiting.some(w => w[8] === x.key) || open.some(o => o[8] === x.key) || [...done, ...rows].some(r => iso(r[0]) === x.date && num(r[3]) === x.amount)) continue;
+    open.push([x.date, 'Gridwise expense', safe(x.note), x.amount, x.link, '', '', 'From your Gridwise expenses. What was it for?', x.key]);
+  }
+  incomeRows.push(...gw.earned.filter(e => !income.some(i => i[4] === e[4])));
+  const miles = gw.days.size ? mileageRows(await g.get(sheet, 'Mileage!A2:G3000'), gw.days) : [];
+  if (gw.days.size) log(`Mileage: ${gw.days.size} days, ${[...gw.days.values()].reduce((a, d) => a + d.miles, 0).toFixed(1)} miles, ${[...gw.days.values()].filter(d => d.hours > 24).length} with tracking left on over a day.`);
   log(`${rows.length} new receipts, ${open.length} waiting for an answer, ${incomeRows.length} commission statements.`);
   if (!since || !live) rows.forEach(r => log(`  ${r[0]} ${r[1]} ${r[3]} | ${r[5]}`));
   if (!live) open.forEach(r => log(`  ask: ${r[1]} ${r[3]}`));
@@ -361,6 +409,7 @@ export async function receipts({ g, sheet, now, live, log, since = '', priv = []
     await put('Receipts', 'I', done.length + 2, rows);
     await put("'Vendor rules'", 'D', ruleRows.length + 2, newRules);
     await put('Income', 'F', income.length + 2, incomeRows);
+    await put('Mileage', 'I', 2, miles);
     const blank = Array.from({ length: Math.max(0, held.length - open.length) }, () => Array(9).fill(''));
     await put("'To review'", 'I', 2, [...open, ...blank]);
     await put('Statement', 'D', 2, lines.map((l, i) => [l[0] ?? '', l[1] ?? '', l[2] ?? '', st.status[i]]));
@@ -376,7 +425,7 @@ async function main() {
   const db = new pg.Client({ connectionString: e.DATABASE_URL }); await db.connect();
   const g = google({ clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET, tokenFile: e.TOKEN_FILE });
   const sheet = { tracker: e.TRACKER_SHEET, receipts: e.RECEIPTS_SHEET }[name];
-  try { await jobs[name]({ g, db, owner: e.PORCHSIDE_OWNER_ID, sheet, loftySheet: e.LOFTY_SHEET, me: e.OWNER_NAME || '', now: new Date(), live: e.LIVE === '1', log: console.log, since, priv: (e.PRIVATE_WORDS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean) }); }
+  try { await jobs[name]({ g, db, owner: e.PORCHSIDE_OWNER_ID, sheet, loftySheet: e.LOFTY_SHEET, me: e.OWNER_NAME || '', now: new Date(), live: e.LIVE === '1', log: console.log, since, gridFrom: [e.JOBS_EMAIL || '', ...(e.GRIDWISE_FROM || '').split(',')].map(x => x.trim().toLowerCase()).filter(Boolean), priv: (e.PRIVATE_WORDS || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean) }); }
   finally { await db.end(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e => { console.error(String(e.message || e).slice(0, 200)); process.exit(1); });

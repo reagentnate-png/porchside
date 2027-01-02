@@ -112,4 +112,22 @@ assert.deepEqual(got.map(r => [r[3], r[4], r[5]]), [[50, 'Advertising', 'Real es
   assert.deepEqual(await g.get('s', 'A1'), [['ok']]); assert.equal(waits.length, 1);
   await assert.rejects(g.get('s', 'A1'), /403/); assert.equal(waits.length, 1); }
 assert.equal(statement([['1/5/2027', 'ANTHROPIC CLAUDE', '100.00']], { rules: new Map(), receipts: [] }).status[0], 'Waiting', 'a Claude charge on a statement is asked about, not dropped');
+/* Gridwise reports: made-up PDF pages in the same shape */
+{ const { deflateSync } = await import('node:zlib'), { pdfText, mileage, expenses } = await import('./gridwise.mjs'), { gridwise, mileageRows } = await import('./jobs.mjs');
+  const pdf = s => Buffer.concat([Buffer.from('%PDF-1.5\nstream\n'), deflateSync(Buffer.from(`BT [(${s.replace(/[()]/g, '\\$&').replace('¢', '\\242')})] TJ ET`, 'latin1')), Buffer.from('\nendstream\n')]);
+  const miles = pdf('$1.00 Tax Deduction 150.0 Miles Date Hours Miles Rate Deduction March 30, 2026 3.5 100.0 72.5¢ $72.5 July 2, 2026 46.2 50.0 76.0¢ $38.0');
+  assert.deepEqual(mileage(pdfText(miles)).rows.map(r => [r.date, r.miles, r.rate]), [['2026-03-30', 100, 72.5], ['2026-07-02', 50, 76]]);
+  const spent = pdf('Date Category & Notes Expenses March 25, 2026 Uncategorized $99.00 Disclaimer: none');
+  assert.deepEqual(expenses(pdfText(spent)), [{ date: '2026-03-25', note: 'Uncategorized', amount: 99 }]);
+  const report = from => msg('50', from, 'Fwd: Gridwise Earnings Report', '', { files: [{ name: 'Gridwise Mileages Report.pdf', id: 'm' }, { name: 'Gridwise Expenses Report.pdf', id: 'e' }] });
+  const g = { search: async () => [report('Me <me@example.com>')], attachment: async (_, id) => id === 'm' ? miles : spent };
+  assert.equal((await gridwise({ g, from: ['me@example.com'], log: quiet })).days.size, 2);
+  assert.equal((await gridwise({ g, from: [], log: quiet })).days.size, 0, 'a report from a stranger is ignored');
+  const short = { ...g, attachment: async () => pdf('999.0 Miles March 30, 2026 3.5 100.0 72.5¢ $72.5') };
+  assert.equal((await gridwise({ g: short, from: ['me@example.com'], log: quiet })).days.size, 0, 'a report that does not add up is left out');
+  const table = mileageRows([['Jul 2, 2026', 10, 1, 76, '', 20, 'showings']], (await gridwise({ g, from: ['me@example.com'], log: quiet })).days);
+  assert.deepEqual(table[1].slice(0, 7), ['2026-07-02', 50, 46.2, 76, 'Tracking ran 46 hours, so this likely includes personal or commute miles. Enter business miles.', 20, 'showings'], 'what he typed stays');
+  assert.equal(table[1][8], '=ROUND(H3*D3/100,2)');
+  const b = book({}); b.search = async q => q.includes('Gridwise') ? [report('no-reply@gridwise.io')] : []; b.attachment = g.attachment;
+  await run(b); assert.deepEqual(b.writes['To review'].values[0].slice(1, 4), ['Gridwise expense', 'Uncategorized', 99]); assert.equal(b.writes.Mileage.values.length, 2); }
 console.log('all job tests passed');

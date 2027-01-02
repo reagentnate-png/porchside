@@ -39,7 +39,9 @@ export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.f
     if (p.mimeType === 'text/html' && p.body?.data) return b64(p.body.data).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ');
     return '';
   };
+  const files = p => !p ? [] : [...(p.filename && p.body?.attachmentId ? [{ name: p.filename, id: p.body.attachmentId }] : []), ...(p.parts || []).flatMap(files)];
   return {
+    attachment: async (messageId, id) => Buffer.from((await api(`${G}/messages/${messageId}/attachments/${id}`)).data, 'base64url'),
     async search(q, max = 50) {
       const ids = [];
       for (let page = ''; ids.length < max;) {
@@ -51,7 +53,7 @@ export function google({ clientId, clientSecret, tokenFile, fetch = globalThis.f
       for (const id of ids) {
         const m = await api(`${G}/messages/${id}?format=full`);
         const h = n => (m.payload.headers.find(x => x.name.toLowerCase() === n) || {}).value || '';
-        out.push({ id, threadId: m.threadId, subject: h('subject'), from: h('from'), at: new Date(+m.internalDate), labels: m.labelIds || [], text: plain(m.payload) });
+        out.push({ id, threadId: m.threadId, subject: h('subject'), from: h('from'), at: new Date(+m.internalDate), labels: m.labelIds || [], text: plain(m.payload), files: files(m.payload) });
       }
       return out;
     },
