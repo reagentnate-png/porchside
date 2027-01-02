@@ -50,12 +50,12 @@ receipts|Fri *-*-* 12:40
 missing|Sun *-*-* 20:47
 TIMES
 CF=/etc/caddy/Caddyfile
-if ! grep -q 'handle /jobs/\*' "$CF"; then
-  cp "$CF" "$CF.bak.$(date +%s)"
-  sed -i '/^api\.porchsidecrm\.com *{/a\  handle /jobs/* {\n    reverse_proxy 127.0.0.1:3004\n  }' "$CF"
-  caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || { cp "$(ls -t $CF.bak.* | head -1)" "$CF"; echo "The web setup didn't check out; put the old one back."; exit 1; }
-  systemctl reload caddy
-fi
+cp "$CF" "$CF.bak.$(date +%s)"
+grep -q 'handle /jobs/\*' "$CF" || sed -i '/^api\.porchsidecrm\.com *{/a\  handle /jobs/* {\n    reverse_proxy 127.0.0.1:3017\n  }' "$CF"
+# 3004 belongs to another service on this server: point only the /jobs block at 3017
+sed -i '/handle \/jobs\/\*/,/}/ s/127\.0\.0\.1:[0-9]*/127.0.0.1:3017/' "$CF"
+caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || { cp "$(ls -t $CF.bak.* | head -1)" "$CF"; echo "The web setup didn't check out; put the old one back."; exit 1; }
+systemctl reload caddy
 systemctl daemon-reload
 [ -s "$DATA/token.json" ] || (set -a; . "$ENVF"; set +a; runuser -u porchside -- node connect.mjs)
 for n in tracker expireds receipts missing; do systemctl enable --now "porchside-job@$n.timer"; done

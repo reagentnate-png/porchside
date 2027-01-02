@@ -21,7 +21,7 @@ const server = http.createServer(async (req, res) => {
     say(200, 'Connected. You can close this tab.'); console.log('Connected.'); setTimeout(() => process.exit(0), 300);
   } catch (e) { say(400, e.message); console.log(e.message); setTimeout(() => process.exit(1), 300); }
 });
-server.listen(3004, '127.0.0.1', () => {
+server.listen(3017, '127.0.0.1', () => {
   console.log('\nOpen this link, choose your own Google account, and press Allow:\n');
   console.log('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: id, redirect_uri: redirect, response_type: 'code', scope: SCOPES.join(' '), access_type: 'offline', prompt: 'consent', login_hint: email, state }) + '\n');
 });
