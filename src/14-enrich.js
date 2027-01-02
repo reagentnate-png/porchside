@@ -19,7 +19,9 @@ function enrichPull(force) {
     .catch(() => { enrichAt = Date.now(); })
     .finally(() => { enrichBusy = false; });
 }
-const enrichAll = () => enrichList.concat(typeof prRows === 'function' ? prRows() : []);
+/* What people sent in themselves goes first */
+const enrichSent = r => /^your address form/.test(r.source || '');
+const enrichAll = () => enrichList.filter(enrichSent).concat(enrichList.filter(r => !enrichSent(r)), typeof prRows === 'function' ? prRows() : []);
 const enrichFor = id => enrichAll().filter(r => r.contact_id === id);
 async function enrichDecide(rowId, use) {
   if (String(rowId).startsWith('pr') && typeof prDecide === 'function') { prDecide(rowId, use); return; }
@@ -34,8 +36,8 @@ async function enrichDecide(rowId, use) {
   toast(use ? 'Added to their card' : 'Dismissed'); rerender(); if (typeof reopenDetail === 'function') reopenDetail();
 }
 function enrichRow(r) {
-  const c = byId('contacts', r.contact_id) || {}; const has = c[r.field];
-  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">${/^Tracerfy/.test(r.source || '') ? 'Looked up with' : 'Found in'} ${esc(r.source)}${has ? ` · replaces ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
+  const c = byId('contacts', r.contact_id) || {}; const has = c[r.field], both = r.field === 'phone' && enrichSent(r);
+  return `<li class="row"><div class="row-main"><div class="row-t"><button class="namelink" data-act="open-contact" data-id="${esc(r.contact_id)}">${esc(fullName(c))}</button> · ${ENRICH_FIELDS[r.field]}: <b>${esc(r.value)}</b></div><div class="row-s">${/^Tracerfy/.test(r.source || '') ? 'Looked up with' : enrichSent(r) ? 'Sent on' : 'Found in'} ${esc(r.source)}${has ? ` · ${both ? 'keeps' : 'replaces'} ${esc(has)}` : ''}</div></div><div class="row-act"><button class="btn sm pri" data-act="enrich-use" data-id="${esc(r.id)}">${has && !both ? 'Replace' : 'Use it'}</button><button class="btn sm ghost" data-act="enrich-skip" data-id="${esc(r.id)}">Dismiss</button></div></li>`;
 }
 /* Who in your sphere is still missing a mailing address or phone, closest tier first */
 function missingInfo() {

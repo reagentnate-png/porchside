@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should I mail your card? | Nathaniel Richards | LPT Realty</title>
+<meta name="description" content="Send me your mailing address so your card gets to the right place.">
+<meta name="robots" content="noindex">
+<script>/* These pages live on the agent's own domain. Anyone landing on the Porchside address is sent there. */
+if (/^(www\.)?porchsidecrm\.com$/.test(location.hostname)) location.replace('https://start.reagentnathaniel.com' + location.pathname.replace(/\/$/, '') + location.search);</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&family=Inter:wght@400;600&family=Cormorant+Garamond:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/book/book.css">
+<style>
+main{max-width:600px}.top{max-width:600px}footer{max-width:600px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.row3{display:grid;grid-template-columns:minmax(0,1fr) 76px 112px;gap:0 12px}
+#state{text-transform:uppercase}
+@media (max-width:420px){.row3{grid-template-columns:76px minmax(0,1fr)}.row3>div:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="mark" aria-hidden="true">N<i>R</i></div><div class="name">Nathaniel Richards | LPT Realty</div><div class="contact"><a href="tel:+17342991209">(734) 299-1209</a></div></div></header>
+<main id="m">
+  <h1>Where should I mail your card?</h1>
+  <p class="sub">I like sending real mail to people I know. Tell me where you live now and I'll make sure it gets to you.</p>
+  <div class="rule"></div>
+  <form id="f" novalidate>
+    <div class="row2">
+      <div><label class="f" for="first">First name</label><input id="first" type="text" autocomplete="given-name" maxlength="60"></div>
+      <div><label class="f" for="last">Last name</label><input id="last" type="text" autocomplete="family-name" maxlength="80"></div>
+    </div>
+    <label class="f" for="street">Street address</label><input id="street" type="text" autocomplete="address-line1" maxlength="120">
+    <label class="f" for="unit">Apartment or unit <span class="opt">(optional)</span></label><input id="unit" type="text" autocomplete="address-line2" maxlength="30">
+    <div class="row3">
+      <div><label class="f" for="city">City</label><input id="city" type="text" autocomplete="address-level2" maxlength="60"></div>
+      <div><label class="f" for="state">State</label><input id="state" type="text" autocomplete="address-level1" maxlength="20" value="MI"></div>
+      <div><label class="f" for="zip">ZIP</label><input id="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>
+    </div>
+    <label class="f" for="phone">Cell phone <span class="opt">(optional)</span></label><input id="phone" type="tel" autocomplete="tel" maxlength="40">
+    <label class="f" for="email">Email <span class="opt">(optional)</span></label><input id="email" type="email" autocomplete="email" maxlength="200">
+    <label class="check"><input id="consent" type="checkbox"> <span>Optional: <span id="consentText">I agree that Nathaniel Richards of LPT Realty and his assistant may call and text me at the number above about buying, selling or owning a home, including with automated technology and AI-generated voice. Consent isn't required to get a card, or to buy or sell. Message and data rates may apply. Reply STOP to opt out.</span></span></label>
+    <input class="hp" id="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p class="err" id="err" role="alert"></p>
+    <button class="go" id="go" type="submit">Send my address</button>
+  </form>
+  <div id="done" class="ticket" role="status" tabindex="-1" hidden></div>
+  <noscript>Please turn on JavaScript to use this form, or call or text (734) 299-1209.</noscript>
+</main>
+<footer><b>Nathaniel Richards | LPT Realty</b><br>LPT Realty, 101 W Big Beaver Rd, Troy, MI 48084 · Equal Housing Opportunity · <a href="https://start.reagentnathaniel.com/privacy">Privacy</a><br>I keep your details in my own contact list and mail you cards and the occasional note about homes. They're never sold. Ask me any time and I'll take you off the list.</footer>
+<script>
+(function () {
+  var API = window.CARD_API || 'https://ep-noisy-lake-bnma799m.apirest.c-10.us-east-2.aws.neon.tech/neondb/rest/v1/address_intake';
+  var AUTH = window.BOOK_AUTH || 'https://ep-noisy-lake-bnma799m.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth/token/anonymous';
+  /* The database only answers requests that carry a visitor token. This page can send an answer but never read one. */
+  var visitor = null;
+  function token() {
+    if (visitor && visitor.expires_at * 1000 > Date.now() + 60000) return Promise.resolve(visitor.token);
+    return fetch(AUTH).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (t) { visitor = t; return t.token; });
+  }
+  var src = (new URLSearchParams(location.search).get('src') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+  function $(id) { return document.getElementById(id); }
+  function v(id) { return $(id).value.trim().replace(/\s+/g, ' '); }
+  var f = $('f'), err = $('err'), go = $('go'), done = $('done');
+  function stop(id, text) { err.textContent = text; $(id).focus(); }
+  function thanks(first) {
+    f.hidden = true; done.hidden = false; done.textContent = '';
+    var a = document.createElement('p'); a.className = 'when'; a.textContent = 'Got it, ' + first + '. Thank you!';
+    var b = document.createElement('p'); b.textContent = 'Watch your mailbox. If you move, come back here and send me the new address.';
+    done.appendChild(a); done.appendChild(b); done.focus();
+  }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); err.textContent = '';
+    var first = v('first'), last = v('last'), street = v('street'), city = v('city'), state = v('state').toUpperCase().replace('MICHIGAN', 'MI'), zip = v('zip').replace(/^(\d{5})-?\d{4}$/, '$1'), phone = v('phone'), email = v('email'), ok = $('consent').checked;
+    if (v('website')) return thanks(first || 'friend');
+    if (!first) return stop('first', 'Please add your first name.');
+    if (!last) return stop('last', 'Please add your last name.');
+    if (street.length < 3 || !/\d/.test(street)) return stop('street', 'Please add your street address, with the house number.');
+    if (city.length < 2) return stop('city', 'Please add your city.');
+    if (!/^[A-Z]{2}$/.test(state)) return stop('state', 'Please use the two letters for your state, like MI.');
+    if (!/^\d{5}$/.test(zip)) return stop('zip', 'Please check your ZIP code. It should be 5 numbers.');
+    if (phone && phone.replace(/\D/g, '').length < 10) return stop('phone', 'Please add the area code to your phone number, or leave it blank.');
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return stop('email', 'Please check your email address, or leave it blank.');
+    if (ok && !phone) return stop('phone', 'Please add a phone number, or untick the box about calls and texts.');
+    var body = { first: first, last: last, street: street, unit: v('unit') || null, city: city, state: state, zip: zip, phone: phone || null, email: email || null, source: src || null, consent: ok, consent_text: ok ? $('consentText').textContent.trim() : null };
+    go.disabled = true; go.textContent = 'Sending…';
+    token().then(function (t) { return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) }); })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); thanks(first); f.reset(); })
+      .catch(function () { err.textContent = 'That didn\'t go through. Please try again in a minute, or call or text (734) 299-1209.'; })
+      .then(function () { go.disabled = false; go.textContent = 'Send my address'; });
+  });
+})();
+</script>
+</body>
+</html>
