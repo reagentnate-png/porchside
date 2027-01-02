@@ -22,6 +22,12 @@ const PG = 'https://api.postgrid.com/print-mail/v1', LOFTY = 'https://api.lofty.
 const SAFE_RETRY_MS = 20 * 3600e3; /* PostGrid remembers a repeat key for 24 hours */
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const day = d => d.toISOString().slice(0, 10);
+/* The same address rule as Porchside's mail page: house number plus the first real word of the street */
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function addrKey(s) {
+  const w = norm(s).split(' '); if (!/^\d+[a-z]?$/.test(w[0] || '')) { const box = norm(s).match(/^p ?o box (\d+)/); return box ? 'box ' + box[1] : ''; }
+  const rest = w.slice(1).filter(x => !/^(n|s|e|w|ne|nw|se|sw|north|south|east|west)$/.test(x)); return rest[0] ? w[0] + ' ' + rest[0] : '';
+}
 export const detroitDay = now => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Detroit' }).format(now);
 
 /* mail-queue rules: start */
@@ -47,7 +53,7 @@ function queuePlan(pieces, m) {
 /* mail-queue rules: end */
 export { queuePlan };
 
-export function createMailer({ db, fetch, env, settings, letterHtml, readCard, now = () => new Date(), log = console }) {
+export function createMailer({ db, fetch, env, settings, letterHtml, readCard, now = () => new Date(), log = console, pieces }) {
   const live = /^live_/.test(env.POSTGRID_KEY || ''), test = /^test_/.test(env.POSTGRID_KEY || '');
   const from = { firstName: env.RETURN_NAME, addressLine1: env.RETURN_LINE1, city: env.RETURN_CITY, provinceOrState: env.RETURN_STATE, postalOrZip: env.RETURN_ZIP, countryCode: 'US' };
   async function call(url, headers, body) {
@@ -115,6 +121,7 @@ export function createMailer({ db, fetch, env, settings, letterHtml, readCard, n
         if (!res) {
           const body = order(p);
           /* Every address passes PostGrid's own check right before its letter is ordered, whoever put it in the queue. */
+          if (!p.started && await cameBack(p.recipient)) { await hold(p, 'Mail to this address came back. Get the right address first.'); out.held++; return true; }
           if (!p.started) { const c = await pg('/contacts', body.to); if (!['verified', 'corrected'].includes(c.addressStatus)) { await hold(p, "The mailing address didn't pass PostGrid's check"); out.held++; return true; } }
           /* Taken back, changed or switched off a moment ago: leave it. */
           if (!p.started && !(await db.query(`update mail_letters set status='sending', sending_at=$3, updated_at=now() where owner_id=$1 and piece_id=$2 and status='approved' and exists (select 1 from mail_settings where owner_id=$1 and auto_on)`, [settings.ownerId, p.piece_id, now()])).rowCount) return true;
@@ -142,15 +149,27 @@ export function createMailer({ db, fetch, env, settings, letterHtml, readCard, n
     return out;
   }
 
+  /* Reads every order of the last 90 days from PostGrid, so an update its webhook missed still lands, returns included. */
   async function checkReturns() {
-    const rows = (await db.query(`select distinct provider_ref ref, kind from mail_letters where owner_id=$1 and status='mailed' and provider='PostGrid' and mailed_on > current_date - 45`, [settings.ownerId])).rows;
-    let n = 0;
-    for (const r of rows) {
-      const o = await pg(`${path(r.kind)}/${encodeURIComponent(r.ref)}`);
-      const s = o.status === 'cancelled' ? 'cancelled' : o.imbStatus === 'returned_to_sender' ? 'returned' : null;
-      if (s) { await db.query(`update mail_letters set status=$3, updated_at=now() where owner_id=$1 and provider_ref=$2`, [settings.ownerId, r.ref, s]); n++; }
+    const since = new Date(now() - 90 * 864e5).toISOString(); let seen = 0, back = 0;
+    for (const kind of ['letter', 'postcard']) for (let skip = 0; skip < 5000; skip += 100) {
+      const list = (await pg(`${path(kind)}?limit=100&skip=${skip}`)).data || [];
+      for (const o of list) {
+        const p = pieces.pieceOf({ type: kind + '.updated', data: o }); if (!p || String(o.createdAt || '') < since) continue; seen++;
+        await pieces.mailDb(db).save(settings.ownerId, p);
+        if (o.createdAt) await db.query('update mail_pieces set created_at=$3 where owner_id=$1 and order_id=$2 and created_at>$3', [settings.ownerId, p.order, o.createdAt]);
+      }
+      if (list.length < 100 || String(list[list.length - 1].createdAt || '') < since) break;
     }
-    return n;
+    back = (await db.query(`update mail_letters l set status=case when p.status='cancelled' then 'cancelled' else 'returned' end, updated_at=now() from mail_pieces p
+      where l.owner_id=$1 and p.owner_id=$1 and p.order_id=l.provider_ref and l.status='mailed' and (p.status='cancelled' or p.imb_status='returned_to_sender')`, [settings.ownerId])).rowCount;
+    return { seen, changed: back };
+  }
+  /* Mail to this person at this address already came back: don't pay to do it again. */
+  async function cameBack(r) {
+    const who = s => [...new Set(norm(s).split(' ').filter(w => w.length > 1 && w !== 'and'))].sort().join(' ');
+    return (await db.query(`select to_name, to_address, imb_on from mail_pieces where owner_id=$1 and imb_status='returned_to_sender' and not address_ok`, [settings.ownerId])).rows
+      .find(p => addrKey(p.to_address) && addrKey(p.to_address) === addrKey(r.line1) && String(p.to_address).includes(String(r.zip).slice(0, 5)) && who(p.to_name) === who(r.name));
   }
 
   /* The plans start on the 1st with the card two days in, so the card is due on the 3rd. */
@@ -201,7 +220,7 @@ export function createMailer({ db, fetch, env, settings, letterHtml, readCard, n
   }
   async function run() {
     const out = {};
-    for (const [k, f] of [['cards', prepareCards], ['mail', sendApproved], ['returns', checkReturns]])
+    for (const [k, f] of [['cards', prepareCards], ['returns', checkReturns], ['mail', sendApproved]])
       try { out[k] = await f(); } catch (e) { out[k] = { error: e.message }; log.error(`${k}: ${e.message}`); }
     return out;
   }
@@ -214,7 +233,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   /* One run at a time, so an hourly run can't overlap a manual one. */
   const { rows: [{ got }] } = await db.query(`select pg_try_advisory_lock(hashtext('porchside-mailer')) got`);
   if (!got) { console.log('Already running.'); await db.end(); process.exit(0); }
-  const m = createMailer({ db, fetch, env: process.env, settings: JSON.parse(readFileSync(here('settings.json'))), letterHtml: readFileSync(here('letter.html'), 'utf8'),
+  const pieces = await import('./postgrid.mjs').catch(() => import('../integrations/postgrid.mjs'));
+  const m = createMailer({ db, pieces, fetch, env: process.env, settings: JSON.parse(readFileSync(here('settings.json'))), letterHtml: readFileSync(here('letter.html'), 'utf8'),
     readCard: c => { if (!/^[a-z0-9-]+$/.test(c)) throw new Error('Bad card name'); return { front: readFileSync(here(`cards/${c}-front.html`), 'utf8'), back: readFileSync(here(`cards/${c}-back.html`), 'utf8') }; } });
   const cmd = process.argv[2] || 'run';
   try { console.log(JSON.stringify(cmd === 'proof' ? await m.proof(Number(process.argv[3]) || 1) : await m.run(), null, 1)); } finally { await db.end(); }

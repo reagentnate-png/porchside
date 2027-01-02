@@ -5292,11 +5292,11 @@ async function mailPull(force) {
   if (!force && Date.now() - mailPullAt < 5 * 60 * 1000) return;
   mailPullBusy = true; mailPullAt = Date.now();
   try {
-    const { data, error } = await sb.from('mail_pieces').select('order_id, kind, status, imb_status, imb_on, to_name, to_address, description, mailed_on, created_at').order('created_at', { ascending: false }).limit(2000);
+    const { data, error } = await sb.from('mail_pieces').select('order_id, kind, status, imb_status, imb_on, to_name, to_address, description, mailed_on, created_at, address_ok').order('created_at', { ascending: false }).limit(2000);
     if (error || !data || !S) return;
     try { const q = await sb.from('mail_letters').select('provider_ref, exp_id').limit(5000); if (!q.error && q.data) { mailSent = {}; for (const x of q.data) if (x.provider_ref && x.exp_id) (mailSent[x.provider_ref] = mailSent[x.provider_ref] || []).push(x.exp_id); } } catch (e) { /* match by name and address instead */ }
-    const was = mailOpen().length; mailPieces = data; let n = 0; for (const r of data.slice().reverse()) if (mailApply(r)) n++;
-    if (n) save(); if ((n || mailOpen().length !== was) && !mailTyping()) { if (route === 'today') rerender(); if (detailOpen) reopenDetail(); }
+    const was = mailOpen().length, had = JSON.stringify(mailPieces); mailPieces = data; let n = 0; for (const r of data.slice().reverse()) if (mailApply(r)) n++;
+    if (n) save(); if (route === 'mailqueue' && had !== JSON.stringify(data) && !mailTyping()) rerender(); else if ((n || mailOpen().length !== was) && !mailTyping()) { if (['today', 'mailqueue'].includes(route)) rerender(); if (detailOpen) reopenDetail(); }
   } catch (e) { /* try again on the next visit */ }
   finally { mailPullBusy = false; }
 }
@@ -5326,7 +5326,9 @@ function mailFixDone(x, addr) {
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act="mail-fix"],[data-act="mail-fix-skip"],[data-act="mail-who"],[data-act="mail-who-skip"]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); const id = b.dataset.id, act = b.dataset.act, box = document.getElementById((act.startsWith('mail-fix') ? 'mf-' : 'mw-') + id), v = box ? box.value.trim() : '';
-  if (act.startsWith('mail-fix')) { const x = (S.mailFix || []).find(y => y.id === id); if (!x) return; if (act === 'mail-fix' && !v) { toast('Type the new address first'); return; } mailFixDone(x, act === 'mail-fix' ? v : ''); return; }
+  if (act.startsWith('mail-fix')) { const x = (S.mailFix || []).find(y => y.id === id); if (!x) return; if (act === 'mail-fix' && !v) { toast('Type the new address first'); return; }
+    if (act === 'mail-fix-skip' && sb && sb.rpc) Promise.resolve(sb.rpc('mail_piece_mark', { p_order: id, p_do: 'ok' })).catch(() => {}); /* so the queue may mail there again */
+    mailFixDone(x, act === 'mail-fix' ? v : ''); return; }
   const r = mailPieces.find(x => x.order_id === id); if (!r) return; S.mailLinks = S.mailLinks || [];
   if (act === 'mail-who-skip') { S.mailLinks.push({ id, skip: true }); save(); rerender(); return; }
   const hit = S.contacts.filter(c => mailLabel(c).toLowerCase() === v.toLowerCase()); if (hit.length !== 1) { toast(v ? 'Pick a name from the list' : 'Type their name first'); return; }
@@ -5409,7 +5411,22 @@ function mqRow(p, i, v) {
 }
 /* The words come from what is actually printed, not from a label */
 const mqWords = p => { const v = p.vars || {}, l = ['greeting', 'p1', 'p2', 'p3', 'closing'].map(k => v[k]).filter(Boolean); return l.length ? l.join('\n\n') : p.letter || ''; };
-const mqLetter = p => { const r = p.recipient || {}; return `<article class="card" style="margin-bottom:12px"><div class="inline"><b class="grow" style="flex:1">${esc(r.name || p.owner_name)}</b><span class="tag">${p.kind === 'postcard' ? 'Postcard' : 'Letter'}</span>${['ready', 'approved'].includes(p.status) ? `<button class="btn sm ghost" data-act="mq-off" data-id="${esc(p.id)}">Take out</button>` : ''}</div><div class="small muted">${esc(p.mail_to)}</div>${p.property ? `<div class="small muted">About ${esc([...new Set(p.rows.map(x => x.property))].join(' and '))}</div>` : ''}<div style="white-space:pre-wrap;margin-top:10px">${esc(mqWords(p))}</div></article>`; };
+/* Mail that came back from this address, for the same person: the mailer refuses to send there again */
+const mqWho = s => [...new Set(mailNorm(s).split(' ').filter(w => w.length > 1 && w !== 'and'))].sort().join(' ');
+const mqBack = p => { const r = p.recipient || {}, k = mailAddrKey(r.line1); return k ? mailPieces.find(x => mailState(x) === 'returned' && !x.address_ok && mailAddrKey(x.to_address) === k && String(x.to_address).includes(String(r.zip || '').slice(0, 5)) && mqWho(x.to_name) === mqWho(r.name)) : null; };
+/* Everything that went out, newest first, and what became of it */
+let mqFind = '';
+function mqSent() {
+  const all = mailPieces.filter(r => mailState(r) !== 'cancelled'); if (!all.length) return '';
+  const by = s => all.filter(r => s.includes(mailState(r))), back = by(['returned']), out = all.length - by(['printing']).length, shown = [...back, ...all.filter(r => mailState(r) !== 'returned')];
+  const open = new Set(mailFixes().map(x => x.id));
+  return `<h2 id="mqsent">Mail you've sent</h2><p class="small muted" style="margin:-4px 0 8px">${by(['printing']).length} being printed, ${by(['mailed', 'out']).length} on the way, ${by(['arrived']).length} should have arrived, ${back.length} came back${back.length && out ? ` (${Math.round(back.length / out * 100)}% of what was mailed)` : ''}. The post office doesn't scan every letter it returns, so press "It came back" when one shows up in your mailbox.</p>
+  <input id="mq-find" type="search" placeholder="Find a name or address" aria-label="Find a sent letter" value="${esc(mqFind)}" style="width:100%;margin-bottom:8px">
+  <ul class="rows" id="mq-sent">${shown.map(r => { const st = mailState(r); return `<li class="row${st === 'returned' && open.has(r.order_id) ? ' sev-2' : ''}" data-find="${esc(mailNorm(r.to_name + ' ' + r.to_address))}">${sico('mailer')}<div class="row-main"><div class="row-t">${esc(r.to_name || 'No name')}${st === 'returned' ? ` <span class="tag acc">${open.has(r.order_id) ? 'Came back' : 'Came back, handled'}</span>` : ''}</div><div class="row-s">${esc(r.to_address)} · ${esc(mailWords(r))}</div></div><div class="row-act">${['mailed', 'out', 'arrived'].includes(st) ? `<button class="btn sm" data-act="mq-returned" data-id="${esc(r.order_id)}">It came back</button>` : st === 'returned' && open.has(r.order_id) ? '<a class="btn sm pri" href="#/today">Fix address</a>' : ''}</div></li>`; }).join('')}</ul>`;
+}
+function mqFilter() { const q = mailNorm(mqFind).split(' ').filter(Boolean), l = [...document.querySelectorAll('#mq-sent > li')]; let n = 0; for (const li of l) { const hit = q.every(w => (' ' + li.dataset.find).includes(' ' + w)); li.hidden = !hit || ++n > (q.length ? 50 : 25); } const m = $('#mq-more'); if (m) m.remove(); if (l.length && n > (q.length ? 50 : 25)) $('#mq-sent').insertAdjacentHTML('afterend', `<p class="small muted" id="mq-more">${n - (q.length ? 50 : 25)} more. Type a name to find one.</p>`); else if (!n && q.length) $('#mq-sent').insertAdjacentHTML('afterend', '<p class="small muted" id="mq-more">Nobody by that name or address.</p>'); }
+document.addEventListener('input', e => { if (e.target.id === 'mq-find') { mqFind = e.target.value; mqFilter(); } });
+const mqLetter = p => { const r = p.recipient || {}; return `<article class="card" style="margin-bottom:12px"><div class="inline"><b class="grow" style="flex:1">${esc(r.name || p.owner_name)}</b><span class="tag">${p.kind === 'postcard' ? 'Postcard' : 'Letter'}</span>${['ready', 'approved'].includes(p.status) ? `<button class="btn sm ghost" data-act="mq-off" data-id="${esc(p.id)}">Take out</button>` : ''}</div><div class="small muted">${esc(p.mail_to)}</div>${p.property ? `<div class="small muted">About ${esc([...new Set(p.rows.map(x => x.property))].join(' and '))}</div>` : ''}${(b => b ? `<div class="callout warn" style="margin-top:8px">Mail to this address came back ${niceDate(b.imb_on)}. This one won't go until the address is fixed.</div>` : '')(mqBack(p))}<div style="white-space:pre-wrap;margin-top:10px">${esc(mqWords(p))}</div></article>`; };
 const mqTotal = list => Math.ceil(list.reduce((t, p) => t + p.price, 0) * 100 - 1e-6) / 100;
 views.mailqueue = (main) => {
   if (!mq && !mqErr || mq && Date.now() - mqAt > 60000) setTimeout(mqLoad, 0);
@@ -5423,7 +5440,7 @@ views.mailqueue = (main) => {
   ${need.length ? `<div class="callout warn">${need.length} approved ${need.length === 1 ? 'letter waits' : 'letters wait'} for money: ${mqMoney(sum)} more sends ${need.length === 1 ? 'it' : 'them all'}.</div>` : ''}${stale ? `<div class="callout warn">${stale} ${stale === 1 ? 'listing needs' : 'listings need'} a new MLS check before ${stale === 1 ? 'its letter goes' : 'their letters go'}.</div>` : ''}
   ${groups.length ? `<h2>Read and approve</h2><ul class="rows">${groups.map(([b, l]) => `<li class="row">${sico('mailer')}<div class="row-main"><div class="row-t">${esc(mqName(l[0].group))}: ${l.length} ${l.length === 1 ? 'piece' : 'pieces'}</div><div class="row-s">${mqMoney(mqTotal(l))} in all · ${esc(b)}</div></div><div class="row-act"><button class="btn sm pri" data-act="mq-open" data-id="${esc(b)}">Read them</button></div></li>`).join('')}</ul>` : ''}
   <h2>In line</h2>${v.sending.length ? `<p class="small muted">${v.sending.length} being sent now.</p>` : ''}${v.line.length ? `<p class="small muted" style="margin:-4px 0 8px">Birthdays and anniversaries go first. After that, each kind takes a turn, starting with the one that got the least money this month. ${go.length} fit${go.length === 1 ? 's' : ''} your money today.</p><ul class="rows">${v.line.map((p, i) => mqRow(p, i, v)).join('')}</ul>` : '<div class="card">Nothing approved is waiting.</div>'}
-  ${v.held.length ? `<details style="margin-top:16px"><summary>${v.held.length} taken out or refused</summary><ul class="rows">${v.held.slice(0, 200).map(p => `<li class="row"><div class="row-main"><div class="row-t">${esc(p.owner_name)}</div><div class="row-s">${esc(p.held_why || 'Held')}${p.property ? ' · ' + esc(p.property) : ''}</div></div>${p.held_why === 'You took it out' && p.piece_id ? `<div class="row-act"><button class="btn sm" data-act="mq-back" data-id="${esc(p.id)}">Put back</button></div>` : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
+  ${v.held.length ? `<details style="margin-top:16px"><summary>${v.held.length} taken out or refused</summary><ul class="rows">${v.held.slice(0, 200).map(p => `<li class="row"><div class="row-main"><div class="row-t">${esc(p.owner_name)}</div><div class="row-s">${esc(p.held_why || 'Held')}${p.property ? ' · ' + esc(p.property) : ''}</div></div>${p.held_why === 'You took it out' && p.piece_id ? `<div class="row-act"><button class="btn sm" data-act="mq-back" data-id="${esc(p.id)}">Put back</button></div>` : ''}</li>`).join('')}</ul></details>` : ''}${mqSent()}</div>`; mqFilter(); setTimeout(() => mailPull(false), 0);
 };
 function mqOpen(b, top = 0) {
   const l = mqView(mq).ready[b]; if (!l) { closeModal(); return; }
@@ -5440,6 +5457,7 @@ document.addEventListener('click', async ev => {
   if (act === 'mq-read') { const p = v.line.find(x => x.id === id); if (p) modal(`<div style="max-height:70vh;overflow:auto">${mqLetter(p)}</div><div class="mf"><button class="btn" data-act="mq-close">Close</button></div>`, { wide: true }); return; }
   if (act === 'mq-yes') { b.disabled = true; if (await mqDo('mail_queue_approve', { p_batch: id, p_pieces: Number(b.dataset.n), p_total: Number(b.dataset.t) }, 'Approved. They are in line.')) closeModal(); else mqOpen(id); return; }
   if (act === 'mq-off') { const inBox = !!b.closest('#modal'), top = ($('#mq-list') || {}).scrollTop || 0, batch = (mq.letters.find(x => (x.piece_id || x.id) === id && x.status === 'ready') || {}).batch; b.disabled = true; await mqDo('mail_queue_change', { p_piece: id, p_do: 'off' }, 'Taken out'); if (inBox) { if (batch) mqOpen(batch, top); else closeModal(); } return; }
+  if (act === 'mq-returned') { const r = mailPieces.find(x => x.order_id === id); if (!r) return; return confirmBox(`Mark the letter to ${esc(r.to_name)} as returned? It stops counting as a touch, their card gets a warning, and a task to fix the address goes on Today.`, 'It came back', async () => { if (await mqDo('mail_piece_mark', { p_order: id, p_do: 'returned' }, 'Marked as returned')) await mailPull(true); }); }
   if (act === 'mq-skip') return confirmBox(`None of these ${b.dataset.n} will be mailed. You can put any of them back later, under the list of letters taken out.`, "Don't send them", () => mqDo('mail_queue_skip', { p_batch: id }, 'Taken out. None of them will mail.'));
   if (act === 'mq-back') { b.disabled = true; await mqDo('mail_queue_change', { p_piece: id, p_do: 'back' }, 'Back with the letters to approve'); return; }
   if (act === 'mq-first' || act === 'mq-normal') { b.disabled = true; await mqDo('mail_queue_change', { p_piece: id, p_do: act.slice(3) }, act === 'mq-first' ? 'Moved to the front' : 'Back in its usual spot'); return; }

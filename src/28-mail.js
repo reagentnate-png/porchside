@@ -82,11 +82,11 @@ async function mailPull(force) {
   if (!force && Date.now() - mailPullAt < 5 * 60 * 1000) return;
   mailPullBusy = true; mailPullAt = Date.now();
   try {
-    const { data, error } = await sb.from('mail_pieces').select('order_id, kind, status, imb_status, imb_on, to_name, to_address, description, mailed_on, created_at').order('created_at', { ascending: false }).limit(2000);
+    const { data, error } = await sb.from('mail_pieces').select('order_id, kind, status, imb_status, imb_on, to_name, to_address, description, mailed_on, created_at, address_ok').order('created_at', { ascending: false }).limit(2000);
     if (error || !data || !S) return;
     try { const q = await sb.from('mail_letters').select('provider_ref, exp_id').limit(5000); if (!q.error && q.data) { mailSent = {}; for (const x of q.data) if (x.provider_ref && x.exp_id) (mailSent[x.provider_ref] = mailSent[x.provider_ref] || []).push(x.exp_id); } } catch (e) { /* match by name and address instead */ }
-    const was = mailOpen().length; mailPieces = data; let n = 0; for (const r of data.slice().reverse()) if (mailApply(r)) n++;
-    if (n) save(); if ((n || mailOpen().length !== was) && !mailTyping()) { if (route === 'today') rerender(); if (detailOpen) reopenDetail(); }
+    const was = mailOpen().length, had = JSON.stringify(mailPieces); mailPieces = data; let n = 0; for (const r of data.slice().reverse()) if (mailApply(r)) n++;
+    if (n) save(); if (route === 'mailqueue' && had !== JSON.stringify(data) && !mailTyping()) rerender(); else if ((n || mailOpen().length !== was) && !mailTyping()) { if (['today', 'mailqueue'].includes(route)) rerender(); if (detailOpen) reopenDetail(); }
   } catch (e) { /* try again on the next visit */ }
   finally { mailPullBusy = false; }
 }
@@ -116,7 +116,9 @@ function mailFixDone(x, addr) {
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act="mail-fix"],[data-act="mail-fix-skip"],[data-act="mail-who"],[data-act="mail-who-skip"]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); const id = b.dataset.id, act = b.dataset.act, box = document.getElementById((act.startsWith('mail-fix') ? 'mf-' : 'mw-') + id), v = box ? box.value.trim() : '';
-  if (act.startsWith('mail-fix')) { const x = (S.mailFix || []).find(y => y.id === id); if (!x) return; if (act === 'mail-fix' && !v) { toast('Type the new address first'); return; } mailFixDone(x, act === 'mail-fix' ? v : ''); return; }
+  if (act.startsWith('mail-fix')) { const x = (S.mailFix || []).find(y => y.id === id); if (!x) return; if (act === 'mail-fix' && !v) { toast('Type the new address first'); return; }
+    if (act === 'mail-fix-skip' && sb && sb.rpc) Promise.resolve(sb.rpc('mail_piece_mark', { p_order: id, p_do: 'ok' })).catch(() => {}); /* so the queue may mail there again */
+    mailFixDone(x, act === 'mail-fix' ? v : ''); return; }
   const r = mailPieces.find(x => x.order_id === id); if (!r) return; S.mailLinks = S.mailLinks || [];
   if (act === 'mail-who-skip') { S.mailLinks.push({ id, skip: true }); save(); rerender(); return; }
   const hit = S.contacts.filter(c => mailLabel(c).toLowerCase() === v.toLowerCase()); if (hit.length !== 1) { toast(v ? 'Pick a name from the list' : 'Type their name first'); return; }

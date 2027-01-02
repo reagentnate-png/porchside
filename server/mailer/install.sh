@@ -9,8 +9,8 @@ API="${MAILER_API:-https://api.postgrid.com/print-mail/v1}"
 D="${MAILER_DIR:-/opt/porchside/mailer}"; ENVF="${MAILER_ENV:-/etc/porchside-mailer.env}"; BASE="${MAILER_BASE:-/etc/porchside-integrations.env}"; UNITS="${MAILER_UNITS:-/etc/systemd/system}"
 grep -q '^DATABASE_URL=.*porchside_server' "$BASE" 2>/dev/null || { echo "Run the Porchside integrations install first, then this one."; exit 1; }
 mkdir -p "$D/cards"
-for f in package.json mailer.mjs settings.json letter.html; do curl -fsSL "$RAW/$f" -o "$D/$f.new" || { echo "Could not download $f. Nothing was changed."; exit 1; }; done
-for f in package.json mailer.mjs settings.json letter.html; do mv "$D/$f.new" "$D/$f"; done
+for f in package.json mailer.mjs settings.json letter.html postgrid.mjs; do u="$RAW/$f"; [ "$f" = postgrid.mjs ] && u="${RAW%/mailer}/integrations/$f"; curl -fsSL "$u" -o "$D/$f.new" || { echo "Could not download $f. Nothing was changed."; exit 1; }; done
+for f in package.json mailer.mjs settings.json letter.html postgrid.mjs; do mv "$D/$f.new" "$D/$f"; done
 for c in $(node -p 'Object.values(JSON.parse(require("fs").readFileSync(process.argv[1])).soi.cards).filter(x=>/^[a-z0-9-]+$/.test(x||"")).join(" ")' "$D/settings.json"); do
   for s in front back; do curl -fsSL "$RAW/cards/$c-$s.html" -o "$D/cards/$c-$s.html"; done; done
 (cd "$D" && npm install --omit=dev --no-audit --no-fund >/dev/null 2>&1) || { echo "The database tool didn't install. Run the same command again."; exit 1; }
