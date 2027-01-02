@@ -126,10 +126,39 @@
     if (fresh) { window.scrollTo(0, 0); var h = document.querySelector('h1'); h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
 
+  /* ---------- flyer plan without booking: a flyer QR code adds ?src=<keyword>. A buyer can get that flyer
+     with a name and email here; the signup lands in plan_signups and Porchside imports it as a buyer hand-raise. ---------- */
+  var PLAN_CONSENT = 'I agree that Nathaniel Richards of LPT Realty may call and text me at the number above about buying a home, including with automated technology. Consent isn\'t required to get this download or to buy. Message and data rates may apply. Reply STOP to opt out.';
+  function planPanel(p) {
+    var box = document.createElement('section'); box.className = 'panel planbox'; box.id = 'planbox';
+    box.innerHTML = '<h2>Just want the ' + esc(p.title) + '?</h2><p>Get it now with your name and email. Booking a consult is optional.</p>' +
+      '<form id="pf" novalidate><label class="f" for="pname">Your name</label><input id="pname" type="text" autocomplete="name" maxlength="120">' +
+      '<label class="f" for="pemail">Email</label><input id="pemail" type="email" autocomplete="email" maxlength="200">' +
+      '<label class="f" for="pphone">Mobile phone <span class="opt">(optional)</span></label><input id="pphone" type="tel" autocomplete="tel" maxlength="40">' +
+      '<label class="check"><input id="pconsent" type="checkbox"> <span>Optional: ' + esc(PLAN_CONSENT) + '</span></label>' +
+      '<input class="hp" id="pweb" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<p class="err" id="perr" role="alert"></p><button class="go" id="pgo" type="submit">Get the ' + esc(p.title) + '</button></form>';
+    app.parentNode.insertBefore(box, app);
+    var pf = $('pf'); pf.addEventListener('submit', function (e) {
+      e.preventDefault(); var perr = $('perr'), pgo = $('pgo'); perr.textContent = '';
+      var name = $('pname').value.trim(), email = $('pemail').value.trim(), phone = $('pphone').value.trim(), ok = $('pconsent').checked;
+      function show() { box.innerHTML = '<h2>Here is your ' + esc(p.title) + '</h2><p>Thanks, ' + esc(name.split(/\s+/)[0] || 'friend') + '. When you want to talk it through, pick a consult time below.</p><a class="btn pri" href="' + esc(p.href) + '" download="' + esc(p.file) + '">Download it</a>'; }
+      if ($('pweb').value) { show(); return; }
+      if (name.length < 2) { perr.textContent = 'Please add your name.'; $('pname').focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { perr.textContent = 'Please check your email address.'; $('pemail').focus(); return; }
+      if (ok && phone.replace(/\D/g, '').length < 10) { perr.textContent = 'Please add your phone number with the area code, or untick the box about calls and texts.'; $('pphone').focus(); return; }
+      pgo.disabled = true; pgo.textContent = 'Sending…';
+      token().then(function (t) { return fetch(API.replace(/rpc\/$/, 'plan_signups'), { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal', Authorization: 'Bearer ' + t }, body: JSON.stringify({ name: name, email: email, phone: phone || null, source: src || null, consent: ok, consent_text: ok ? PLAN_CONSENT : null }) }); })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); show(); })
+        .catch(function () { pgo.disabled = false; pgo.textContent = 'Get the ' + p.title; perr.textContent = 'That didn\'t go through. Please try again in a minute, or call or text ' + PHONE + '.'; });
+    });
+  }
+
   var tok = q.get('b') || '';
   if (/^[0-9a-f-]{36}$/i.test(tok)) {
     rpc('booking_view', { p_token: tok }).then(function (r) { if (!r.ok) return fallback('We couldn\'t find that booking.'); r.token = tok; done(r); }).catch(function () { fallback('We couldn\'t load your booking right now.'); });
   } else {
+    var plan0 = window.nrPlanLink ? window.nrPlanLink(src) : null; if (plan0) planPanel(plan0);
     rpc('booking_open', { p_page: PAGE }).then(function (o) { if (!o.open) return fallback('Online booking is paused right now.'); if (!o.slots.length) return fallback('No times are open online right now.'); open = o; form(); }).catch(function () { fallback('We couldn\'t load open times right now.'); });
   }
 })();

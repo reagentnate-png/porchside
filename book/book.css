@@ -62,3 +62,6 @@ ul.plain{margin:8px 0;padding-left:20px}
 ul.plain li{margin:6px 0}
 @media (max-width:520px){.contact{margin-left:64px;width:100%;margin-top:-22px}.name{font-size:19px}.pick{grid-template-columns:1fr}}
 @media print{header,.noprint{display:none!important}body{background:#fff;font-size:12pt}section.step{break-inside:avoid;padding:12px 0}textarea{min-height:70px;border-color:#999}}
+.planbox{background:#fff;color:var(--ink);border:1.5px solid var(--line);margin:0 0 24px}
+.planbox p{color:var(--mute)}
+.planbox h2{margin-top:0}
