@@ -3267,7 +3267,45 @@ async function pullGoals(force) {
     if (mark.length) await sb.from('seller_intake').update({ imported_at: new Date().toISOString() }).in('id', mark);
     if ((ids.length || fixed || started0) && (route === 'today' || route === 'expireds')) rerender();
   } catch (e) { /* try again on the next visit to Today */ }
-  finally { goalsBusy = false; }
+  finally { goalsBusy = false; try { await sendGoalsToLofty(); } catch (e) {} }
+}
+/* Expired owners who fill in the goals page go to Lofty with the tag "Goals page: Expired", which starts
+   the Smart Plan "G1 Goals Page Sellers - Expired" (auto-apply on that tag). Only sign-ups with an email,
+   only the "My listing ended" answer, each person once. Uses the Lofty relay this browser is connected to;
+   if it isn't connected or Lofty says no, it tries again on the next pull (up to 5 times). */
+const GOALS_LOFTY_TAG = 'Goals page: Expired';
+const GOALS_TF = { 'In the next 3 months': '1-3', '3 to 6 months': '3-6', '6 to 12 months': '6-12' };
+let goalsLoftyBusy = false;
+async function sendGoalsToLofty() {
+  if (goalsLoftyBusy || typeof relayOn !== 'function' || !relayOn()) return 0;
+  const todo = (S.intake || []).filter(x => !x.mls && x.situation === 'expired' && String(x.at || '') >= '2027-01-02' && !x.loftySent && (x.loftyTries || 0) < 5);
+  if (!todo.length) return 0;
+  goalsLoftyBusy = true; let sent = 0;
+  try {
+    for (const x of todo) {
+      const e = byId('expireds', x.expId); if (!e) { x.loftyTries = 5; continue; }
+      const email = String(e.email || '').trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { x.loftyTries = 5; x.loftySkip = 'no email'; continue; }
+      const parts = String(e.owner || '').trim().split(/\s+/), first = parts.shift() || '', last = parts.join(' ');
+      const P = {
+        contact: { first, last, emails: [email], phones: x.consent ? allPhones(e).slice(0, 1) : [], loftyId: e.loftyId || '' },
+        tags: [GOALS_LOFTY_TAG],
+        leadTypes: [1],
+        sellingTimeFrame: GOALS_TF[x.timeline] || '',
+        buyingTimeFrame: '',
+        note: ['Goals page sign-up ' + (x.at ? new Date(x.at).toLocaleString() : ''), e.address ? 'Home: ' + e.address : '', 'Listing ended', x.timeline ? 'Timeline: ' + x.timeline : '', x.goal ? 'Goal: ' + x.goal : '', x.consent ? 'Agreed to calls and texts: "' + (x.consentText || '') + '"' : 'Did not agree to calls or texts'].filter(Boolean).join('\n')
+      };
+      try {
+        const r = await relayFetch('/api/handoff', { method: 'POST', body: JSON.stringify(P) });
+        x.loftySent = today(); e.loftyId = r.leadId || e.loftyId; sent++;
+        const st = e.status, lt = e.lastTouch; /* being sent to Lofty isn't a touch: the seller stays New for your own reach-out */
+        logAct('expired', e.id, 'handoff', '', 'Sent to Lofty with the tag ' + GOALS_LOFTY_TAG + ' (starts the G1 seller emails)' + ((r.steps || []).length ? ' · ' + r.steps.join(' · ') : ''));
+        e.status = st; e.lastTouch = lt;
+      } catch (err) { x.loftyTries = (x.loftyTries || 0) + 1; x.loftyErr = String(err && err.message || err).slice(0, 200); }
+    }
+    save();
+  } finally { goalsLoftyBusy = false; }
+  return sent;
 }
 function goalsTodaySection() {
   setTimeout(() => pullGoals(false), 0);
