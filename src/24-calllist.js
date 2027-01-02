@@ -6,12 +6,10 @@
    next person moves up. After a missed call, a text is ready for you to
    send and the person comes back two days later.
 
-   Anyone you may not know personally (3rd+ tier and expired owners) stays
-   off until their number has been checked for Do Not Call. Results come from
-   a check service's file (Tracerfy), loaded for you or picked here, or from
-   the registry's own files. Picked files are read on this device and go
-   nowhere. A number on a list loses its Call and Text buttons: letter or
-   door only.
+   Cold numbers (3rd+ tier and expired owners) stay off until the person
+   raises a hand: answers a letter, messages you, fills out a form or asks
+   in person. A hand-raise puts them at the top with the date and how they
+   asked, and covers calls for three months. Log a new one to renew it.
    ============================================================ */
 const CL_GOAL = 35, CL_SHOW = 10, CL_RETRY_DAYS = 2, CL_MAX_MISSES = 3, DNC_DAYS = 31;
 const CL_MISS = ['noans', 'vm'], CL_TALK = ['conv', 'appt', 'attended'];
@@ -23,10 +21,17 @@ const dncHit = (x, p) => !!(x.dncCheck && x.dncCheck.hit && x.dncCheck.hit[phone
 /* A number that came from a paid lookup needs one clear check first, even for people you know */
 const clLooked = (x, p) => Array.isArray(x.lookupPhones) && x.lookupPhones.includes(phoneKey(p));
 const clLookOk = (x, p) => !clLooked(x, p) || (!dncHit(x, p) && !!(x.dncCheck && x.dncCheck.ok && x.dncCheck.ok[phoneKey(p)]));
-/* May this number have a Call or Text button? Expired owners need a clear check first; anyone else only has to be off the lists */
-const clMay = (type, x, p) => clKnown(type, x) ? clLookOk(x, p) : (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
+/* A hand-raise in the last three months, newest first: when and how they asked */
+const HR_DAYS = 90, HR_HOW = ['Answered your letter', 'Called or texted you', 'Messaged or commented on social', 'Filled out a form', 'Asked in person'];
+function raisedHand(type, x) {
+  const got = []; if (x.raised && x.raised.at) got.push(x.raised);
+  if (type === 'contact' && ['pending', 'sent'].includes(x.handoff) && x.handoffAt) got.push({ at: x.handoffAt, how: 'Raised a hand' + (handoffPaths(x).length ? ' as a ' + handoffPaths(x).map(p => PATHS[p].toLowerCase()).join(' and ') : '') });
+  return got.filter(r => r.at <= today() && daysBetween(r.at, today()) <= HR_DAYS).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
+}
+/* May this number have a Call or Text button? Expired owners need a hand-raise; anyone else only has to be off the lists */
+const clMay = (type, x, p) => raisedHand(type, x) ? true : clKnown(type, x) ? clLookOk(x, p) : (type === 'expired' ? dncFresh(x, p) && !dncHit(x, p) : !dncHit(x, p) || clInbound().has(x.id));
 const okPhones = (type, x) => allPhones(x).filter(p => clMay(type, x, p));
-const dncWhy = (x, p) => dncHit(x, p) ? 'on a Do Not Call list, letter or door only' : 'waiting on a Do Not Call check';
+const dncWhy = (x, p) => dncHit(x, p) ? 'on a Do Not Call list, letter or door only' : clLooked(x, p) && (x.tier === '1st' || x.tier === '2nd') ? 'waiting on a Do Not Call check' : 'no calls until they raise a hand';
 const heldPhones = (type, x) => allPhones(x).filter(p => !clMay(type, x, p)).map(p => `<span class="small ${dncHit(x, p) ? 'crit-t' : 'muted'}">${esc(p)}: ${dncWhy(x, p)}</span>`).join('');
 const clSelf = p => phoneKey(p) === phoneKey(S.settings.phone);
 /* Could be called at all, leaving Do Not Call aside */
@@ -39,6 +44,7 @@ const clInbound = () => new Set(dueSteps().filter(s => s.step.kind === 'call' &&
 /* The number to dial, or '' if nobody should be called on it yet */
 function clPhone(type, x, inbound) {
   const ps = allPhones(x).filter(p => phoneKey(p).length === 10 && !clBad(x, p) && !clSelf(p));
+  if (raisedHand(type, x)) return ps[0] || '';
   if (clKnown(type, x)) return ps.find(p => clLookOk(x, p)) || '';
   if (inbound && inbound.has(x.id)) return ps[0] || '';
   return ps.find(p => dncFresh(x, p) && !dncHit(x, p)) || '';
@@ -69,7 +75,8 @@ function callList() {
     const since = h.last ? daysBetween(h.last, t) : 9999, missed = h.misses > 0 && CL_MISS.includes(h.out);
     if (missed && since < CL_RETRY_DAYS) return;
     const first = type === 'contact' ? TIERS.indexOf(x.tier) + 1 || 9 : 2;
-    if (type === 'contact' && x.handoff === 'pending') return add(type, x, 0, first, `Raised a hand${(x.paths || [x.path]).filter(Boolean).length ? ' as a ' + (x.paths || [x.path]).filter(Boolean).map(p => PATHS[p].toLowerCase()).join(' and ') : ''}`);
+    const rh = raisedHand(type, x);
+    if (rh && !(h.talk && h.talk >= rh.at) && !(missed && h.last >= rh.at)) return add(type, x, 0, first, `${rh.how}, ${niceDate(rh.at)}`);
     if (missed && h.misses < CL_MAX_MISSES && since <= 21) return add(type, x, 1, -since, `You tried ${ago(h.last)}${h.out === 'vm' ? ' and left a voicemail' : ', no answer'}`);
     if (missed && h.misses >= CL_MAX_MISSES && since < 30) return;
     const st = steps.get(x.id); if (st) return add(type, x, st.plan.key === FF_KEY ? 0.5 : 2, -st.late, st.plan.key === FF_KEY ? 'New lead' : st.step.title);
@@ -96,26 +103,18 @@ function clMissed() {
   return S.contacts.filter(c => { const h = H.get(c.id); return h && h.last === t && CL_MISS.includes(h.out) && h.talk !== t && h.text !== t && TIERS.includes(c.tier) && !quietOn(c, 'text') && !(S.clSkip && S.clSkip.at === t && (S.clSkip.texts || []).includes(c.id)) && clOpen('contact', c) && clPhone('contact', c); });
 }
 const clText = c => `Hey ${c.first}, it's ${String(S.settings.agent || '').split(' ')[0]}, just tried calling you. How have you been?`;
-/* Numbers that only wait on a Do Not Call check */
-function dncWaiting() {
-  const inbound = clInbound(), out = [];
-  const scan = (type, x) => { if (!clOpen(type, x) || clKnown(type, x) || inbound.has(x.id) || (type === 'contact' && !TIERS.includes(x.tier))) return; allPhones(x).filter(p => phoneKey(p).length === 10 && !clBad(x, p) && !clSelf(p) && !dncHit(x, p) && !dncFresh(x, p)).forEach(p => out.push({ type, x, key: phoneKey(p) })); };
-  S.contacts.forEach(c => scan('contact', c)); (S.expireds || []).forEach(e => scan('expired', e));
-  return out;
-}
 function callListSection() {
   setTimeout(() => dncPull(false), 0);
-  const t = today(), list = callList(), missed = clMissed(), wait = dncWaiting();
+  const t = today(), list = callList(), missed = clMissed();
   const called = new Set(S.acts.filter(a => a.at === t && a.kind === 'call').map(a => a.tid)).size;
   const talked = new Set(S.acts.filter(a => a.at === t && CL_TALK.includes(a.outcome)).map(a => a.tid)).size;
   const room = Math.max(0, CL_GOAL - called), show = list.slice(0, Math.min(CL_SHOW, room || CL_SHOW));
   const noNum = activeSOI().filter(c => c.tier !== '3rd+' && !c.paused && !allPhones(c).length).length;
   const row = r => { const at = `data-type="${r.type}" data-id="${r.x.id}"`; return `<li class="row">${r.type === 'contact' ? `<span class="tier ${tierCls(r.x.tier)}">${r.x.tier || 'New'}</span>` : '<span class="tag">Expired</span>'}<div class="row-main"><div class="row-t"><button class="namelink" data-act="open-${r.type}" data-id="${r.x.id}">${esc(nameOf(r))}</button></div><div class="row-s">${esc(r.why)} · ${esc(r.phone)}</div></div><div class="row-act"><a class="btn sm pri" href="${telHref(r.phone)}">Call</a><button class="btn sm" data-act="cl-log" data-out="conv" ${at}>Talked</button><button class="btn sm" data-act="cl-log" data-out="noans" ${at}>No answer</button><button class="btn sm" data-act="cl-log" data-out="vm" ${at}>Voicemail</button><button class="btn sm ghost" data-act="cl-log" data-out="bad" ${at} title="Takes this number off the list">Wrong number</button><button class="btn sm ghost" data-act="cl-skip" ${at}>Not today</button></div></li>`; };
-  const acCount = wait.length;
   return `<h2 id="calllist">Your call list</h2><p class="small muted" style="margin:-4px 0 8px"><b>${called}</b> called and <b>${talked}</b> talked to today · ${Math.min(list.length, room)} left to call${list.length > show.length ? ` · showing ${show.length}, the next person moves up as you log` : ''}</p>
   ${missed.length ? `<h3>Missed today: send a quick text</h3><ul class="rows">${missed.map(c => `<li class="row"><span class="tier ${tierCls(c.tier)}">${c.tier}</span><div class="row-main"><div class="row-t">${esc(fullName(c))}</div><div class="row-s">"${esc(clText(c))}"</div></div><div class="row-act"><a class="btn sm pri" href="${esc(smsHref(clPhone('contact', c), clText(c)))}" data-act="open-log" data-type="contact" data-id="${c.id}" data-kind="text">Text</a><button class="btn sm ghost" data-act="cl-notext" data-id="${c.id}">Skip</button></div></li>`).join('')}</ul><p class="small muted" style="margin:6px 0 12px">You send each one yourself. They come back on your call list in ${CL_RETRY_DAYS} days.</p>` : ''}
   ${show.length ? `<ul class="rows">${show.map(row).join('')}</ul>` : `<div class="rows"><p class="empty">${called ? 'That is everyone for today. Nice work.' : 'Nobody with a number is due for a call today.'}</p></div>`}
-  ${acCount || noNum ? `<p class="small" style="margin-top:8px">${acCount ? `${acCount} more ${acCount === 1 ? 'number waits' : 'numbers wait'} on a Do Not Call check. <button class="linkb" data-act="dnc-open">Check them</button>` : ''}${acCount && noNum ? ' · ' : ''}${noNum ? `${noNum} ${noNum === 1 ? 'person' : 'people'} in your 1st and 2nd tiers ${noNum === 1 ? 'has' : 'have'} no number. <button class="linkb" data-act="enrich-missing">See who</button>` : ''}</p>` : ''}`;
+  ${noNum ? `<p class="small" style="margin-top:8px">${noNum ? `${noNum} ${noNum === 1 ? 'person' : 'people'} in your 1st and 2nd tiers ${noNum === 1 ? 'has' : 'have'} no number. <button class="linkb" data-act="enrich-missing">See who</button>` : ''}</p>` : ''}`;
 }
 /* One call, one entry: if the call is a plan step, the step moves on with it */
 function clLog(type, id, outcome) {
@@ -126,19 +125,24 @@ function clLog(type, id, outcome) {
   toast(outcome === 'conv' ? 'Logged: talked' : `Logged. Back on your list in ${CL_RETRY_DAYS} days`); rerender();
 }
 
-/* ---------- Do Not Call: compare with the registry's own files, on this device ---------- */
-/* Full List flat file: "734,5551234" on each line. Reads it in pieces, since an area code can hold millions of numbers. */
-async function dncScan(files, keys) {
-  const want = new Set(keys), hits = new Set(), seen = {}; let lines = 0, wrong = 0;
-  const line = s => { const d = s.replace(/\D/g, ''); if (!d) return; lines++; if (d.length !== 10 || !/^\s*"?\d{3}"?\s*,/.test(s)) { wrong++; return; } const ac = d.slice(0, 3); seen[ac] = (seen[ac] || 0) + 1; if (want.has(d)) hits.add(d); };
-  for (const f of files) {
-    const dec = new TextDecoder(); let rest = '';
-    for (let at = 0; at < f.size; at += 4 * 1024 * 1024) { const part = rest + dec.decode(await f.slice(at, at + 4 * 1024 * 1024).arrayBuffer(), { stream: true }); const ls = part.split('\n'); rest = ls.pop(); ls.forEach(line); }
-    if (rest) line(rest);
-  }
-  return { hits, seen, lines, wrong };
+/* ---------- an expired owner raises a hand ---------- */
+function hrExpHtml(e) {
+  const r = raisedHand('expired', e);
+  return r ? `<div class="callout good" style="margin-bottom:12px"><b>${esc(r.how)}, ${niceDate(r.at)}</b><div class="small muted">${allPhones(e).length ? 'On your call list' : 'Add their number to put them on your call list'}. Covers calls until ${niceDate(addDays(r.at, HR_DAYS))}. <button class="linkb" data-act="hr-exp" data-id="${e.id}">Log a new one</button>${e.raised ? ` · <button class="linkb" data-act="hr-undo" data-id="${e.id}">Undo</button>` : ''}</div></div>`
+    : `<div class="inline" style="margin-bottom:12px"><button class="btn sm pri" data-act="hr-exp" data-id="${e.id}">They raised a hand</button><span class="small muted">Puts them on your call list.</span></div>`;
 }
-/* ---------- Results from a check service: one line per number, is_clean true or false ---------- */
+function hrExpired(id) {
+  const e = byId('expireds', id); if (!e) return;
+  const m = modal(`<h2>${esc(e.owner || e.address || 'Owner')} raised a hand</h2><p class="muted">How did they ask?</p><div class="logbtns" style="margin:10px 0">${HR_HOW.map((h, i) => `<button class="btn" data-h="${i}">${h}</button>`).join('')}</div><label class="f"><span>When</span><input type="date" id="hrat" value="${today()}" max="${today()}"></label><div class="mf"><button class="btn ghost" data-x>Cancel</button></div>`);
+  m.querySelector('[data-x]').onclick = closeModal;
+  $$('[data-h]', m).forEach(b => b.onclick = () => {
+    const v = m.querySelector('#hrat').value, at = v && v <= today() ? v : today(), how = HR_HOW[+b.dataset.h];
+    e.raised = { at, how }; logAct('expired', id, 'handraise', '', how + (at === today() ? '' : ' on ' + niceDate(at)));
+    closeModal(); toast(allPhones(e).length ? 'On your call list' : 'Logged. Add their number to call them'); reopenDetail(); rerender();
+  });
+}
+
+/* ---------- Do Not Call results, when a paid lookup brings them ---------- */
 /* Anything not plainly clear counts as on a list. A hit only gives way to a later check. */
 function dncPut(results) {
   const by = new Map(results.map(r => [r.key, r])); let ok = 0, hit = 0; const used = new Set();
@@ -151,17 +155,6 @@ function dncPut(results) {
   });
   S.contacts.forEach(put); (S.expireds || []).forEach(put);
   if (ok || hit) save(); return { ok, hit, unused: results.length - used.size };
-}
-function dncParse(text, day) {
-  const rows = parseCSV(text); if (rows.length < 2) return null;
-  const head = rows[0].map(h => String(h).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')), at = n => head.indexOf(n), pi = at('phone'), ci = at('is_clean');
-  if (pi < 0 || ci < 0) return null;
-  const yes = v => /^(true|yes|y|1)$/i.test(String(v ?? '').trim()), no = v => /^(false|no|n|0)$/i.test(String(v ?? '').trim()), flags = ['national_dnc', 'state_dnc', 'litigator'].map(at).filter(i => i >= 0), out = new Map();
-  for (const r of rows.slice(1)) {
-    const key = phoneKey(r[pi]); if (!/^\d{10}$/.test(key) || (!yes(r[ci]) && !no(r[ci]))) continue;
-    const on = !yes(r[ci]) || flags.some(i => yes(r[i])); out.set(key, { key, day, on: on || !!(out.get(key) || {}).on });
-  }
-  return [...out.values()];
 }
 /* Results loaded for you. Read again on each visit, so numbers you add later pick up theirs */
 let dncAt = 0, dncBusy = false;
@@ -181,45 +174,6 @@ async function dncPull(force) {
   } catch (e) { /* tries again on the next visit */ }
   dncAt = Date.now(); dncBusy = false;
 }
-/* An area code counts as checked only when its file looks whole */
-const DNC_WHOLE = 1000;
-function dncApply(res) {
-  const t = today(); let ok = 0, hit = 0, left = 0;
-  for (const w of dncWaiting()) {
-    if (!((res.seen[w.key.slice(0, 3)] || 0) >= DNC_WHOLE)) { left++; continue; }
-    const k = w.x.dncCheck = w.x.dncCheck || {}; k.ok = k.ok || {}; k.hit = k.hit || {};
-    if (res.hits.has(w.key)) { k.hit[w.key] = t; delete k.ok[w.key]; hit++; } else { k.ok[w.key] = t; ok++; }
-  }
-  save(); return { ok, hit, left };
-}
-function dncModal() {
-  const wait = dncWaiting(), by = {}; wait.forEach(w => by[w.key.slice(0, 3)] = (by[w.key.slice(0, 3)] || 0) + 1);
-  const acs = Object.entries(by).sort((a, b) => b[1] - a[1]); const top = acs.slice(0, 5);
-  const m = modal(`<h2>Do Not Call check</h2><p class="muted">${wait.length} numbers in your 3rd+ tier and expired listings wait here. Clear numbers go on your call list. Numbers on a list stay letter or door only. A check lasts ${DNC_DAYS} days.</p>
-  <p class="small"><b>With Tracerfy:</b> run its Do Not Call scrub on your numbers, then pick the full results file below, or send it to Claude to load.</p>
-  <p class="small"><b>With the free registry files:</b> you get five area codes free. Your most common area codes: ${top.map(([a, n]) => `<b>${a}</b> (${n})`).join(', ') || 'none'}${acs.length > 5 ? `. The other ${acs.slice(5).reduce((s, [, n]) => s + n, 0)} numbers stay off your list` : ''}.</p>
-  <ol class="small" style="padding-left:18px;display:grid;gap:6px"><li>Open your account at <a href="https://telemarketing.donotcall.gov" target="_blank" rel="noopener">telemarketing.donotcall.gov</a> and choose those area codes.</li><li>Download the <b>Full List</b> for each one as a <b>flat text</b> file. Unzip it if it arrives zipped.</li><li>Pick the files here. They're read on this device and nothing is uploaded.</li></ol>
-  <label class="f" style="margin-top:10px"><span>Results or registry files</span><input type="file" id="dncf" multiple accept=".txt,.csv,text/plain,text/csv"></label><p class="small" id="dncmsg" role="status"></p><div class="mf"><button class="btn" data-x>Close</button></div>`);
-  m.querySelector('[data-x]').onclick = () => { closeModal(); rerender(); };
-  m.querySelector('#dncf').onchange = async e => {
-    const files = [...e.target.files], msg = m.querySelector('#dncmsg'); if (!files.length) return;
-    if (files.some(f => /\.(zip|gz|xml)$/i.test(f.name))) { msg.textContent = 'Pick the flat text file. If it is zipped, unzip it first.'; return; }
-    msg.textContent = 'Checking your numbers…';
-    try {
-      const heads = await Promise.all(files.map(f => f.slice(0, 2048).text())), svc = heads.map(h => /(^|[,"\s])is_clean\b/i.test(h.split('\n')[0]));
-      if (svc.some(Boolean)) {
-        if (!svc.every(Boolean)) { msg.textContent = 'Pick the results file by itself. Nothing was changed.'; return; }
-        const got = []; for (const f of files) got.push(...(dncParse(await f.text(), iso(new Date(Math.min(f.lastModified || Date.now(), Date.now())))) || []));
-        if (!got.length) { msg.textContent = "Couldn't find any checked numbers in that file, so nothing was changed."; return; }
-        const had = new Set([...S.contacts, ...(S.expireds || [])].flatMap(allPhones).map(phoneKey)), mine = got.filter(g => had.has(g.key)); dncPut(got); const r = { ok: mine.filter(g => !g.on).length, hit: mine.filter(g => g.on).length }, left = dncWaiting().length; msg.textContent = `${r.ok} ${r.ok === 1 ? 'number is' : 'numbers are'} clear and can go on your call list. ${r.hit} ${r.hit === 1 ? 'is' : 'are'} letter or door only.${left ? ` ${left} still wait.` : ''}`; return;
-      }
-      const res = await dncScan(files, wait.map(w => w.key));
-      if (!res.lines || res.wrong > res.lines * 0.01) { msg.textContent = "That isn't the registry's Full List in flat text, so nothing was changed. A Change List won't work here."; return; }
-      const r = dncApply(res); msg.textContent = `${r.ok} ${r.ok === 1 ? 'number is' : 'numbers are'} clear and can go on your call list. ${r.hit} ${r.hit === 1 ? 'is' : 'are'} on the registry and will stay off.${r.left ? ` ${r.left} still wait, because their area code wasn't in these files.` : ''}`;
-    } catch (err) { msg.textContent = "Couldn't read that file. Nothing was changed."; }
-  };
-}
-
 /* ---------- one okay for everything found in your own records ---------- */
 const enrichAsk = r => /check|on hold/i.test(r.source || ''); /* left unticked: needs a look first */
 function enrichBatch() { return enrichList.filter(r => { const c = byId('contacts', r.contact_id); return c && (r.field === 'phone' ? !allPhones(c).some(p => phoneKey(p) === phoneKey(r.value)) : !c[r.field]); }); }
@@ -249,10 +203,11 @@ async function enrichAddAll(ids) {
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return; const d = a.dataset;
-  if (!['cl-log', 'cl-skip', 'cl-notext', 'dnc-open', 'enrich-batch'].includes(d.act)) return;
+  if (!['cl-log', 'cl-skip', 'cl-notext', 'hr-exp', 'hr-undo', 'enrich-batch'].includes(d.act)) return;
   e.preventDefault(); e.stopPropagation();
   if (d.act === 'cl-log') return clLog(d.type, d.id, d.out);
-  if (d.act === 'dnc-open') return dncModal();
+  if (d.act === 'hr-exp') return hrExpired(d.id);
+  if (d.act === 'hr-undo') { const x = byId('expireds', d.id); if (x) { delete x.raised; S.acts.unshift({ id: uid(), at: today(), ts: Date.now(), type: 'expired', tid: x.id, kind: 'note', outcome: '', note: 'Hand-raise taken back' }); save(); toast('Taken off your call list'); reopenDetail(); rerender(); } return; }
   if (d.act === 'enrich-batch') return enrichBatchModal();
   if (!S.clSkip || S.clSkip.at !== today()) S.clSkip = { at: today(), ids: [], texts: [] };
   (d.act === 'cl-skip' ? S.clSkip.ids : S.clSkip.texts).push(d.id); save(); rerender();

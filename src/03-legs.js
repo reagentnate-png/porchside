@@ -110,7 +110,7 @@ views.expireds = (main) => {
   const listings = S.deals.filter(d => d.type === 'listing' && d.source === 'Expired' && [...PREP_STAGES, ...PENDING_STAGES, 'Closed'].includes(d.stage) && (d.created || '').startsWith(yr)).length;
   main.innerHTML = `<div class="pad">
   <div class="head"><div><div class="eyebrow">Leg two: listings from expireds</div><h1>Expired listing outreach</h1>
-  <p class="lede">These owners already raised their hand: they wanted to sell and it didn't happen. Call <b>the day it expires</b>, follow a 14-day plan, and win the listing. Listings keep you in business when the market slows.</p></div>
+  <p class="lede">These owners wanted to sell and it didn't happen. Start with <b>a letter or a knock</b>, tap <b>They raised a hand</b> when one answers, and they go to the top of your call list. Listings keep you in business when the market slows.</p></div>
   <div class="inline"><button class="btn" data-act="import" data-kind="expired">Import MLS expireds</button><button class="btn pri" data-act="add-expired">Add an expired</button></div></div>
   <div class="tiles">${[['new', 'New: call today', 'crit'], ['working', 'Working'], ['talked', 'Talked to owner'], ['appt', 'Appointments set', 'acc']].map(([k, l, c]) => `<button class="tile ${c || ''}" data-act="exp-st" data-s="${k}"><b>${by(k)}</b><span>${l}</span></button>`).join('')}<div class="tile good"><b>${listings}</b><span>listings taken from expireds this year</span></div></div>
   <div class="cols2" style="margin-top:14px">
