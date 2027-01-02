@@ -64,7 +64,7 @@ export function createMailer({ db, fetch, env, settings, letterHtml, readCard, n
     for (const k of ['name', 'line1', 'city', 'state', 'zip']) if (!r[k]) throw Object.assign(new Error('Missing ' + k), { status: 400 });
     const base = { to: { firstName: r.name, addressLine1: r.line1, ...(r.line2 ? { addressLine2: r.line2 } : {}), city: r.city, provinceOrState: r.state, postalOrZip: r.zip, countryCode: 'US' }, from, mailingClass: 'first_class',
       description: `${p.batch}: ${r.name}`.slice(0, 120), metadata: { piece: p.piece_id },
-      mergeVariables: Object.fromEntries(Object.entries(p.vars || {}).map(([k, v]) => [k, esc(v)])) };
+      mergeVariables: Object.fromEntries(Object.entries(p.vars || {}).map(([k, v]) => [k, esc(v).replace(/\(\d{3}\) \d{3}-\d{4}/g, '<span style="white-space:nowrap">$&</span>')])) }; /* a phone number never splits over two lines */
     if (p.send_on && day(p.send_on) > detroitDay(now())) base.sendDate = day(p.send_on);
     if (p.kind === 'postcard') { const c = readCard(p.vars.card); return { ...base, size: '6x4', frontHTML: c.front, backHTML: c.back }; }
     return { ...base, size: 'us_letter', color: true, doubleSided: false, addressPlacement: 'top_first_page',
