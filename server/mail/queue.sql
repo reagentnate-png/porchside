@@ -58,7 +58,17 @@ begin
   if p_do = 'off' then update public.mail_letters set status = 'held', held_why = 'You took it out', updated_at = now() where owner_id = me and piece_id = p_piece and status in ('ready','approved');
   elsif p_do = 'first' then update public.mail_letters set prio = 0, updated_at = now() where owner_id = me and piece_id = p_piece and status in ('ready','approved');
   elsif p_do = 'normal' then update public.mail_letters set prio = 5, updated_at = now() where owner_id = me and piece_id = p_piece and status in ('ready','approved');
+  elsif p_do = 'back' then update public.mail_letters set status = 'ready', held_why = null, updated_at = now() where owner_id = me and piece_id = p_piece and status = 'held' and held_why = 'You took it out';
   else raise exception 'Unknown change'; end if;
+  get diagnostics n = row_count; return n;
+end $$;
+-- Takes out every letter of a batch that hasn't gone yet.
+create or replace function public.mail_queue_skip(p_batch text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare me text := auth.user_id(); n int;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  update public.mail_letters set status = 'held', held_why = 'You took it out', updated_at = now() where owner_id = me and batch = p_batch and status = 'ready' and piece_id is not null;
   get diagnostics n = row_count; return n;
 end $$;
 create or replace function public.mail_queue_settings(p_auto boolean, p_cap numeric) returns void
@@ -76,5 +86,5 @@ begin
   if me is null then raise exception 'Sign in first'; end if;
   insert into public.mail_funds (owner_id, amount, note) values (me, p_amount, 'Added in Porchside');
 end $$;
-revoke all on function public.mail_queue_approve(text, int, numeric), public.mail_queue_change(uuid, text), public.mail_queue_settings(boolean, numeric), public.mail_queue_funds(numeric) from public;
-grant execute on function public.mail_queue_approve(text, int, numeric), public.mail_queue_change(uuid, text), public.mail_queue_settings(boolean, numeric), public.mail_queue_funds(numeric) to authenticated;
+revoke all on function public.mail_queue_approve(text, int, numeric), public.mail_queue_change(uuid, text), public.mail_queue_skip(text), public.mail_queue_settings(boolean, numeric), public.mail_queue_funds(numeric) from public;
+grant execute on function public.mail_queue_approve(text, int, numeric), public.mail_queue_change(uuid, text), public.mail_queue_skip(text), public.mail_queue_settings(boolean, numeric), public.mail_queue_funds(numeric) to authenticated;
